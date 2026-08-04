@@ -1030,11 +1030,14 @@ there was no way to be in those rooms.
 
 ### What playing it found
 
-Two engine defects, both invisible to every automated check this project has,
-and both found by *watching* rather than by asserting. Worth recording as a
-pair, because they are the same kind of blind spot: the replays check where the
-game got to and the graphics check compares rooms with no actors in them, so
-nothing anywhere was looking at an actor on a background.
+Five engine defects, every one invisible to every automated check this project
+has, and every one found by *watching* rather than by asserting. Worth
+recording together, because they share a blind spot: the replays check where
+the game got to and the graphics check compares rooms with no actors or objects
+in them, so nothing anywhere was looking at an actor on a background, or at a
+line of text after the frame it appeared on. The puzzles all worked. It was
+only ever the picture that was wrong, which is precisely what a state hash
+cannot see.
 
 - **Nobody's mouth moved.** `MM_ACTOR_TALK_START_FRAME` was defined and never
   once referenced, so every line in the game was delivered by an actor standing
@@ -1066,6 +1069,50 @@ nothing anywhere was looking at an actor on a background.
   three were one missing term. The literal `2` that the compensating code used
   is now `mm_gfx.start_strip` everywhere, which is the same number by arithmetic
   and much harder to leave out of a fourth place.
+- **Objects never changed when their state did.** An object is on screen if its
+  intrinsic-state bit is set, and that bit is almost always set by
+  `o2_setStateIntrinsicOn`, which is a *state* opcode and draws nothing: the
+  drawing is meant to come from a sweep over every intrinsic-state object, which
+  ScummVM runs every frame from `redrawBGAreas()`. This had that sweep at room
+  load and nowhere else, and otherwise drew only what `o2_drawObject` explicitly
+  asked for. So the door mat's lifted corner, the bushes pulled aside from the
+  grate, and the Hunk-O-Matic's animation -- which is literally `setState` on,
+  delay, `setState` off -- all did nothing, while the puzzles behind them worked
+  perfectly: the key under the mat became takeable and stayed invisible. Because
+  the room-load sweep *did* work, leaving the room and coming back showed the
+  change, which is a good description of the bug: the picture was composed once,
+  on entry, and everything that happened while the player stood there went
+  unpainted. `mm_draw_room_objects()` now runs whenever the set changes -- a
+  dirty flag rather than every frame, because a full sweep is a restore of the
+  tile tables plus a decode of every object on screen, and that is most of a
+  frame on an SH-1. The draw queue is gone; it was the wrong mechanism rather
+  than an incomplete one.
+- **The mansion had no address.** Control code 4 inserts a variable's value into
+  a string, and it was being dropped: room 1's sign read " cemetery lane." with
+  the house number missing. It is the only one of codes 4 to 7 this game uses --
+  there is no verb, actor-name or string insertion anywhere in Maniac Mansion --
+  and it appears exactly four times, all in that one sign, whose script rolls
+  three random digits and derives the fourth as a checksum. Expanded at decode
+  time, where ScummVM's `convertIntMessage` sits.
+- **The wanted poster's telephone number flashed and vanished.** Control code 2
+  is *keep text*: the message ends the instant it is laid out, with no reading
+  pause, and stays on screen for the next print to continue. Script 53 needs
+  that -- it prints `"If found, call {2}"` and then, with no `waitForMessage`
+  between them, one of five numbers chosen by VAR[76] -- so the line the player
+  reads is composed from two prints and only looks like one. Treating the code
+  as an ordinary page break gave the first half its own timed page and then let
+  the number arrive as a fresh message that overwrote it, five characters long
+  and so held for the minimum. `mm.keep_text` is ScummVM's `_keepText`: the
+  continuation is appended to the buffer rather than replacing it, the page is
+  re-timed rather than reset, and the text band keeps drawing while no message
+  is outstanding. A message that *ends* with a page break also no longer reports
+  a page after it, which had been putting an empty band on screen for a second.
+
+  This one moves state, and so moved the goldens: `VAR_HAVE_MSG` now clears
+  immediately for a kept message instead of after a reading pause, which shifts
+  every script waiting behind it. Eleven golden files and forty-three
+  checkpoints changed; all twenty-nine replays still run to their ends, and the
+  arcade machine's combination did not move this time.
 
 ### The first hardware report, and what it found
 

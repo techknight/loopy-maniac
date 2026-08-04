@@ -1,6 +1,6 @@
 kids-chosen 81A3FD03
 on-the-path C0EB626C
-first-warning 02E1BCB1
-second-warning 537FF539
-third-warning 0D5674A7
-the-alarm-wins 456E0115
+first-warning F44A443D
+second-warning C2A8CE05
+third-warning 82B1B963
+the-alarm-wins 8E5EEB19

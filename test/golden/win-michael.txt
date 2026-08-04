@@ -31,8 +31,8 @@ weird-ed-is-an-ally 846C76A8
 hamster-taken 3ED8DABF
 card-key-taken 9EC92966
 michael-in-the-dungeon B6402683
-the-laboratory-is-open 41ACFF0B
-room-31 DA026F2E
+the-laboratory-is-open 72986B97
+room-31 15A86B82
 weird-ed-saves-the-day 1A0646A7
 room-30 02289EAE
 radiation-suit-on 998D0A2F

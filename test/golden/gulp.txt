@@ -16,12 +16,12 @@ tools-handed-over C6CED2DC
 razor-in-position 8CBEABA5
 lamp-on 2C47B945
 phone-fixed 695304F6
-dialled D9E90482
+dialled 1C09B306
 edna-on-the-phone 1426DF34
 in-ednas-room CBF3D029
 room-nine 08E2F36B
-safe-open 878E32BF
-envelope-taken 70AE1D0D
+safe-open BA8AF083
+envelope-taken A35DD2A9
 out-with-the-envelope BD5495EB
 jar-filled E9DDCF15
 microwave-loaded D3CDED04
@@ -53,8 +53,8 @@ razor-waiting-upstairs 70D9FD75
 bernard-in-the-dungeon 6E3F57FB
 card-key-taken E903A572
 razor-in-the-dungeon AFB8BFDB
-the-laboratory-is-open 8C4F3F0F
-room-31 9B2100DA
+the-laboratory-is-open 9AEF842B
+room-31 891A41FE
 green-tentacle-saves-the-day EA9FB729
 room-30 FE039BFB
 radiation-suit-on 699513DB

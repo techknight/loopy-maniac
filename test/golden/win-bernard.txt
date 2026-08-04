@@ -8,8 +8,8 @@ past-the-tentacle 477A73B8
 razor-is-outdoors 7E9783DA
 radio-tube-taken 0F924035
 tube-in-the-socket BE789F0C
-poster-read 9073FA87
-radio-on C06BE7DE
+poster-read A21B5D52
+radio-on 8A1419BB
 bernard-is-strong 58D8DBD5
 bernard-at-the-valve 55D08E17
 pool-drained B37BC615
@@ -18,12 +18,12 @@ room-two C1D577B6
 glowing-key 1D957FB6
 meltdown-stopped DEB2BD21
 razor-waiting-upstairs 8F9B7B20
-number-dialled C9055559
+number-dialled BC25438D
 police-called BBDFDEBB
 bernard-in-the-dungeon 35F80C92
 card-key-taken 3F6A013F
 razor-in-the-dungeon 450FDFDE
-the-laboratory-is-open 21D1E169
+the-laboratory-is-open E57A3FED
 meteor-arrested E0943A38
 badge-taken 47A7DF1D
 room-31 1DBAFE6A

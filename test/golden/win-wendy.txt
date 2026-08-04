@@ -16,12 +16,12 @@ tools-handed-over 9653CC54
 wendy-in-position 9BB6807D
 lamp-on 9C1A106A
 phone-fixed 3B1759ED
-dialled 3D5189C9
+dialled 37D7534D
 edna-on-the-phone C5791678
 in-ednas-room CAC4521D
 room-nine 6816FB67
-safe-open D0A6728B
-envelope-taken 45209101
+safe-open A0A7D337
+envelope-taken 31CD5C25
 out-with-the-envelope F053819F
 jar-filled DF24D1F9
 microwave-loaded 5AF1CD88
@@ -51,8 +51,8 @@ wendy-waiting-upstairs 3C57E572
 bernard-in-the-dungeon 41B86D0F
 card-key-taken 84E32009
 wendy-in-the-dungeon 39B811E7
-the-laboratory-is-open 7C5AD622
-room-31 EB3E97F7
+the-laboratory-is-open A75338C6
+room-31 B2693993
 purple-tentacle-waved-us-through 2CCA09DC
 room-30 492159B8
 radiation-suit-on C86E7A72

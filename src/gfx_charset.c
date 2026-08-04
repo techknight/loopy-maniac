@@ -180,7 +180,11 @@ void mm_draw_message(uint8_t *framebuffer, int pitch)
 		memset(framebuffer + (MM_TEXT_TOP + y) * pitch,
 		       MM_SLOT_NES_BASE + MM_NES_BLACK, MM_SCREEN_W);
 
-	if (!mm.message_length || !mm_read_var(3 /* VAR_HAVE_MSG */))
+	// Kept text is still on screen with no message outstanding: control code
+	// 2 ends the message the instant it is laid out and leaves the words up,
+	// waiting for the print that finishes the sentence. See mm.keep_text.
+	if (!mm.message_length ||
+	    (!mm_read_var(3 /* VAR_HAVE_MSG */) && !mm.keep_text))
 		return;
 
 	// Only the page currently on display; mm_draw_string() stops at the

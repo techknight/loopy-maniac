@@ -301,6 +301,17 @@ struct mm_state {
 	// sweep that repaints the room. Renderer bookkeeping, not VM state, so
 	// it is neither saved nor hashed.
 	uint8_t objects_dirty;
+	//
+	// ScummVM's _keepText: the last message ended with control code 2, so
+	// it stays on screen and the *next* thing printed continues it rather
+	// than replacing it.
+	//
+	// The wanted poster is what this is for. Script 53 prints "If found,
+	// call {2}" and then, with no waitForMessage in between, prints one of
+	// five numbers depending on VAR[76] -- so the line the player reads is
+	// composed from two prints and only looks like one.
+	//
+	uint8_t keep_text;
 	uint8_t current_sound;
 	uint8_t current_music;
 	uint8_t camera_follows;

@@ -1659,7 +1659,20 @@ static void decode_parse_string(void)
 {
 	uint8_t *out = mm.message;
 	const uint8_t *end = mm.message + MM_MESSAGE_MAX - 4;
+	int continued = mm.keep_text;
+	int keep = 0;
 	uint8_t c;
+
+	//
+	// Continue the message already on screen, if the last one asked to be
+	// kept. ScummVM does this by leaving the charset renderer's position
+	// where it was and not clearing the text area; the buffer is the
+	// equivalent here, so the new text is simply appended to it.
+	//
+	if (continued) {
+		out = mm.message + mm.message_length;
+		mm.keep_text = 0;
+	}
 
 	while ((c = mm_fetch_byte()) != 0) {
 		int insert_space = (c & 0x80) != 0;
@@ -1671,6 +1684,19 @@ static void decode_parse_string(void)
 			// if the message is longer than we are willing to store.
 			if (c < 8 && c > 3)
 				(void) mm_fetch_byte();
+			continue;
+		}
+
+		if (c == 2) {
+			// Keep text. The message ends here and stays up, and
+			// whatever is printed next continues it -- so the code
+			// itself is not stored: it would only stop the renderer
+			// mid-line once the continuation had been appended after
+			// it. ScummVM keeps it in the buffer and acts on it as
+			// the charset walks past; the effect is the same and
+			// this way the pager never sees a code it would have to
+			// treat differently from a page break.
+			keep = 1;
 			continue;
 		}
 
@@ -1716,7 +1742,14 @@ static void decode_parse_string(void)
 	// A message is outstanding until it has been displayed. This is what
 	// o2_waitForMessage spins on, and setting it is what the engine does --
 	// so it is set here, matching ScummVM exactly.
-	mm_write_var(MM_VAR_HAVE_MSG, 0xFF);
+	//
+	// Unless it ended with a keep-text code, which is ScummVM's `_haveMsg =
+	// 0` in handleNextCharsetCode: the message is over the instant it is
+	// laid out, with no reading pause, because it is only half a sentence
+	// and the script is about to print the other half. The text stays on
+	// screen regardless -- mm_draw_message() draws on mm.keep_text as well.
+	mm.keep_text = (uint8_t) keep;
+	mm_write_var(MM_VAR_HAVE_MSG, keep ? 0 : 0xFF);
 
 	//
 	// How much of the line has been printed.
@@ -1734,7 +1767,11 @@ static void decode_parse_string(void)
 	// later screenful and waits its turn in mm_step_frame(); without this
 	// the whole speech was laid out on one line, which past the thirtieth
 	// character simply ran off the right edge and was clipped away.
-	mm_message_set_page(0);
+	//
+	// A continuation stays on the page it is continuing -- it is the same
+	// line of text, arriving in two prints -- and only re-times it, so that
+	// the reading pause covers the whole of what is now on screen.
+	mm_message_set_page(continued ? mm.message_page : 0);
 
 	// The talking actor is published for scripts to read. 0xFF means the
 	// line is not attributed to anyone on screen, which is how the intro

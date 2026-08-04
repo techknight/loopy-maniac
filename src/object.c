@@ -932,6 +932,11 @@ void mm_start_scene(int room)
 	}
 
 
+	// Kept text does not survive a room change -- ScummVM's restoreCharsetBg
+	// clears _keepText -- and without this a half-sentence left waiting for
+	// its other half would sit above the next room indefinitely.
+	mm.keep_text = 0;
+
 	// v1 and v2 clear the pending sentence on every room change. It is four
 	// variable writes, so leaving it out shows up immediately in the trace's
 	// state hash.
