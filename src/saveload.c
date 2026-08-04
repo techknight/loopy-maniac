@@ -674,7 +674,8 @@ int mm_load_game(void)
 	// room's intrinsic-state objects for drawing -- survives. With the
 	// order reversed, a load put the room back with every open door and
 	// revealed object painted shut.
-	mm_clear_draw_queue();
+	// The room's objects are repainted from the states just restored.
+	mm.objects_dirty = 1;
 
 	if (!mm_setup_room_resource((int) room))
 		return 0;

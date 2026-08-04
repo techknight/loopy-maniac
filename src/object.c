@@ -312,7 +312,10 @@ void mm_draw_object(int obj, int xpos, int ypos)
 		od->y_pos = (int16_t) (ypos * 8);
 	}
 
-	mm_add_object_to_draw_queue(idx);
+	// Unconditionally, not by way of the state write below: this opcode can
+	// also *move* an object, and relocating one whose bit is already set
+	// changes the picture without changing any state.
+	mm.objects_dirty = 1;
 
 	x = od->x_pos;
 	y = od->y_pos;
@@ -332,58 +335,81 @@ void mm_draw_object(int obj, int xpos, int ypos)
 }
 
 //
-// Objects queued for drawing this frame.
+// Redraw the room's objects, from ScummEngine::drawRoomObjects.
 //
-// The queue exists because a script can draw the same object repeatedly in one
-// frame, and because drawing has to happen after the scripts have finished
-// deciding what the room looks like.
+// An object is on screen if its intrinsic-state bit is set. That is the whole
+// rule, and the reason this has to be a sweep rather than a queue: the bit is
+// most often set by `o2_setStateIntrinsicOn`, which is a *state* opcode and
+// draws nothing. Pulling up the door mat is one instruction --
+// `setStateIntrinsicOn VAR[9]` -- and the mat's lifted corner, the bush pulled
+// aside from the grate and the Hunk-O-Matic's animation are all that same
+// instruction. Drawing only what o2_drawObject explicitly asked for left every
+// one of them invisible while the puzzle behind it worked perfectly: the key
+// under the mat became takeable, it just could not be seen.
 //
-#define MM_MAX_DRAW_QUEUE 64
-
-static uint8_t draw_queue[MM_MAX_DRAW_QUEUE];
-static int draw_queue_len;
-
-void mm_add_object_to_draw_queue(int idx)
+// The walk up the parent chain is drawRoomObject()'s: an object is only drawn
+// if every ancestor is in the state that ancestor's child expects, which is
+// what keeps the things inside a closed refrigerator from being painted on the
+// front of it.
+//
+// The sweep runs from the last object backwards so that lower-numbered objects
+// end up on top, matching ScummVM's loop.
+//
+void mm_draw_room_objects(void)
 {
 	int i;
 
-	for (i = 0; i < draw_queue_len; i++)
-		if (draw_queue[i] == idx)
-			return;
+	if (!mm.room_ptr)
+		return;
 
-	if (draw_queue_len < MM_MAX_DRAW_QUEUE)
-		draw_queue[draw_queue_len++] = (uint8_t) idx;
-}
+	// Patching is destructive, so anything that has been switched *off*
+	// since the last sweep can only be erased by starting from the room as
+	// it was loaded.
+	mm_gfx_reset_objects();
 
-void mm_clear_draw_queue(void)
-{
-	draw_queue_len = 0;
-}
+	for (i = num_objects_in_room; i >= 1; i--) {
+		const struct mm_object *od = &objects[i];
+		int b = i;
 
-//
-// Patch every queued object into the room's nametable.
-//
-// Objects are not composited on top of the background -- they overwrite the
-// tile tables, which is why the renderer keeps a pristine copy to restore
-// from. The image data lives at the object's OBIM offset within the room.
-//
-void mm_draw_queued_objects(void)
-{
-	int i;
-
-	for (i = 0; i < draw_queue_len; i++) {
-		const struct mm_object *od = &objects[draw_queue[i]];
-
-		if (!od->obim_offset || !mm.room_ptr)
+		if (od->obj_nr < 1 ||
+		    !(mm_get_state(od->obj_nr) & MM_OBJ_STATE_INTRINSIC))
 			continue;
 
-		mm_gfx_decode_object(mm.room_ptr + od->obim_offset,
-		                     od->x_pos / 8, od->y_pos,
-		                     od->width, od->height);
+		do {
+			uint8_t parentstate = objects[b].parentstate;
+
+			b = objects[b].parent;
+			if (b == 0) {
+				if (od->obim_offset)
+					mm_gfx_decode_object(
+					        mm.room_ptr + od->obim_offset,
+					        od->x_pos / 8, od->y_pos,
+					        od->width, od->height);
+				break;
+			}
+			if (b > num_objects_in_room)
+				break;
+			if ((mm_get_state(objects[b].obj_nr) &
+			     MM_OBJ_STATE_INTRINSIC) != parentstate)
+				break;
+		} while (1);
 	}
 
-	// The queue is rebuilt each frame by whatever scripts run.
-	draw_queue_len = 0;
+	mm.objects_dirty = 0;
+}
+
+//
+// The per-frame entry point: repaint only if something moved.
+//
+// A sweep costs a full restore of the tile tables plus a decode of every
+// object on screen, and the set of objects on screen changes a handful of
+// times a minute. Doing it unconditionally would be correct and would also be
+// most of a frame's budget on an SH-1.
+//
+void mm_update_room_objects(void)
+{
+	if (mm.objects_dirty)
+		mm_draw_room_objects();
 }
 
 //
@@ -696,7 +722,6 @@ void mm_pickup_object(int obj)
 	mm_put_owner(obj, mm_read_var(MM_VAR_EGO));
 	mm_put_state(obj, mm_get_state(obj) | MM_OBJ_STATE_INTRINSIC |
 	                  MM_OBJ_STATE_UNTOUCHABLE);
-	mm_clear_draw_queue();
 }
 
 //
@@ -906,10 +931,6 @@ void mm_start_scene(int room)
 		}
 	}
 
-	// Object draw requests belong to the room that queued them. Carrying
-	// them across a room change decodes stale indices against the new
-	// room's geometry -- caught by ASan running off the nametable.
-	mm_clear_draw_queue();
 
 	// v1 and v2 clear the pending sentence on every room change. It is four
 	// variable writes, so leaving it out shows up immediately in the trace's
@@ -1020,41 +1041,16 @@ int mm_setup_room_resource(int room)
 	// old position into the new room and let moveCamera walk it back.
 	mm.camera_mode = 1;   /* kNormalCameraMode */
 
-	// ScummVM redraws every intrinsic-state object with the background --
-	// drawRoomObjects(), descending, each behind the same parent-chain test
-	// the hit test uses. Without this, an object whose state bit was set in
-	// some *other* room is never drawn here: script 1 lights the wall
-	// safe's combination in room 34 at boot, and it stayed invisible
-	// through the telescope until the last replay of M7 paid two dimes to
-	// look at it. Everything else in the game happened to set its bits in
-	// the room the player was standing in, where the state opcode's own
-	// draw covered for the missing sweep.
-	{
-		int i;
-
-		for (i = num_objects_in_room; i >= 1; i--) {
-			const struct mm_object *od = &objects[i];
-			int b = i;
-
-			if (od->obj_nr < 1 ||
-			    !(mm_get_state(od->obj_nr) & MM_OBJ_STATE_INTRINSIC))
-				continue;
-			do {
-				uint8_t parentstate = objects[b].parentstate;
-
-				b = objects[b].parent;
-				if (b == 0) {
-					mm_add_object_to_draw_queue(i);
-					break;
-				}
-				if (b > num_objects_in_room)
-					break;
-				if ((mm_get_state(objects[b].obj_nr) &
-				     MM_OBJ_STATE_INTRINSIC) != parentstate)
-					break;
-			} while (1);
-		}
-	}
+	// Everything on screen is drawn from its state by mm_draw_room_objects().
+	//
+	// This used to be the only place that ran that sweep, and an earlier note
+	// here explained the objects that still appeared by saying the state
+	// opcodes drew their own. They do not -- `o2_setStateIntrinsicOn` is four
+	// lines of putState and nothing else. What was really happening is that a
+	// room's objects were composed once, on entry, from whatever their states
+	// were at that moment, and every change made while the player stood there
+	// went unpainted until they left and came back.
+	mm.objects_dirty = 1;
 
 	return 1;
 }

@@ -494,7 +494,7 @@ int main(int argc, char **argv)
 		// happened to survive. Consuming per frame keeps the composed
 		// tables exactly as the hardware would have them, for free: the
 		// queue is almost always empty.
-		mm_draw_queued_objects();
+		mm_update_room_objects();
 		run_clicks(i);
 
 		if (mm_replay_active()) {
@@ -529,7 +529,7 @@ int main(int argc, char **argv)
 
 			// This bypasses mm_start_scene, so the room-change
 			// housekeeping it normally does has to happen here.
-			mm_clear_draw_queue();
+			mm.objects_dirty = 1;
 
 			for (n = 0; n < 3; n++) {
 				struct mm_actor *a = &mm.actors[1 + n];

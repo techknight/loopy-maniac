@@ -638,10 +638,15 @@ void mm_step_frame(void)
 	if (mm.message_timer && --mm.message_timer == 0) {
 		int next = mm_message_page_end(mm.message_page, 0);
 
-		if (next)
+		if (next) {
 			mm_message_set_page(next);
-		else
+		} else {
 			mm_write_var(MM_VAR_HAVE_MSG, 0);
+			// ScummVM's stopTalk(), and the reason the mouth keeps
+			// moving across a page break: the speech is not over
+			// until there is no page after this one.
+			mm_stop_talk_anim();
+		}
 	}
 
 	mm_sound_frame();

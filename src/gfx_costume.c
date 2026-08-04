@@ -239,6 +239,35 @@ MM_HOT void mm_draw_actor(struct mm_actor *a, uint8_t *framebuffer, int pitch,
 	actor_y = (a->y - a->elevation) * 2;
 	actor_x -= mm_camera_x();
 
+	//
+	// And then the same centring the scenery gets.
+	//
+	// A room narrower than the screen is padded out and centred: mm_draw_
+	// room() offsets every strip it blits by mm_gfx.start_strip, which is two
+	// for the twenty-eight-strip rooms this game is mostly built from. Actor
+	// positions are in room space exactly as the scenery's are, so they need
+	// the identical shift, and without it every actor in every narrow room
+	// stood sixteen pixels left of the world it was standing in.
+	//
+	// Sixteen pixels is just over a kid's width, which is why this survived a
+	// whole playthrough: on an open floor it is invisible -- the actor is
+	// merely somewhere slightly different on a wide expanse of the same
+	// floor -- and it only becomes unmistakable against something narrow and
+	// vertical that the actor is supposed to line up with. A ladder, or a
+	// staircase.
+	//
+	// The engine already knew about the border at the other end of the same
+	// journey: mm_update_virtual_mouse() takes it off every click, with a
+	// comment saying so, because the click path could not work at all
+	// without it. This is the same correction on the way out.
+	//
+	// It also fixes the z-plane, for free and less visibly. The mask is
+	// indexed by *screen* strip -- mm_draw_room() fills it as it blits -- so
+	// an actor drawn two strips out was being occluded by the scenery two
+	// strips away from the scenery it was actually behind.
+	//
+	actor_x += mm_gfx.start_strip * 8;
+
 	// Facing right shifts the sprite eight pixels left. NES-specific, and
 	// without it every right-facing actor stands half a tile off.
 	if (a->facing == 90)

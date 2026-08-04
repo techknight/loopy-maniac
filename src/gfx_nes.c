@@ -200,6 +200,28 @@ void mm_gfx_room_changed(const uint8_t *room)
 }
 
 //
+// Put the room back the way it was loaded.
+//
+// The composed tables are the pristine room plus every object image patched
+// over it, and patching is destructive -- there is no per-object undo, because
+// an object image can overwrite anything and knows nothing about what was
+// underneath. Erasing one therefore means starting again from the pristine
+// copy and redrawing whatever is still meant to be showing, which is what
+// mm_draw_room_objects() does.
+//
+// This is ScummVM's redrawBGAreas() reduced to what this renderer needs: there
+// the background strips are re-blitted from the room and drawRoomObjects()
+// then draws over them, which comes to the same thing.
+//
+void mm_gfx_reset_objects(void)
+{
+	memcpy(mm_gfx.nametable_obj, mm_gfx.nametable, sizeof mm_gfx.nametable);
+	memcpy(mm_gfx.attributes_obj, mm_gfx.attributes,
+	       sizeof mm_gfx.attributes);
+	memcpy(mm_gfx.masktable_obj, mm_gfx.masktable, sizeof mm_gfx.masktable);
+}
+
+//
 // Patch the nametable, attributes and mask with an object's graphics.
 //
 // Objects are drawn by overwriting the background tables rather than by

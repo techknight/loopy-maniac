@@ -88,6 +88,7 @@ int mm_is_light_on(void);
 int mm_is_flashlight_on(void);
 
 void mm_gfx_room_changed(const uint8_t *room);
+void mm_gfx_reset_objects(void);
 void mm_gfx_decode_object(const uint8_t *ptr, int xpos, int ypos,
                           int width, int height);
 

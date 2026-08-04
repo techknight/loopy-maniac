@@ -142,6 +142,7 @@ static const struct replay_step *steps;
 static int num_steps;
 static int pc;
 static long deadline;          // frame by which the current wait must finish
+static long wait_began;        // ...and the frame it started on
 static int deadline_set;
 static int walk_started;       // `wait walk` has seen the actor move
 static long walk_stopped;      // ...and the frame it stopped on
@@ -378,8 +379,7 @@ static int point_at_object(int object)
 		vx = (o->x_pos + o->width / 2) / 8;
 		vy = (o->y_pos + o->height / 2) / 2;
 
-		cx = (vx + (mm_gfx.start_strip > 0 ? 2 : 0)) * 8 -
-		     mm_camera_x();
+		cx = (vx + mm_gfx.start_strip) * 8 - mm_camera_x();
 		cy = vy * 2 + MM_ROOM_TOP;
 
 		if (cx < 0 || cx >= MM_SCREEN_W || cy < MM_ROOM_TOP ||
@@ -416,7 +416,7 @@ static int point_at_actor(int number)
 	if (!mm_actor_in_current_room(a) || !a->visible)
 		return 0;
 
-	cx = (a->x + (mm_gfx.start_strip > 0 ? 2 : 0)) * 8 - mm_camera_x();
+	cx = (a->x + mm_gfx.start_strip) * 8 - mm_camera_x();
 	cy = (a->y - 8) * 2 + MM_ROOM_TOP;
 
 	if (cx < 0 || cx >= MM_SCREEN_W || cy < MM_ROOM_TOP || cy >= MM_VERB_TOP)
@@ -508,6 +508,56 @@ static void fail(const struct replay_step *st, const char *fmt, ...)
 }
 
 //
+// Say that a long wait is still waiting.
+//
+// Only on the cartridge, and only because of how slowly it runs. The desktop
+// gets through the whole suite in about two seconds, so nothing there is ever
+// in doubt; under LoopyMSE the game manages twenty frames a second, and
+// `win-bernard.txt` spends eighteen thousand of them in a single `wait frames`
+// while the Meteor Police drive over. That is twenty-five minutes in which a
+// script that is patiently waiting and a game that has hung look exactly
+// alike -- and the difference matters enough that one run was killed at the
+// forty-five minute mark on the strength of it.
+//
+// So the wait narrates itself. It is the only thing this file prints that the
+// script did not ask for, which is why it is a heartbeat and not a report.
+//
+#ifdef MM_HOST
+static void heartbeat(const struct replay_step *st, long frame) { (void) st; (void) frame; }
+#else
+// About thirty seconds of wall clock at the frame rates the emulator gives.
+#define MM_REPLAY_HEARTBEAT 600
+
+static void heartbeat(const struct replay_step *st, long frame)
+{
+	long waited = frame - wait_began;
+
+	if (waited < MM_REPLAY_HEARTBEAT || waited % MM_REPLAY_HEARTBEAT)
+		return;
+
+	switch (st->kind) {
+	case STEP_WAIT_FRAMES:
+		printf("  [%ld] still waiting: %ld of %d frames, room %d\n",
+		       frame, waited, st->a, mm.current_room);
+		break;
+	case STEP_WAIT_ROOM:
+		printf("  [%ld] still waiting for room %d after %ld frames, "
+		       "in room %d\n", frame, st->a, waited, mm.current_room);
+		break;
+	case STEP_WAIT_VAR:
+		printf("  [%ld] still waiting for var %d == %d after %ld "
+		       "frames, it is %d\n", frame, st->a, st->b, waited,
+		       (int) mm_read_var(st->a));
+		break;
+	default:
+		printf("  [%ld] still waiting after %ld frames, room %d\n",
+		       frame, waited, mm.current_room);
+		break;
+	}
+}
+#endif
+
+//
 // Run at most one step. Called once per frame, after the engine has stepped.
 //
 void mm_replay_frame(long frame)
@@ -528,6 +578,7 @@ void mm_replay_frame(long frame)
 		if (!deadline_set) {
 			deadline = frame + MM_REPLAY_TIMEOUT;
 			deadline_set = 1;
+			wait_began = frame;
 			walk_started = 0;
 			walk_stopped = 0;
 			if (st->kind == STEP_WAIT_FRAMES)
@@ -590,6 +641,8 @@ void mm_replay_frame(long frame)
 				fail(st, "timed out after %d frames "
 				         "(room %d)", MM_REPLAY_TIMEOUT,
 				     mm.current_room);
+			} else {
+				heartbeat(st, frame);
 			}
 			return;
 		}
@@ -703,13 +756,17 @@ void mm_replay_frame(long frame)
 		const uint8_t *name = mm_object_or_actor_name(obj);
 		int valid = ego > 0 && ego < MM_NUM_ACTORS;
 
-		printf("  [%ld] room %d  ego %d at %d,%d box %d %s  "
-		       "iface %02X\n", frame, mm.current_room, ego,
+		printf("  [%ld] room %d  ego %d at %d,%d box %d %s chore %d "
+		       "pos %d/%d  iface %02X  talking %d\n",
+		       frame, mm.current_room, ego,
 		       valid ? mm.actors[ego].x : -1,
 		       valid ? mm.actors[ego].y : -1,
 		       valid ? mm.actors[ego].walkbox : -1,
 		       (valid && mm.actors[ego].moving) ? "walking" : "still",
-		       mm.user_state);
+		       valid ? mm.actors[ego].anim : -1,
+		       valid ? mm.actors[ego].cost_curpos : -1,
+		       valid ? mm.actors[ego].cost_end : -1,
+		       mm.user_state, mm.talk_anim_actor);
 		printf("        cursor %d,%d -> virt %d,%d -> object %d "
 		       "\"%s\"\n", mm_cursor_x(), mm_cursor_y(), vx, vy,
 		       obj, name ? (const char *) name : "");
@@ -752,9 +809,19 @@ void mm_replay_frame(long frame)
 				    !ac->visible)
 					continue;
 				an = mm_object_or_actor_name(a);
-				printf("        actor %d at %d,%d %s \"%s\"\n",
+				// The chore and where the costume has got to
+				// inside it. Without these an actor that is
+				// animating and one that is frozen in the same
+				// pose look identical from here, which is how
+				// the talking chore went unnoticed for so long:
+				// every line in the game was delivered by
+				// somebody standing perfectly still, and no
+				// check this project has could see it.
+				printf("        actor %d at %d,%d %s chore %d "
+				       "pos %d/%d \"%s\"\n",
 				       a, ac->x, ac->y,
 				       ac->moving ? "walking" : "still",
+				       ac->anim, ac->cost_curpos, ac->cost_end,
 				       an ? (const char *) an : "");
 			}
 		}

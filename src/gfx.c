@@ -441,7 +441,7 @@ void mm_draw_screen(uint8_t *framebuffer, int pitch)
 {
 	// Objects overwrite the nametable rather than compositing over it, so
 	// they have to be applied before the room is painted.
-	mm_draw_queued_objects();
+	mm_update_room_objects();
 	mm_draw_room(framebuffer, pitch);
 	mm_draw_actors(framebuffer, pitch, zmask);
 	mm_draw_message(framebuffer, pitch);

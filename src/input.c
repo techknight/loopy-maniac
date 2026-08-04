@@ -277,10 +277,16 @@ void mm_update_virtual_mouse(void)
 	mm_write_var(MM_VAR_VIRT_MOUSE_X, x);
 	mm_write_var(MM_VAR_VIRT_MOUSE_Y, y);
 
-	// Narrow rooms are centred, so the two-tile border has to come off the
-	// reported position or every click lands two tiles right of the target.
+	// Narrow rooms are centred, so the border has to come off the reported
+	// position or every click lands that far right of the target. The width
+	// of it is mm_gfx.start_strip and not a literal 2, which is the same
+	// number by arithmetic for every room in this game but was worth saying
+	// out loud: the drawing side spelled the border one way and this side the
+	// other, and the actor renderer -- the one place that named neither --
+	// was drawing every actor in every narrow room two strips out. See
+	// mm_draw_actor().
 	if (mm_gfx.start_strip > 0) {
-		int adj = mm_read_var(MM_VAR_VIRT_MOUSE_X) - 2;
+		int adj = mm_read_var(MM_VAR_VIRT_MOUSE_X) - mm_gfx.start_strip;
 
 		mm_write_var(MM_VAR_VIRT_MOUSE_X, adj < 0 ? 0 : adj);
 	}

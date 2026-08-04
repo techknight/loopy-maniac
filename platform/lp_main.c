@@ -216,7 +216,7 @@ static void ShowRoom(int room)
 	LP_DebugPrint(line);
 
 	mm_load_costume_set(0);
-	mm_clear_draw_queue();
+	mm.objects_dirty = 1;
 
 	// Stage a few actors so the costume path is exercised on hardware. The
 	// scripts place them properly once the verb interface exists (M4); until

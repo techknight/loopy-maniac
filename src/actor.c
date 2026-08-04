@@ -148,6 +148,67 @@ void mm_show_actor(struct mm_actor *a)
 	a->visible = 1;
 }
 
+//
+// The talking chore, from ScummEngine::actorTalk and stopTalk by way of
+// Actor::runActorTalkScript.
+//
+// There is less to it than the three functions suggest. v1 and v2 have no talk
+// *script* -- _talkScript is zero for every actor in this game -- so
+// runActorTalkScript reduces to startAnimActor on the two chore frames the
+// actor was initialised with: 5 to start, 4 to stop. The costume data does the
+// rest, because chore 5 *is* the mouth cycling and mm_costume_increase_anim()
+// loops whatever is selected from cost_start to cost_end once a frame, for as
+// long as it stays selected. Nothing here has to time anything.
+//
+// Which is why the symptom was total rather than partial: MM_ACTOR_TALK_START
+// _FRAME was defined and never once referenced, so every line in the game was
+// delivered by an actor standing perfectly still. mm_show_actor() has always
+// run the *stop* frame, which is the closed mouth, and that is what everyone
+// wore for the whole playthrough.
+//
+void mm_start_talk_anim(int actor)
+{
+	struct mm_actor *a;
+
+	// Whoever was talking stops first, whether or not this line has a
+	// speaker to hand it to. ScummVM's actorTalk calls stopTalk() on both
+	// of its branches, and it matters on both: two actors trading lines
+	// would otherwise leave the first one's mouth going, and the narrator's
+	// 0xFF is not an actor at all and has no mouth to move.
+	mm_stop_talk_anim();
+
+	if (actor <= 0 || actor >= MM_NUM_ACTORS)
+		return;
+
+	a = &mm.actors[actor];
+
+	// An actor can be spoken for while off-screen -- scripts print for
+	// actors in other rooms -- and there is then nothing to animate and,
+	// more to the point, nothing that would need putting back.
+	if (!mm_actor_in_current_room(a))
+		return;
+
+	start_anim_actor(a, MM_ACTOR_TALK_START_FRAME);
+	mm.talk_anim_actor = (uint8_t) actor;
+}
+
+void mm_stop_talk_anim(void)
+{
+	struct mm_actor *a;
+
+	if (!mm.talk_anim_actor)
+		return;
+
+	a = &mm.actors[mm.talk_anim_actor];
+	mm.talk_anim_actor = 0;
+
+	// The actor may have left the room mid-sentence, which is not unusual
+	// -- script 37 walks Edna out while she is still talking. ScummVM
+	// checks isInCurrentRoom() here for the same reason.
+	if (mm_actor_in_current_room(a))
+		start_anim_actor(a, MM_ACTOR_TALK_STOP_FRAME);
+}
+
 void mm_hide_actor(struct mm_actor *a)
 {
 	if (!a || !a->visible)
@@ -653,6 +714,17 @@ void mm_put_state(int object, int state)
 		mm_debug("putState on out-of-range object %d", object);
 		return;
 	}
+
+	// The intrinsic bit is what decides whether an object is on screen, so a
+	// change to it is a change to the picture. ScummVM has nothing like this
+	// flag because it redraws every object over the background every frame;
+	// here the images are patched into the tile tables and stay there, so the
+	// sweep has to be told when it is worth running again. See
+	// mm_draw_room_objects().
+	if (((mm.object_state[object] ^ (uint8_t) state) &
+	     MM_OBJ_STATE_INTRINSIC) != 0)
+		mm.objects_dirty = 1;
+
 	mm.object_state[object] = (uint8_t) state;
 }
 

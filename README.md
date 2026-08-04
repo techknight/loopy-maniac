@@ -1028,6 +1028,45 @@ on it runs at 30 fps and room 1 at 20, which is the costume renderer's cost and
 had never been measured, because until there was a way to *play* the emulator
 there was no way to be in those rooms.
 
+### What playing it found
+
+Two engine defects, both invisible to every automated check this project has,
+and both found by *watching* rather than by asserting. Worth recording as a
+pair, because they are the same kind of blind spot: the replays check where the
+game got to and the graphics check compares rooms with no actors in them, so
+nothing anywhere was looking at an actor on a background.
+
+- **Nobody's mouth moved.** `MM_ACTOR_TALK_START_FRAME` was defined and never
+  once referenced, so every line in the game was delivered by an actor standing
+  perfectly still. There is very little to the fix -- v1 and v2 have no talk
+  *script*, so `runActorTalkScript` reduces to `startAnimActor` on chore 5 to
+  start and chore 4 to stop, and the costume data does the rest, because chore
+  5 *is* the mouth cycling and `mm_costume_increase_anim()` already loops
+  whatever is selected. `mm_show_actor()` has always run the *stop* frame,
+  which is the closed mouth, and that is what everyone wore. Six frames of
+  animation, of which the only pixels that ever change are a 2x2 block: on NES
+  the talking chore is the mouth alone, no gesturing.
+- **Every actor in every narrow room stood sixteen pixels to the left of the
+  world.** A room narrower than the screen is padded and centred, and
+  `mm_draw_room()` offsets every strip it blits by `mm_gfx.start_strip` -- two,
+  for the twenty-eight-strip rooms this game is mostly built from. Actor
+  positions are in room space exactly as the scenery's are and were getting no
+  such offset. Sixteen pixels is just over a kid's width, which is why it
+  survived a full playthrough: on an open floor the actor is merely somewhere
+  slightly different on a wide expanse of the same floor. It is unmistakable
+  the moment an actor has to line up with something narrow and vertical, which
+  is why the report that found it was about a ladder and a staircase.
+
+  The engine already knew about that border at the other end of the same
+  journey -- `mm_update_virtual_mouse()` takes it off every click, with a
+  comment saying so, because the click path could not work at all without it.
+  So a kid had to be clicked sixteen pixels to the right of where he was drawn,
+  and the z-plane, which is indexed by screen strip, was occluding actors
+  against the scenery two strips away from the scenery they were behind. All
+  three were one missing term. The literal `2` that the compensating code used
+  is now `mm_gfx.start_strip` everywhere, which is the same number by arithmetic
+  and much harder to leave out of a fourth place.
+
 ### The first hardware report, and what it found
 
 The first extended session on a real Loopy after M7 reported five symptoms,

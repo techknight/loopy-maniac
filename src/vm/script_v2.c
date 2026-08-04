@@ -1566,7 +1566,13 @@ int mm_message_page_end(int from, int *chars)
 			if (code == 2 || code == 3) {
 				if (chars)
 					*chars = n;
-				return (int) (p + 2 - mm.message);
+				// Unless the break is the last thing in the
+				// message, in which case there is no page after
+				// it and saying otherwise puts an empty band on
+				// screen for a second. The game does end a
+				// message this way -- "If found, call {2}" is
+				// its one example.
+				return p[2] ? (int) (p + 2 - mm.message) : 0;
 			}
 
 			// 1 is a line break within this page, and the codes
@@ -1617,6 +1623,38 @@ void mm_message_set_page(int from)
 // would not merely garble text, it would desynchronise the instruction stream,
 // which is why this is transcribed rather than approximated.
 //
+//
+// Append a signed decimal, stopping at the buffer's end.
+//
+// snprintf would do, and is available on both targets, but the engine is
+// otherwise free of the printf family and a message buffer is not the place to
+// introduce it: this is eleven lines and no format-string parser.
+//
+static uint8_t *append_int(uint8_t *out, const uint8_t *end, int value)
+{
+	char digits[12];
+	int n = 0;
+	unsigned int v;
+
+	if (value < 0) {
+		if (out < end)
+			*out++ = '-';
+		v = (unsigned int) -(value + 1) + 1u;   // INT_MIN-safe
+	} else {
+		v = (unsigned int) value;
+	}
+
+	do {
+		digits[n++] = (char) ('0' + v % 10);
+		v /= 10;
+	} while (v);
+
+	while (n-- && out < end)
+		*out++ = (uint8_t) digits[n];
+
+	return out;
+}
+
 static void decode_parse_string(void)
 {
 	uint8_t *out = mm.message;
@@ -1636,7 +1674,26 @@ static void decode_parse_string(void)
 			continue;
 		}
 
-		if (c < 8) {
+		if (c == 4) {
+			// A variable's value, spelled out in decimal.
+			//
+			// ScummVM does this a step later, in convertIntMessage()
+			// by way of addMessageToStack, but the result is the same
+			// string and doing it here means the renderer and the
+			// pager never have to know the code exists. It is the
+			// only one of codes 4 to 7 this game uses -- there is no
+			// verb, actor-name or string insertion anywhere in
+			// Maniac Mansion -- and it is used exactly four times,
+			// all of them in room 1's mailbox:
+			//
+			//   "{4:226}{4:227}{4:228}{4:229} cemetery lane."
+			//
+			// which is the house number, computed digit by digit by
+			// the script immediately above the print. Dropping the
+			// code, as this used to, left the mansion at
+			// " cemetery lane."
+			out = append_int(out, end, mm_read_var(mm_fetch_byte()));
+		} else if (c < 8) {
 			// Normalise the control codes into the same escaped form
 			// later SCUMM versions use.
 			*out++ = 0xFF;
@@ -1683,6 +1740,12 @@ static void decode_parse_string(void)
 	// line is not attributed to anyone on screen, which is how the intro
 	// narration is delivered.
 	mm_write_var(MM_VAR_TALK_ACTOR, mm.actor_to_print_for);
+
+	// And the same actor opens its mouth. This is ScummVM's actorTalk()
+	// reaching runActorTalkScript(_talkStartFrame); the chore runs until
+	// the last page of this message has been read, which is where
+	// mm_step_frame() closes it again.
+	mm_start_talk_anim(mm.actor_to_print_for);
 }
 
 void vm_o5_print(void)

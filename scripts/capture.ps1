@@ -11,7 +11,18 @@ param(
     # Take a burst of frames instead of one, so motion is visible. Files are
     # named <Out-basename>_1.png, _2.png, ...
     [int]$Shots = 1,
-    [int]$ShotIntervalMs = 700
+    [int]$ShotIntervalMs = 700,
+    # Leave the emulator running when the shots run out.
+    #
+    # The default is to kill it, which is right for a capture that is the whole
+    # point of the run and wrong for one that is only watching. An autopilot
+    # playthrough takes over an hour; guessing its length as a shot budget and
+    # having the guess *end the run* is the wrong failure. With this set the
+    # budget only bounds the screenshots.
+    [switch]$KeepRunning,
+    # Attach to an emulator that is already running instead of starting one.
+    # Screenshots only -- no ROM is loaded and no keys are sent.
+    [switch]$Attach
 )
 
 Add-Type -AssemblyName System.Drawing
@@ -34,30 +45,36 @@ if (-not ("Win32Cap" -as [type])) {
     Add-Type -MemberDefinition $sig -Name Win32Cap -Namespace ""
 }
 
-# Resolve the ROM before changing directory, so a relative path is taken
-# relative to where the caller ran from.
-if (-not [System.IO.Path]::IsPathRooted($Rom)) {
-    $Rom = Join-Path (Resolve-Path "$PSScriptRoot\..").Path $Rom
-}
-if (-not (Test-Path $Rom)) { Write-Output "ROM not found: $Rom"; exit 1 }
+if ($Attach) {
+    Set-Location $EmuDir
+    $p = Get-Process Rupi -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $p) { Write-Output "no running emulator to attach to"; exit 1 }
+} else {
+    # Resolve the ROM before changing directory, so a relative path is taken
+    # relative to where the caller ran from.
+    if (-not [System.IO.Path]::IsPathRooted($Rom)) {
+        $Rom = Join-Path (Resolve-Path "$PSScriptRoot\..").Path $Rom
+    }
+    if (-not (Test-Path $Rom)) { Write-Output "ROM not found: $Rom"; exit 1 }
 
-Set-Location $EmuDir
+    Set-Location $EmuDir
 
-$p = Start-Process -FilePath .\Rupi.exe `
-    -ArgumentList "`"$Rom`"", 'hd6437021.lsi302', 'hn62434fa.lsi352' `
-    -RedirectStandardOutput cap_out.txt -RedirectStandardError cap_err.txt `
-    -PassThru -NoNewWindow
+    $p = Start-Process -FilePath .\Rupi.exe `
+        -ArgumentList "`"$Rom`"", 'hd6437021.lsi302', 'hn62434fa.lsi352' `
+        -RedirectStandardOutput cap_out.txt -RedirectStandardError cap_err.txt `
+        -PassThru -NoNewWindow
 
-Start-Sleep -Seconds 3
-try { $p.WaitForInputIdle(3000) | Out-Null } catch {}
+    Start-Sleep -Seconds 3
+    try { $p.WaitForInputIdle(3000) | Out-Null } catch {}
 
-# Give the ROM time to boot and draw.
-Start-Sleep -Seconds $WaitSeconds
+    # Give the ROM time to boot and draw.
+    Start-Sleep -Seconds $WaitSeconds
 
-if ($p.HasExited) {
-    Write-Output "EMULATOR EXITED EARLY code=$($p.ExitCode)"
-    Get-Content cap_err.txt -ErrorAction SilentlyContinue | Select-Object -First 10
-    exit 1
+    if ($p.HasExited) {
+        Write-Output "EMULATOR EXITED EARLY code=$($p.ExitCode)"
+        Get-Content cap_err.txt -ErrorAction SilentlyContinue | Select-Object -First 10
+        exit 1
+    }
 }
 
 $p.Refresh()
@@ -114,6 +131,8 @@ function Send-Key([int]$code, [int]$holdMs) {
     [Win32Cap]::keybd_event([byte]$code, [byte]$scan, [uint32]($ext -bor $KEYEVENTF_KEYUP), [UIntPtr]::Zero)
     Start-Sleep -Milliseconds 250
 }
+
+if ($Attach) { $Keys = "" }
 
 if ($Keys -ne "") {
     foreach ($k in $Keys.Split(',')) {
@@ -178,4 +197,8 @@ for ($s = 1; $s -le $Shots; $s++) {
     if ($s -lt $Shots) { Start-Sleep -Milliseconds $ShotIntervalMs }
 }
 
-$p.Kill()
+if ($KeepRunning -or $Attach) {
+    Write-Output "leaving the emulator running (pid $($p.Id))"
+} else {
+    $p.Kill()
+}

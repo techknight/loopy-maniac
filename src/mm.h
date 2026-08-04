@@ -290,6 +290,17 @@ struct mm_state {
 	uint8_t sentence_text[80];
 	uint8_t default_talk_color;
 	uint8_t actor_to_print_for;
+	// Who is playing the talking chore, or 0 for nobody. This is ScummVM's
+	// _useTalkAnims rather than its VAR_TALK_ACTOR: the variable records who
+	// the *line* belongs to, for scripts to read, and is 0xFF for narration,
+	// while this records who was actually given a mouth to move and so must
+	// be given it back. Deliberately not saved -- no message state is, and a
+	// restore re-shows the room's actors, which resets the chore anyway.
+	uint8_t talk_anim_actor;
+	// Set when an object's intrinsic-state bit changes, cleared by the
+	// sweep that repaints the room. Renderer bookkeeping, not VM state, so
+	// it is neither saved nor hashed.
+	uint8_t objects_dirty;
 	uint8_t current_sound;
 	uint8_t current_music;
 	uint8_t camera_follows;
@@ -470,6 +481,8 @@ void mm_hide_actor(struct mm_actor *a);
 void mm_show_actors(void);
 void mm_set_actor_direction(struct mm_actor *a, int direction);
 void mm_animate_actor(struct mm_actor *a, int anim);
+void mm_start_talk_anim(int actor);
+void mm_stop_talk_anim(void);
 void mm_start_walk_actor(struct mm_actor *a, int x, int y, int dir);
 void mm_walk_actor(struct mm_actor *a);
 void mm_step_actors(void);
@@ -637,9 +650,10 @@ void mm_pickup_object(int obj);
 void mm_clear_owner_of(int obj);
 int mm_get_object_class_byte(int object);
 int mm_get_object_preposition(int object);
-void mm_add_object_to_draw_queue(int idx);
-void mm_clear_draw_queue(void);
-void mm_draw_queued_objects(void);
+// Repaint the room's objects from their states. mm_update_room_objects() is
+// the one to call per frame -- it does nothing unless something changed.
+void mm_draw_room_objects(void);
+void mm_update_room_objects(void);
 const struct mm_object *mm_object_at(int index);
 
 // Run a room's entry or exit code, which is an offset into the room resource
