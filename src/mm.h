@@ -439,6 +439,8 @@ void mm_begin_cutscene(const int *args);
 void mm_end_cutscene(void);
 void mm_begin_override(void);
 void mm_end_override(void);
+// The B button during a cutscene the script marked skippable.
+void mm_abort_cutscene(void);
 
 void mm_stop_object_script(int script);
 int mm_is_room_script_running(int script);

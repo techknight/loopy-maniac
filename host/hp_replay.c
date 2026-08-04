@@ -31,6 +31,9 @@
 //   item 55              put the cursor over object 55 in the inventory
 //   click                primary click at the cursor
 //   rclick               secondary click
+//   skip                 press the cutscene-exit key -- B on the cartridge.
+//                        Does nothing unless the running cutscene marked
+//                        itself skippable with o2_beginOverride
 //   start                press Start: key 16 through script 4, the game's
 //                        own dispatcher, which opens the pause/save menu
 //                        (script 163, room 50) -- or refuses it during the
@@ -228,6 +231,8 @@ static int parse_line(char *s, int line)
 		st->kind = STEP_RCLICK;
 	else if (!strcmp(s, "start"))
 		st->kind = STEP_START;
+	else if (!strcmp(s, "skip"))
+		st->kind = STEP_SKIP;
 	else if (sscanf(s, "wait frames %d", &st->a) == 1)
 		st->kind = STEP_WAIT_FRAMES;
 	else if (sscanf(s, "wait room %d", &st->a) == 1)
@@ -702,6 +707,9 @@ void mm_replay_frame(long frame)
 		break;
 	case STEP_RCLICK:
 		mm_handle_click(0);
+		break;
+	case STEP_SKIP:
+		mm_abort_cutscene();
 		break;
 	case STEP_START:
 		mm_write_var(MM_VAR_KEYPRESS, 16);

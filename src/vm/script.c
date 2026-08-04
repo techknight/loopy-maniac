@@ -792,6 +792,48 @@ void mm_end_cutscene(void)
 		mm.vm.cutscene_stack_pointer--;
 }
 
+//
+// Leave the cutscene that is running, from ScummEngine::abortCutscene.
+//
+// Whether this is allowed is the *script's* decision, not the engine's, and
+// that is the whole design: `o2_beginOverride` records a point in the script to
+// jump to if the player asks to stop watching, and a cutscene that never
+// records one simply cannot be left. Twenty-nine of them do -- the opening
+// narration and the kids' arrival among them -- and each one's override lands
+// on the code that puts the world into the state the cutscene would have
+// reached, so skipping is never the same as not having watched.
+//
+// The key is the game's own too. Script 1 writes 64 into VAR_CUTSCENEEXIT_KEY
+// at boot, which is the NES's code for the B button -- the remap in
+// mm_write_var() turns it into the canonical 27 the way ScummVM does, but the
+// number the cartridge chose is what says which button this belongs on.
+//
+void mm_abort_cutscene(void)
+{
+	int idx = mm.vm.cutscene_stack_pointer;
+	uint32_t offs = mm.vm.cutscene_ptr[idx];
+	struct mm_script_slot *ss;
+
+	// No override recorded means this cutscene is not skippable, and the
+	// button does nothing at all. That is the common case.
+	if (!offs)
+		return;
+
+	ss = &mm.vm.slot[mm.vm.cutscene_script[idx]];
+	ss->offs = offs;
+	ss->status = MM_SS_RUNNING;
+	ss->freeze_count = 0;
+
+	if (ss->cutscene_override > 0)
+		ss->cutscene_override--;
+
+	// The script reads this to tell "the player skipped" from "it ended on
+	// its own", which several of them do differently.
+	mm_write_var(MM_VAR_OVERRIDE, 1);
+
+	mm.vm.cutscene_ptr[idx] = 0;
+}
+
 void mm_begin_override(void)
 {
 	int idx = mm.vm.cutscene_stack_pointer;

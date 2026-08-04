@@ -146,8 +146,15 @@ static void PollInput(void)
 
 	if (edges & GAMEPAD_BTN_A)
 		mm_handle_click(1);
-	if (edges & GAMEPAD_BTN_B)
+	if (edges & GAMEPAD_BTN_B) {
+		// B is the cartridge's own cutscene-exit key -- script 1 writes
+		// its code, 64, into VAR_CUTSCENEEXIT_KEY at boot. It does
+		// nothing unless a cutscene that marked itself skippable is
+		// running, and the secondary click below is dropped during a
+		// cutscene anyway, so the two cannot collide.
+		mm_abort_cutscene();
 		mm_handle_click(0);
+	}
 
 	// Inventory scrolling. The list moves two at a time because the NES
 	// layout shows two rows of two.
