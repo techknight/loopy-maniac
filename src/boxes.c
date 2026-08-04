@@ -137,9 +137,24 @@ void mm_set_box_flags(int box, int value)
 		b[BOX_FLAGS] = (uint8_t) value;
 }
 
+//
+// A box's z-plane number, which for this game is a flag: non-zero means an
+// actor standing in the box is clipped by the room's mask, zero means it is
+// drawn over everything. See mm_draw_actor().
+//
+// The invalid-box case is ScummVM's getMaskFromBox() workaround for its bugs
+// #791 and #897, and it is deliberately *masked* rather than unmasked: an actor
+// that has ended up on box 255 is somewhere the room has no walkable ground
+// for, and the original engine's out-of-bounds read happened to clip it.
+//
 int mm_get_box_mask(int box)
 {
-	const uint8_t *b = box_at(box);
+	const uint8_t *b;
+
+	if (box == MM_INVALID_BOX)
+		return 1;
+
+	b = box_at(box);
 
 	return b ? b[BOX_MASK] : 0;
 }

@@ -125,6 +125,16 @@ void mm_draw_string(uint8_t *framebuffer, int pitch, int x, int y,
 				continue;
 			}
 
+			// 2 and 3 end the page. What follows is a later
+			// screenful of the same speech and is not on display
+			// yet -- mm_step_frame() turns to it when this one has
+			// been up long enough. Drawing straight through them,
+			// as this used to, concatenated every page of a
+			// conversation onto one line and clipped all but the
+			// first thirty characters at the screen edge.
+			if (code == 2 || code == 3)
+				break;
+
 			// Codes above 3 carry a parameter byte, mirroring the
 			// encoding decode_parse_string() produces. Nothing
 			// emits a code above 8, so the two rules cannot
@@ -136,9 +146,18 @@ void mm_draw_string(uint8_t *framebuffer, int pitch, int x, int y,
 			continue;
 		}
 
-		// No right-edge test here: mm_draw_char clips and still
-		// reports the width, so x keeps advancing and a newline later
-		// in the string lands where it should.
+		// Wrap at the right edge rather than clipping. ScummVM's
+		// CHARSET_1() does the same for v1-v2 -- there is no word wrap
+		// and no measuring pass at this version, just a pen that starts
+		// a new line when it runs out of screen. The game's own text is
+		// laid out to fit thirty columns, so this is a backstop rather
+		// than the mechanism, and it is what keeps a long verb name or
+		// object name in the sentence line from vanishing.
+		if (x + CHAR_W > MM_SCREEN_W) {
+			x = left;
+			y += CHAR_H;
+		}
+
 		x += mm_draw_char(framebuffer, pitch, x, y, c, highlight);
 	}
 }
@@ -164,6 +183,9 @@ void mm_draw_message(uint8_t *framebuffer, int pitch)
 	if (!mm.message_length || !mm_read_var(3 /* VAR_HAVE_MSG */))
 		return;
 
+	// Only the page currently on display; mm_draw_string() stops at the
+	// break that ends it anyway, but starting from the right place is what
+	// makes the later pages appear at all.
 	mm_draw_string(framebuffer, pitch, MM_TEXT_LEFT, MM_TEXT_TOP,
-	               mm.message, 0);
+	               mm.message + mm.message_page, 0);
 }

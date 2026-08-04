@@ -296,6 +296,9 @@ struct mm_state {
 	uint8_t resource_mapper[128];
 	uint8_t message[MM_MESSAGE_MAX];
 	uint16_t message_length;
+	// Offset of the page currently on screen. A message is not one screenful
+	// of text but a sequence of them; see mm_message_page_end().
+	uint16_t message_page;
 	uint16_t message_timer;
 	uint8_t costume_set;
 	uint8_t inventory_offset;   // first inventory item shown
@@ -388,6 +391,22 @@ void mm_step_frame(void);
 void mm_execute_script(void);
 void mm_freeze_scripts(int flag);
 void mm_unfreeze_scripts(void);
+
+//
+// Messages are paged, not scrolled.
+//
+// A single print opcode can carry far more text than the two-line band above
+// the room holds, and the game data says where the breaks go: control code 3
+// ends a screenful and waits, code 1 breaks the line within one. ScummVM's
+// handleNextCharsetCode() stops on a 3, leaves _haveMsg set so the script stays
+// blocked on it, and resumes with the rest once the talk delay expires.
+//
+// mm_message_page_end() returns the offset of the page after the one starting
+// at `from`, or 0 if `from` is the last, and reports how many glyphs that page
+// draws. mm_message_set_page() puts a page on screen and starts its timer.
+//
+int mm_message_page_end(int from, int *chars);
+void mm_message_set_page(int from);
 
 void mm_begin_cutscene(const int *args);
 void mm_end_cutscene(void);

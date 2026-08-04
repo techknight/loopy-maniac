@@ -63,11 +63,8 @@ extern int mm_host_trace_actor;
 // Scripted playthroughs (host/hp_replay.c). A replay drives the game through
 // the interface the way a player would and asserts where it ends up, which is
 // the only evidence available past the point where the opcode trace stops
-// being comparable with ScummVM's.
-int mm_replay_load(const char *path);
-void mm_replay_frame(long frame);
-int mm_replay_active(void);
-int mm_replay_finished(void);
-int mm_replay_report(const char *golden_path);
+// being comparable with ScummVM's. Declared in host/hp_replay.h, which the
+// cartridge build shares.
+#include "hp_replay.h"
 
 #endif

@@ -201,6 +201,7 @@ MM_HOT void mm_draw_actor(struct mm_actor *a, uint8_t *framebuffer, int pitch,
 	int anim, frame_num, frame, offset, num_sprites, spr;
 	int actor_x, actor_y;
 	int flipped;
+	int clipped;
 
 	if (!a || !costume_set.loaded)
 		return;
@@ -244,6 +245,32 @@ MM_HOT void mm_draw_actor(struct mm_actor *a, uint8_t *framebuffer, int pitch,
 		actor_x -= 8;
 
 	flipped = (mm_new_dir_to_old_dir(a->facing) == 1);
+
+	//
+	// Whether the room's z-plane applies to this actor at all.
+	//
+	// It is not a property of the room, it is a property of the box the
+	// actor is standing in -- ScummVM's Actor::prepareDrawActorCostume()
+	// sets the costume renderer's _zbuf from getMaskFromBox(_walkbox), and
+	// NESCostumeRenderer::drawLimb() then consults the mask only when
+	// _zbuf is non-zero. The other two terms of that expression are dead
+	// here: _forceClip is only ever written by the v5/v6/v8 opcodes and by
+	// AKOS, and the kObjectClassNeverClip test cannot fire because v2's
+	// readGlobalObjects() reads owner and state only and never fills
+	// _classData at all. So the walkbox is the whole rule.
+	//
+	// Applying the mask unconditionally, as this did, is right only where
+	// the two happen to agree. Room 44's fence is box 2 (mask 1) while the
+	// driveway beside it is boxes 0 and 1 (mask 0), and room 1's porch
+	// railing is boxes 3 and 7 against a lawn of unmasked boxes -- so a kid
+	// standing on the near side of either was drawn behind scenery he
+	// should have been in front of.
+	//
+	// The value is a z-plane index that ScummVM clamps to _numZBuffer - 1,
+	// and _numZBuffer is 2 for every game up to v3, so it is only ever 0
+	// or 1. There is one plane; this is a flag.
+	//
+	clipped = mm_get_box_mask(a->walkbox) != 0;
 
 	for (spr = 0; spr < num_sprites; spr++) {
 		const uint8_t *pat;
@@ -301,9 +328,12 @@ MM_HOT void mm_draw_actor(struct mm_actor *a, uint8_t *framebuffer, int pitch,
 				mx = actor_x + x + tx;
 				my = actor_y + y + ty;
 
-				// Skip where scenery is in front of the actor.
-				if (zmask && (zmask[my * MM_NUM_STRIPS + mx / 8] &
-				              REV_BIT_MASK(mx & 7)))
+				// Skip where scenery is in front of the actor --
+				// but only if this actor's box says the z-plane
+				// applies to it at all. See `clipped` above.
+				if (clipped && zmask &&
+				    (zmask[my * MM_NUM_STRIPS + mx / 8] &
+				     REV_BIT_MASK(mx & 7)))
 					continue;
 
 				framebuffer[(MM_ROOM_TOP + my) * pitch + mx] =

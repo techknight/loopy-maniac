@@ -6,5 +6,5 @@ pantry-raided AE18614C
 jar-of-pool-water 3B2B7AE2
 radioactive-jar-loaded 74D2E2EE
 the-oven-runs 7306CEAA
-steam-tombstone 45B1A1E2
-bernard-carries-on 9E2BA2CE
+steam-tombstone 0A991880
+bernard-carries-on D12AF279

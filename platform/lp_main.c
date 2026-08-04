@@ -28,6 +28,33 @@
 #include "mm.h"
 #include "vm/vars.h"
 
+#ifdef LP_AUTOPILOT
+//
+// Scripted play, for driving the emulator.
+//
+// Reaching anything past the title screen under LoopyMSE by synthesising
+// keystrokes turned out not to be practical: a held key only reaches the game
+// on a fraction of the frames it covers, the fraction varies run to run, and
+// every run restarts from power-on -- so the cursor cannot be steered to a
+// door handle twenty steps into a route with any confidence. The route through
+// the mansion is already written down, though, in the same replays the desktop
+// suite runs, and those aim by object number rather than by pixel.
+//
+// So this build carries one of them. `mmhost --emit-steps` compiles the script
+// with the suite's own parser (see host/hp_replay.c) into the table below, and
+// the driver runs a step per frame exactly as it does on the desktop. What that
+// leaves untested is the pad decode and the cursor, and only those; everything
+// past mm_handle_click() is the same code path a player's click takes.
+//
+// It is a debug build and says so on the serial port. `make AUTOPILOT=<script>`.
+//
+#include "hp_replay.h"
+
+extern const struct replay_step mm_autopilot_steps[];
+extern const int mm_autopilot_num_steps;
+extern const char mm_autopilot_name[];
+#endif
+
 // Boot checkpoints, readable even if the console hangs before serial is up.
 #define BOOT_ENTER   1
 #define BOOT_CLOCK   2
@@ -322,9 +349,35 @@ int main(void)
 	// pixels.
 	LP_CursorInit(LP_ResSpriteTiles(0));
 
+#ifdef LP_AUTOPILOT
+	LP_DebugPrint("AUTOPILOT BUILD -- the game is driving itself\r\n");
+	mm_replay_load_steps(mm_autopilot_name, mm_autopilot_steps,
+	                     mm_autopilot_num_steps);
+#endif
+
 	for (;;) {
 		PollInput();
 		mm_step_frame();
+
+#ifdef LP_AUTOPILOT
+		{
+			static int announced;
+
+			if (!mm_replay_finished()) {
+				// The script drives the cursor, so the virtual
+				// mouse has to be republished after it moves --
+				// the game hit-tests from that, not from the
+				// cursor directly.
+				mm_replay_frame((long) LP_FrameCount());
+				mm_update_virtual_mouse();
+			} else if (!announced) {
+				announced = 1;
+				// The pad still works, so the run can be picked
+				// up by hand from wherever the script left it.
+				LP_DebugPrint("autopilot: script finished\r\n");
+			}
+		}
+#endif
 
 		// The palette can change on any frame -- a room change, the
 		// lights going out, a costume set swap -- and reloading it is

@@ -630,11 +630,19 @@ void mm_decrease_script_delay(int amount)
 //
 void mm_step_frame(void)
 {
-	// Retire an outstanding message once its stand-in timer expires. See the
-	// scaffold note in decode_parse_string(); M3 hands this to the charset
-	// renderer, which is what really decides when a line has been read.
-	if (mm.message_timer && --mm.message_timer == 0)
-		mm_write_var(MM_VAR_HAVE_MSG, 0);
+	// Retire an outstanding message once its stand-in timer expires -- or,
+	// if the speech has more pages, turn to the next one. A page break
+	// leaves VAR_HAVE_MSG set, exactly as ScummVM's control code 3 does, so
+	// whatever is blocked in o2_waitForMessage stays blocked until the last
+	// page has been read.
+	if (mm.message_timer && --mm.message_timer == 0) {
+		int next = mm_message_page_end(mm.message_page, 0);
+
+		if (next)
+			mm_message_set_page(next);
+		else
+			mm_write_var(MM_VAR_HAVE_MSG, 0);
+	}
 
 	mm_sound_frame();
 

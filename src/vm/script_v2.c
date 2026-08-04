@@ -816,11 +816,7 @@ void vm_o5_startMusic(void)
 	int nr = mm_get_var_or_direct_byte(MM_PARAM_1);
 
 	mm.current_music = (uint8_t) nr;
-	// Music is deliberately parked for now -- the wiring below is correct
-	// and verified (with it, the title theme plays and check-midi still
-	// reports every note paired across the suite), but the sound pass is
-	// deferred until later in the project. Re-enable by uncommenting.
-	// mm_sound_start(nr);
+	mm_sound_start(nr);
 }
 
 // _sound->stopAllSounds() upstream: music and effects both.
@@ -1552,6 +1548,66 @@ void vm_o5_isSoundRunning(void)
 // ---------------------------------------------------------------------------
 
 //
+// Find the end of the page starting at `from`. See the note in mm.h.
+//
+int mm_message_page_end(int from, int *chars)
+{
+	const uint8_t *p = mm.message + from;
+	int n = 0;
+
+	while (*p) {
+		if (*p == 0xFF) {
+			uint8_t code = p[1];
+
+			// 3 is "wait, then show the rest"; 2 is the same break
+			// with the previous text left up. Nothing in Maniac
+			// Mansion emits a 2, but treating it as a page end
+			// costs nothing and is what ScummVM does.
+			if (code == 2 || code == 3) {
+				if (chars)
+					*chars = n;
+				return (int) (p + 2 - mm.message);
+			}
+
+			// 1 is a line break within this page, and the codes
+			// above 3 carry a parameter and its terminator. Both
+			// are the renderer's business, not ours.
+			p += 2;
+			if (code > 3)
+				p += 2;
+			continue;
+		}
+
+		n++;
+		p++;
+	}
+
+	if (chars)
+		*chars = n;
+
+	return 0;
+}
+
+//
+// Put a page on screen and time how long it stays there.
+//
+// The timer is the M1 stand-in for the charset renderer's own pacing: ScummVM
+// accumulates _talkDelay per character as it lays the page out, so a longer
+// page stays up longer. Scaling by the page's glyph count rather than the whole
+// message's length is what makes a five-page speech read at a steady rate
+// instead of holding its first screenful for the length of all five.
+//
+void mm_message_set_page(int from)
+{
+	int chars = 0;
+
+	mm_message_page_end(from, &chars);
+
+	mm.message_page = (uint16_t) from;
+	mm.message_timer = (uint16_t) (MM_MESSAGE_MIN_FRAMES + chars / 2);
+}
+
+//
 // Consume an inline message and store it for the text renderer.
 //
 // Transcribed from ScummEngine_v2::decodeParseString(). The encoding is a
@@ -1617,13 +1673,11 @@ static void decode_parse_string(void)
 	//
 	mm_write_var(MM_VAR_CHARCOUNT, mm.message_length);
 
-	// M1 scaffold: with no text renderer yet, nothing would ever clear the
-	// flag and the first line of dialogue would wedge the interpreter. A
-	// timer proportional to the message length stands in for the time the
-	// renderer will take, so cutscenes pace roughly correctly and scripts
-	// keep progressing. M3 replaces this with the real charset timing.
-	mm.message_timer = (uint16_t) (MM_MESSAGE_MIN_FRAMES +
-	                               mm.message_length / 2);
+	// Show the first page. Everything after the first control code 3 is a
+	// later screenful and waits its turn in mm_step_frame(); without this
+	// the whole speech was laid out on one line, which past the thirtieth
+	// character simply ran off the right edge and was clipped away.
+	mm_message_set_page(0);
 
 	// The talking actor is published for scripts to read. 0xFF means the
 	// line is not attributed to anyone on screen, which is how the intro

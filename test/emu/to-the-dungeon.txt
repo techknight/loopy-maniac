@@ -1,0 +1,165 @@
+# Power-on to a kid in the dungeon, for driving LoopyMSE.
+#
+# This is the opening of test/inputs/dungeon.txt, cut where Edna throws Dave
+# down the stairs, and it is deliberately a copy rather than a variant: the
+# point of running it in the emulator is to compare what the cartridge does
+# against what the desktop harness does on the identical script, so any step
+# that differs here would be a difference in the experiment rather than in the
+# thing being measured.
+#
+# It lives outside test/inputs/ on purpose. scripts/replay.sh globs that
+# directory, and the suite already runs the whole of dungeon.txt -- this prefix
+# would only be the same ground covered twice and six more minutes of CI.
+#
+# Everything on the way is a mechanism worth seeing rendered, which is why the
+# route is worth this much of the game rather than the shortest path to room 4:
+#
+#   the kid-select screen and its cursor        (sprites, OAM, the click path)
+#   the intro cutscene                          (message paging, actor costumes)
+#   the mansion path and the gate               (a room change, camera scroll)
+#   the porch, the mat, the key                 (inventory, object rename)
+#   the front door, unlocked and opened         (two-object sentences)
+#   the entry hall and the kitchen              (dark room, lit room)
+#   Edna                                        (a script-driven room change)
+#
+# Verb ids: 1 Open, 10 Pull, 11 Use, 13 Go To, 14 Get. Actors: 3 Dave.
+
+log waiting for the attract sequence
+wait room 45
+wait frames 60
+
+log choosing Razor
+move 66,148
+wait frames 4
+click
+wait frames 40
+
+log choosing Bernard
+move 98,148
+wait frames 4
+click
+wait frames 40
+
+log choosing Syd, which is the click the game refuses
+move 130,148
+wait frames 4
+click
+wait frames 40
+
+log pressing START
+move 225,105
+wait frames 4
+click
+
+log waiting out the intro cutscene
+wait room 44
+wait iface
+wait still 3
+expect room 44
+
+log through the gate
+point 258
+wait frames 4
+click
+wait room 1
+wait iface
+wait still 3
+expect room 1
+
+log walking to the porch
+move 16,120
+wait frames 4
+click
+wait walk 3
+
+log pulling up the door mat
+verb 10
+point 54
+wait frames 4
+click
+wait frames 300
+
+log taking the key
+verb 14
+point 55
+wait frames 4
+click
+wait frames 300
+expect owner 55 3
+
+log unlocking the front door with the key
+verb 11
+wait frames 4
+item 55
+wait frames 8
+click
+wait frames 20
+point 61
+wait frames 8
+click
+wait frames 400
+
+log opening the front door
+verb 1
+point 61
+wait frames 8
+click
+wait frames 400
+
+log going inside
+verb 13
+point 61
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 3
+expect room 10
+
+log opening the kitchen door
+verb 1
+point 68
+wait frames 8
+click
+wait frames 400
+expect state 68 8
+
+log going in
+verb 13
+point 68
+wait frames 8
+click
+wait room 7
+wait iface
+wait still 3
+expect room 7
+
+log taking the flashlight
+verb 14
+point 84
+wait frames 8
+click
+wait frames 400
+expect owner 84 3
+expect name 84 flashlight
+
+# Edna is actor 10 and script 153 is watching the distance to her. Walking into
+# walkbox 2 is what trips it, and script 37 finishes with a loadRoomWithEgo into
+# room 4 -- no door, and no click of the player's.
+log Dave walks into Edna
+move 250,150
+wait frames 4
+click
+wait walk 3
+move 250,150
+wait frames 4
+click
+wait room 4
+wait iface
+wait still 3
+expect room 4
+expect var 0 3
+hash dave-in-the-dungeon
+
+log and there he is
+dump

@@ -17,9 +17,9 @@ flashlight-assembled 8CB62BD9
 bernard-equipped 83BEEAE2
 razor-at-the-breakers 66320ACD
 bernard-in-room-15 0C81CA2C
-combination-still-zero 4978126C
-breakers-off 8591464F
-wires-fixed D2CD9DA0
-power-restored 347B5567
-razor-out-of-the-basement 320EB631
-combination-rolled BF75A0EA
+combination-still-zero 5634A3C7
+breakers-off C1FD1BDE
+wires-fixed E1BF1174
+power-restored 6E42FFD0
+razor-out-of-the-basement 0C0F1E4C
+combination-rolled 1252AF69

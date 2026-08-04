@@ -1383,7 +1383,7 @@ log and Dr Fred goes to play Meteor Mess, which is the whole point
 wait frames 5000
 wait frames 5000
 
-# 3301. Script 102 rolls `getRandomNr VAR[111] = 3` and writes one of 7572,
+# 5858. Script 102 rolls `getRandomNr VAR[111] = 3` and writes one of 7572,
 # 5858, 3301 and 8640, lighting the matching one of objects 248 to 251 as it
 # goes -- the same trick script 1 uses for the telephone number and the wall
 # safe, and the reason room 39 exists: it is the close-up of that display, and
@@ -1391,15 +1391,20 @@ wait frames 5000
 #
 # Which of the four comes out is a fact about our seed rather than about the
 # game, exactly as the telephone number is, so it is asserted digit by digit
-# here where a change to seeding fails legibly.
+# here where a change to seeding fails legibly. It was 3301 until message
+# paging landed: a page break makes a speech take longer to read, the scripts
+# waiting on it resume on different frames, and the roll lands elsewhere in the
+# sequence. That is the assertion doing its job rather than failing -- what it
+# is guarding against is the *seeding* changing, and nothing about the number
+# itself is a fact about the game.
 #
 # The point is not the number. The point is that it is no longer 0000, and
 # every other replay in this directory would now walk up to that keypad and be
 # refused. Geluf's advice was "don't fix the Arcades" and this is what he meant.
 log the laboratory combination, after
-expect var 59 3
-expect var 60 3
-expect var 61 0
-expect var 62 1
-expect state 250 8
+expect var 59 5
+expect var 60 8
+expect var 61 5
+expect var 62 8
+expect state 249 8
 hash combination-rolled

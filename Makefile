@@ -120,6 +120,22 @@ endif
 SNDDEFS ?=
 CFLAGS  += $(SNDDEFS)
 
+# Scripted play, for driving LoopyMSE. See the note in platform/lp_main.c.
+#
+#   make AUTOPILOT=test/emu/to-the-dungeon.txt
+#
+# The script is compiled to a C table by the desktop harness, which owns the
+# only parser for the replay syntax -- so this build needs ./mmhost, and a
+# mistyped step fails the build rather than becoming a mystery in the emulator.
+# Not a shipping option: the resulting cartridge plays itself.
+AUTOPILOT ?=
+ifneq ($(AUTOPILOT),)
+APSTEPS   = $(BUILD)/ap_steps.c
+SRCS_C   += host/hp_replay.c $(APSTEPS)
+INCLUDES += -Ihost
+CFLAGS   += -DLP_AUTOPILOT
+endif
+
 SIZEDEFS  = -Wl,--defsym=SRAMSIZE=$(SRAMSIZE)
 SIZEDEFS += -Wl,--defsym=STACKSIZE=$(STACKSIZE)
 
@@ -162,6 +178,19 @@ $(ROM): $(ELF)
 # Byteswapped variant for tooling that expects 16-bit word-swapped images.
 $(ROMSWP): $(ROM)
 	dd if=$< of=$@ conv=swab status=none
+
+ifneq ($(AUTOPILOT),)
+# The desktop harness is the replay compiler. `make -f Makefile.host` builds it;
+# it is not built from here, because that would mean this Makefile knowing how
+# to build a native binary as well as a cartridge.
+$(APSTEPS): $(AUTOPILOT) ./mmhost
+	@mkdir -p $(BUILD)
+	./mmhost --replay $(AUTOPILOT) --emit-steps $@
+
+./mmhost:
+	@echo "ERROR: AUTOPILOT needs the desktop harness. Run: make -f Makefile.host"
+	@exit 1
+endif
 
 # tools/mmres.S .incbin's the archive, so it has to exist first.
 $(OBJDIR)/tools/mmres.o: tools/mmres.S $(MMRES)

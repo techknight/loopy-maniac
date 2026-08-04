@@ -2341,16 +2341,17 @@ wait frames 5000
 wait frames 5000
 wait iface
 
-# 5858, and `arcade.txt` gets 3301 out of the same four-way roll: which one
+# 8640, and `arcade.txt` gets 5858 out of the same four-way roll: which one
 # comes up is a fact about the frame `getRandomNr` lands on and moves whenever
-# anything before it moves, exactly as the telephone number does. What both
+# anything before it moves, exactly as the telephone number does. Both numbers
+# moved when message paging landed, for that reason and no other. What both
 # files assert is that it is no longer 0000.
 log the combination he rolled
-expect var 59 5
-expect var 60 8
-expect var 61 5
-expect var 62 8
-expect state 249 8
+expect var 59 8
+expect var 60 6
+expect var 61 4
+expect var 62 0
+expect state 251 8
 hash combination-rolled
 
 log Wendy up to the arcade

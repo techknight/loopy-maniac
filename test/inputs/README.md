@@ -32,8 +32,14 @@ state" are separate claims.
 
 A replay may be up to 4096 steps, which `win-michael.txt` uses 1862 of. That
 ceiling has been raised three times -- most recently when a replay stopped being
-one puzzle and became a whole playthrough -- and `MM_REPLAY_MAX_STEPS` at the top
-of `host/hp_replay.c` is where to raise it again.
+one puzzle and became a whole playthrough -- and `MM_REPLAY_MAX_STEPS` in
+`host/hp_replay.h` is where to raise it again.
+
+`test/emu/` holds replays meant for the cartridge rather than for this suite:
+`make AUTOPILOT=<file>` compiles one into the ROM so that LoopyMSE can be
+driven somewhere the emulator could not otherwise be got to. They are kept out
+of this directory because `replay.sh` globs it, and an autopilot script is
+normally a prefix of a replay that already runs here.
 
 The frame cap moved with it. `replay.sh` and `check-midi.sh` default to 80,000
 rather than 40,000, because the Meteor Police take 18,000 jiffies to arrive and

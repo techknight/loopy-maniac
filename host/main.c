@@ -308,6 +308,7 @@ int main(int argc, char **argv)
 	const char *midilog = NULL;
 	const char *replay = NULL;
 	const char *golden = NULL;
+	const char *emitsteps = NULL;
 	int replay_ok = 1;
 	int i;
 
@@ -344,6 +345,8 @@ int main(int argc, char **argv)
 			replay = argv[++i];
 		} else if (!strcmp(argv[i], "--golden") && i + 1 < argc) {
 			golden = argv[++i];
+		} else if (!strcmp(argv[i], "--emit-steps") && i + 1 < argc) {
+			emitsteps = argv[++i];
 		} else if (!strcmp(argv[i], "--objects")) {
 			dumpobjects = 1;
 		} else if (!strcmp(argv[i], "--savetest")) {
@@ -361,6 +364,19 @@ int main(int argc, char **argv)
 		} else {
 			usage();
 		}
+	}
+
+	// Compiling a replay for the cartridge to carry needs the parser and
+	// nothing else -- no archive, no engine, no frames run. See
+	// mm_replay_emit_c().
+	if (emitsteps) {
+		if (!replay) {
+			fprintf(stderr, "--emit-steps needs --replay\n");
+			return 1;
+		}
+		if (!mm_replay_load(replay))
+			return 1;
+		return mm_replay_emit_c(emitsteps) ? 0 : 1;
 	}
 
 	if (!archive)

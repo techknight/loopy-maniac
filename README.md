@@ -56,9 +56,21 @@ anything, so a later failure means what you did rather than what you inherited:
 make -f Makefile.host && ./scripts/check-gfx.sh   # 54/54 rooms identical
 ./mmhost build/mmres.bin --frames 9000 --sram build/sram.bin --savetest
 ./scripts/replay.sh                              # 29 replays, 708 checkpoints
-./scripts/check-midi.sh                          # 72,413 note events, all paired
+./scripts/check-midi.sh                          # 209,180 note events, all paired
 ./scripts/regress.sh 40000                        # ~6 min: ScummVM runs live
 ```
+
+**Every golden file was re-recorded when message paging landed**, and the four
+digits `arcade.txt` and `room39.txt` assert changed with them. Nothing about
+the game moved: a printed line is not one screenful of text but a sequence of
+them, separated by control code 3, and showing them one at a time means a
+speech takes longer to read than it used to. Everything waiting on
+`o2_waitForMessage` therefore resumes a few frames later, `getRandomNr` lands
+somewhere else in its sequence, and the arcade machine rolls a different one of
+its four combinations. The evidence that this is drift rather than damage is
+that all twenty-nine replays still run to their ends, including the four that
+finish the game four different ways. `git diff f8dd5d6 -- test/golden` is the
+whole of what moved.
 
 **`replay.sh` takes about two seconds for the whole suite**, and an earlier
 version of this paragraph claimed ten minutes. It does not: the long waits in
@@ -72,7 +84,7 @@ for. The Meteor Police take 18,000 jiffies to arrive and `win-bernard.txt`
 spends every one of them waiting; `win-wendy.txt` then spends twice that
 between a doorbell it cannot hurry and a publisher reading a manuscript. The
 default frame cap went from 40,000 to 160,000 for that reason, and
-`MM_REPLAY_MAX_STEPS` in `host/hp_replay.c` from 2,048 to 4,096.
+`MM_REPLAY_MAX_STEPS` in `host/hp_replay.h` from 2,048 to 4,096.
 
 **That step cap is now the nearest thing to a wall.** `gulp.txt` is 3,206 steps
 and `win-syd.txt` 3,085, so a file that finishes the game with much prepended
@@ -817,6 +829,9 @@ make -f Makefile.host                     # desktop build of the same src/
 ./scripts/replay.sh [name]                # scripted playthroughs vs golden state
 ./mmhost build/mmres.bin --objects        # names, walk points and verb tables
 python3 tools/disasm.py --room 3          # a room's scripts, operands resolved
+
+make AUTOPILOT=test/emu/to-the-dungeon.txt   # a cartridge that plays itself
+python3 tools/decode_serial.py cap_out.txt   # its debug channel, from LoopyMSE
 ```
 
 `--objects` also names each object's parent and the state that parent has to be
@@ -956,6 +971,63 @@ on the desktop.
 
 ## Notes for anyone doing this on a Loopy
 
+### Playing it in the emulator
+
+Two things can only be seen in LoopyMSE: the OAM cursor sprite, which `mmhost`
+deliberately never composites, and anything else that depends on VDP
+*semantics* rather than on a palette lookup. The replay suite proves neither.
+Getting there is the problem -- the emulator has to be *played*, and playing it
+by synthesising keystrokes does not work well enough to reach the mansion.
+
+A held key only reaches the game on a fraction of the frames it covers, and the
+fraction is not stable: 27-53% across runs on identical input. So a relative
+cursor move cannot be calibrated, only clamped -- `LEFT:3000,UP:3000` parks the
+cursor at exactly (0,0) because `mm_set_cursor` clamps, and that is a known
+origin for one measured move. That is enough to pick a kid off the title
+screen, which is how the A-button fix above was verified, and it is nowhere
+near enough to pull up a door mat twenty steps into a route where every run
+restarts from power-on.
+
+The route through the mansion is already written down, though, in the same
+replays the desktop suite runs, and those aim at objects by number rather than
+at pixels by coordinate. So the cartridge can carry one:
+
+```sh
+make -f Makefile.host                             # the replay compiler
+make AUTOPILOT=test/emu/to-the-dungeon.txt        # a cartridge that plays itself
+```
+
+`mmhost --emit-steps` compiles the script with `hp_replay.c`'s own parser into
+a C table in cartridge ROM, and the same driver the suite runs steps through it
+one step per frame. There is exactly one parser and one driver, so the
+autopilot cannot drift from the replay it was cut from, and a mistyped step
+fails the build rather than becoming a mystery in the emulator. What it leaves
+untested is the pad decode and the cursor, and only those: everything past
+`mm_handle_click()` is the code path a player's click takes.
+
+Then watch it, which is the other half:
+
+```sh
+./scripts/capture.ps1 -EmuDir <dir> -Shots 60 -ShotIntervalMs 8000
+python3 tools/decode_serial.py <dir>/cap_out.txt
+```
+
+LoopyMSE logs every byte clocked out of SCI0 as `[Serial] port0 tx 4C`, so the
+whole of the cartridge's debug channel -- the boot report, the frame counter,
+the `[debug]` script events, the replay's own narration -- is recoverable from
+the emulator's stdout, which `capture.ps1` already redirects to `cap_out.txt`.
+It is the only way to see what the cartridge thinks it is doing while it runs;
+the alternative is reading screenshots.
+
+Two things this measured that nothing else had. The frame numbers the autopilot
+narrates match the desktop harness's step for step through the whole route --
+1386 for the first kid picked on both -- which says the cartridge and `mmhost`
+are running the same game and not merely arriving at the same place. And the
+frame rate is not the 37-60 fps the title screens gave: room 44 with three kids
+on it runs at 30 fps and room 1 at 20, which is the costume renderer's cost and
+had never been measured, because until there was a way to *play* the emulator
+there was no way to be in those rooms.
+
 ### The first hardware report, and what it found
 
 The first extended session on a real Loopy after M7 reported five symptoms,
@@ -999,10 +1071,16 @@ one reproducible off-hardware once it was known what to look for:
   theme), and `o5_stopMusic` silenced nothing. All three now follow
   Player_NES. With the wiring live, `check-midi.sh` went from 72,413 note
   events to 207,258 -- the theme playing in every replay -- with every note
-  still paired. **Music is then deliberately parked**: the
-  `mm_sound_start` call in `vm_o5_startMusic` is commented out until the
-  project's sound pass, so effects play and the theme does not. One
-  uncomment brings it back.
+  still paired. **The cartridge is then deliberately silent**: audio is
+  switched off until the project's sound pass by `LP_AUDIO_DISABLED` in
+  `platform/lp_sound.c`, which leaves SCI1 unconfigured so no MIDI ever
+  reaches the uPD937. It is one define in
+  one file, and deleting it brings everything back at once. The engine
+  above it is untouched and fully wired: `src/sound.c` still runs the
+  game's music driver and its effect priorities, because scripts read that
+  state back, and `check-midi.sh` still sees all 208,921 note events on the
+  desktop. Silence on hardware is therefore not evidence about the driver;
+  the desktop check is.
 - **The Jaleco and LucasFilm logo screens do not appear before the intro.**
   Correct, and not fixable from here: on the NES those are drawn by the
   cartridge's native 6502 front-end before the SCUMM interpreter starts.
