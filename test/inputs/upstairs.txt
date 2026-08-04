@@ -1,0 +1,231 @@
+# Into the mansion and up to the first floor.
+#
+# Continues past front-door.txt, which stops in the entry hall. This one exists
+# to exercise the parts of the engine a single room cannot: four room changes,
+# doors that have to be opened before they can be walked through, and an
+# inventory big enough to need its second row and its scroll arrow.
+#
+# Verb ids: 1 Open, 2 Close, 3 Give, 4 Turn On, 5 Turn Off, 7 New Kid, 9 Push,
+# 10 Pull, 11 Use, 12 Read, 13 Go To, 14 Get.
+
+log waiting for the attract sequence
+wait room 45
+wait frames 60
+
+log choosing Razor
+move 66,148
+wait frames 4
+click
+wait frames 40
+
+log choosing Bernard
+move 98,148
+wait frames 4
+click
+wait frames 40
+
+log choosing Syd, which is the click the game refuses
+move 130,148
+wait frames 4
+click
+wait frames 40
+
+log pressing START
+move 225,105
+wait frames 4
+click
+
+log waiting out the intro cutscene
+wait room 44
+wait iface
+wait still 3
+
+log through the gate
+point 258
+wait frames 4
+click
+wait room 1
+wait iface
+wait still 3
+
+log walking to the porch
+move 16,120
+wait frames 4
+click
+wait still 3
+wait frames 60
+
+log pulling up the door mat
+verb 10
+point 54
+wait frames 4
+click
+wait frames 300
+
+log taking the key
+verb 14
+point 55
+wait frames 4
+click
+wait frames 300
+expect owner 55 3
+
+log unlocking the front door with the key
+verb 11
+wait frames 4
+item 55
+wait frames 8
+click
+wait frames 20
+point 61
+wait frames 8
+click
+wait frames 400
+
+log opening the front door
+verb 1
+point 61
+wait frames 8
+click
+wait frames 400
+
+log going inside
+verb 13
+point 61
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 3
+expect room 10
+hash entry-hall
+
+# Object 230 is the staircase, and Go To is the only verb it answers to.
+log going upstairs
+verb 13
+point 230
+wait frames 8
+click
+wait room 11
+wait iface
+wait still 3
+expect room 11
+hash upstairs-landing
+
+# The doors here are shut. Go To on a closed door walks the actor to it and
+# stops -- the room only changes once it has been opened, which is why both
+# steps are needed and why doing them in one order works and the other does
+# not.
+log opening the left door
+verb 1
+point 180
+wait frames 8
+click
+wait frames 400
+expect state 180 8
+
+log going through
+verb 13
+point 180
+wait frames 8
+click
+wait room 14
+wait iface
+wait still 3
+expect room 14
+hash through-the-left-door
+
+# Three pickups, which is what pushes the inventory past the four slots the
+# NES interface shows: with the key and the CD player already carried, the
+# list needs its scroll arrow and its second row, and the names get truncated
+# to thirteen characters.
+log taking the paint remover
+verb 14
+point 200
+wait frames 8
+click
+wait frames 400
+expect owner 200 3
+
+log taking the paint brush
+verb 14
+point 199
+wait frames 8
+click
+wait frames 400
+expect owner 199 3
+
+log taking the bowl of wax fruit
+verb 14
+point 198
+wait frames 8
+click
+wait frames 400
+expect owner 198 3
+
+hash three-more-items
+
+# Back out the way we came, which is the only exit. Room 14's door is already
+# open -- it was opened from the other side -- so this is a single Go To, and
+# the items stay carried across the change.
+log back to the landing
+verb 13
+point 197
+wait frames 8
+click
+wait room 11
+wait iface
+wait still 3
+expect room 11
+expect owner 200 3
+expect owner 199 3
+expect owner 198 3
+hash back-on-the-landing
+
+log opening the right door
+verb 1
+point 181
+wait frames 8
+click
+wait frames 400
+
+log into the music room
+verb 13
+point 181
+wait frames 8
+click
+wait room 17
+wait iface
+wait still 3
+expect room 17
+hash music-room
+
+# An object script that only prints, and the answer is an easter egg: the
+# broken record is a Loom soundtrack album.
+log reading the broken record
+verb 12
+point 188
+wait frames 8
+click
+wait frames 400
+
+# Turning the television on hands control to script 112, which is a full
+# cutscene in a room of its own -- Mark Eteer's infomercial, played by actor 17
+# in room 40 -- and then puts the player back in the music room. It exercises
+# the whole cutscene path: interface off, room swap, a different actor talking,
+# and o2_endCutscene returning the camera to the ego.
+log turning on the television
+verb 4
+point 190
+wait frames 8
+click
+wait room 40
+expect room 40
+hash tv-cutscene
+
+log waiting for the advert to finish
+wait room 17
+wait iface
+wait still 3
+expect room 17
+hash back-from-the-advert

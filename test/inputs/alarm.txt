@@ -1,0 +1,282 @@
+# The opening: attract sequence, character select, and the walk to the porch.
+#
+# Everything here was found by probing rather than guessed. The kid portraits
+# are objects 260-265 and 395 at 32-pixel intervals; START is object 403. The
+# harness prints "virt mouse X,Y -> object N" for a click, which is how a
+# coordinate in this file gets chosen.
+
+log waiting for the attract sequence
+wait room 45
+wait frames 60
+expect room 45
+
+# Dave is fixed; the game asks for two more. Each pick needs the cursor to
+# rest on the portrait for a frame before the click, because script 7 issues
+# its sentence when the object under the cursor *changes*.
+log choosing Razor
+move 66,148
+wait frames 4
+click
+wait frames 40
+
+log choosing Bernard
+move 98,148
+wait frames 4
+click
+wait frames 40
+
+log choosing Syd, which is the click the game refuses
+move 130,148
+wait frames 4
+click
+wait frames 40
+
+hash kids-chosen
+
+log pressing START
+move 225,105
+wait frames 4
+click
+
+# The intro cutscene runs from here: the kids get out of the car, talk, and
+# script 131 ends with actorFollowCamera(VAR_EGO), which is what actually
+# enters room 44. Nothing else in the game moves the player on at this point.
+log waiting for the mansion path
+wait room 44
+expect room 44
+
+# The three chosen kids are here and nobody else is.
+expect var 4 44
+wait frames 200
+wait still 3
+
+hash on-the-path
+log reached the mansion path
+
+# ---------------------------------------------------------------------------
+# The security keypad, used four times -- the one way to lose the game in
+# Geluf's section 10 that is a genuinely separate script, driven end to
+# end. The keypad is two objects, 500 in room 11 and 540 in room 13, one
+# on each face of the steel security door, and the room 11 one cannot be
+# clicked at all: its 8x8 box sits entirely inside the door's hit
+# rectangle and the door is earlier in the object table, which is why the
+# FAQ says to go *through* the door first and hunt "along the left side".
+# The room 13 twin is in the clear.
+#
+# Each Use with the door shut -- and the door shuts itself behind you --
+# increments VAR[192] and runs script 167, which rolls a fresh random
+# code into VAR[63..66] with eleven getRandomNr-and-arithmetic steps and
+# then puts the room 43 keypad on screen: a security challenge no player
+# can answer, because the code was invented this instant and shown to
+# nobody. Any four digits fail, and failing is not what kills you --
+# trying again is. The fourth Use skips the challenge entirely and runs
+# script 62: every actor into room 0, the object table stripped, and
+# room 47 with the losing screen. poolside.txt reaches the same script by
+# nuclear meltdown; this is the only other road to it, and the only one
+# with a countdown made of your own curiosity.
+log through the gate
+wait iface
+point 258
+wait frames 4
+click
+wait room 1
+wait iface
+wait still 3
+expect room 1
+
+log walking to the porch
+move 16,120
+wait frames 4
+click
+wait walk 3
+
+log pulling up the door mat
+verb 10
+point 54
+wait frames 4
+click
+wait frames 300
+
+log taking the key
+verb 14
+point 55
+wait frames 4
+click
+wait frames 300
+expect owner 55 3
+
+log unlocking the front door with the key
+verb 11
+wait frames 4
+item 55
+wait frames 8
+click
+wait frames 20
+point 61
+wait frames 8
+click
+wait frames 400
+
+log opening the front door
+verb 1
+point 61
+wait frames 8
+click
+wait frames 400
+
+log going inside
+verb 13
+point 61
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 3
+expect room 10
+
+log up the stairs and through the steel security door
+move 250,120
+wait frames 4
+click
+wait walk 3
+wait iface
+verb 13
+point 230
+wait frames 8
+click
+wait room 11
+wait iface
+wait still 3
+expect room 11
+verb 1
+point 182
+wait frames 8
+click
+wait frames 300
+verb 13
+point 182
+wait frames 8
+click
+wait room 13
+wait iface
+wait still 3
+expect room 13
+
+log the first use: a code invented this instant
+move 8,150
+wait frames 4
+click
+wait walk 3
+wait iface
+verb 11
+point 540
+wait frames 8
+click
+wait room 43
+wait frames 60
+point 429
+wait frames 8
+click
+wait frames 40
+point 429
+wait frames 8
+click
+wait frames 40
+point 429
+wait frames 8
+click
+wait frames 40
+point 429
+wait frames 8
+click
+wait frames 40
+wait frames 300
+expect room 13
+expect var 192 1
+hash first-warning
+
+log the second
+move 8,150
+wait frames 4
+click
+wait walk 3
+wait iface
+verb 11
+point 540
+wait frames 8
+click
+wait room 43
+wait frames 60
+point 429
+wait frames 8
+click
+wait frames 40
+point 429
+wait frames 8
+click
+wait frames 40
+point 429
+wait frames 8
+click
+wait frames 40
+point 429
+wait frames 8
+click
+wait frames 40
+wait frames 300
+expect room 13
+expect var 192 2
+hash second-warning
+
+log the third
+move 8,150
+wait frames 4
+click
+wait walk 3
+wait iface
+verb 11
+point 540
+wait frames 8
+click
+wait room 43
+wait frames 60
+point 429
+wait frames 8
+click
+wait frames 40
+point 429
+wait frames 8
+click
+wait frames 40
+point 429
+wait frames 8
+click
+wait frames 40
+point 429
+wait frames 8
+click
+wait frames 40
+wait frames 300
+expect room 13
+expect var 192 3
+hash third-warning
+
+# The fourth use never shows a keypad. Script 62: every actor into room
+# 0, all 255 object owners cleared -- the front-door key Dave has carried
+# since the porch included -- and the losing screen.
+log the fourth, which is one too many
+move 8,150
+wait frames 4
+click
+wait walk 3
+wait iface
+verb 11
+point 540
+wait frames 8
+click
+wait room 47
+wait frames 400
+expect room 47
+expect var 192 4
+expect owner 55 0
+hash the-alarm-wins

@@ -1,0 +1,147 @@
+# The front yard, which every other replay walks straight across.
+#
+# Four objects and four different ways of saying no, which is why this is a
+# replay rather than a note: the mailbox opens because a container's Open
+# script sets its contents' intrinsic bit, the bushes reveal what is behind
+# them by making *themselves* untouchable, the grating refuses because it is
+# locked and no kid here has the bit that overrides that, and the roll of film
+# refuses because it is untouchable and the click never reaches it at all.
+#
+# It also records the way down to room 29, which is the only exit from the
+# starting area that does not go through the front door.
+#
+# Verb ids: 1 Open, 2 Close, 3 Give, 4 Turn On, 5 Turn Off, 7 New Kid, 9 Push,
+# 10 Pull, 11 Use, 12 Read, 13 Go To, 14 Get.
+
+log waiting for the attract sequence
+wait room 45
+wait frames 60
+
+log choosing Razor
+move 66,148
+wait frames 4
+click
+wait frames 40
+
+log choosing Bernard
+move 98,148
+wait frames 4
+click
+wait frames 40
+
+log choosing Syd, which is the click the game refuses
+move 130,148
+wait frames 4
+click
+wait frames 40
+
+log pressing START
+move 225,105
+wait frames 4
+click
+
+log waiting out the intro cutscene
+wait room 44
+wait iface
+wait still 3
+expect room 44
+
+log through the gate
+point 258
+wait frames 4
+click
+wait room 1
+wait iface
+wait still 3
+expect room 1
+hash at-the-mansion
+
+# The kids arrive at the right-hand end of a yard three screens wide. Clicking
+# low avoids the bushes and the tombstones, all of which are objects with walk
+# points of their own -- a click on any of them is a Go To aimed there instead.
+log walking to the left-hand end
+move 8,150
+wait frames 4
+click
+wait walk 3
+move 8,150
+wait frames 4
+click
+wait walk 3
+move 8,150
+wait frames 4
+click
+wait walk 3
+hash at-the-mailbox
+
+# Object 560 is the mailbox's contents, drawn over the mailbox itself, and its
+# only route into existence is object 276's Open script switching its intrinsic
+# bit on. This is the ordinary direction of the container rule.
+log opening the mailbox
+verb 1
+point 276
+wait frames 8
+click
+wait frames 400
+expect state 560 8
+hash mailbox-open
+
+# And the other direction. The grating names the bushes as its parent and wants
+# them at state 8, so while the bushes are plain scenery the grating cannot be
+# clicked at all -- a click on it lands on the bushes in front. Pulling them
+# sets their intrinsic bit, which reveals the grating, *and* their untouchable
+# bit, which stops them intercepting. One script, two halves, and neither works
+# without the other.
+log pulling the bushes aside
+verb 10
+point 562
+wait frames 8
+click
+wait frames 400
+expect state 562 10
+hash bushes-pulled
+
+# Now the grating answers -- and refuses. State 4 is the locked bit, and what
+# it waits for is not a key: object 53 reads bit array 2944 indexed by the ego,
+# which is the strength bit, and the only thing in the game that sets it is the
+# Hunk-O-Matic in room 25. No kid has it here and none of them can get it from
+# the front yard, because room 25 is past the Green Tentacle. `poolside.txt` is
+# the same click by a kid who has been there, and it opens.
+log the grating is rusted shut
+verb 1
+point 53
+wait frames 8
+click
+wait frames 400
+expect state 53 4
+
+log and it cannot be walked into
+verb 13
+point 53
+wait frames 8
+click
+wait frames 400
+expect room 1
+hash grating-shut
+
+# The roll of film is state 11: bit 1 pickupable, bit 2 untouchable, bit 8
+# intrinsic. The untouchable bit is the one that decides, and this is the
+# quietest of the four refusals -- quieter than "I can't pick that up", which
+# at least means a sentence was issued. findObject skips the film, nothing
+# else covers that point, so the click produces no object, no sentence and no
+# message. The game says nothing at all, which from the outside looks exactly
+# like a dropped click.
+log walking back to the film
+move 250,150
+wait frames 4
+click
+wait walk 3
+
+log the roll of film cannot be taken
+verb 14
+point 56
+wait frames 8
+click
+wait frames 400
+expect owner 56 15
+hash film-refused

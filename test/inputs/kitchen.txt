@@ -1,0 +1,259 @@
+# The kitchen.
+#
+# Reached through the left-hand door of the entry hall, which like every other
+# door in the house has to be opened before it can be walked through. Written
+# for coverage: another room's object table, another pickup, an object script
+# that only prints, and a state toggle that leaves a visible mark.
+#
+# Verb ids: 1 Open, 2 Close, 3 Give, 4 Turn On, 5 Turn Off, 7 New Kid, 9 Push,
+# 10 Pull, 11 Use, 12 Read, 13 Go To, 14 Get.
+
+log waiting for the attract sequence
+wait room 45
+wait frames 60
+
+log choosing Razor
+move 66,148
+wait frames 4
+click
+wait frames 40
+
+log choosing Bernard
+move 98,148
+wait frames 4
+click
+wait frames 40
+
+log choosing Syd, which is the click the game refuses
+move 130,148
+wait frames 4
+click
+wait frames 40
+
+log pressing START
+move 225,105
+wait frames 4
+click
+
+log waiting out the intro cutscene
+wait room 44
+wait iface
+wait still 3
+expect room 44
+hash on-the-path
+
+# Object 258 is the unnamed strip along the left edge of the yard -- the gate.
+# It answers to Go To alone, and its script is a loadRoomWithEgo.
+log through the gate
+point 258
+wait frames 4
+click
+wait room 1
+wait iface
+wait still 3
+expect room 1
+hash at-the-mansion
+
+# The kids arrive at the right-hand end of a room three screens wide, so the
+# porch has to be walked to before anything on it can be clicked. One click on
+# the left edge is enough; the camera follows the ego.
+log walking to the porch
+move 16,120
+wait frames 4
+click
+wait still 3
+wait frames 60
+hash at-the-porch
+
+# Pull rather than Get: object 54's verb table offers both, and Pull is the one
+# that lifts the mat to reveal what is under it.
+log pulling up the door mat
+verb 10
+point 54
+wait frames 4
+click
+wait frames 300
+hash mat-pulled
+
+log taking the key
+verb 14
+point 55
+wait frames 4
+click
+wait frames 300
+expect owner 55 3
+hash key-taken
+
+# Unlocking is a two-object sentence: "Use key in front door". The order is
+# item first, then the door -- object 1 comes from whatever the cursor was over
+# when the click landed, and object 2 from what it moves to next. An inventory
+# item has to be *hovered* for a frame before it can be clicked, because script
+# 7 is what feeds it into the sentence and it only runs between frames.
+log unlocking the front door with the key
+verb 11
+wait frames 4
+item 55
+wait frames 8
+click
+wait frames 20
+point 61
+wait frames 8
+click
+wait frames 400
+hash door-unlocked
+
+log opening the front door
+verb 1
+point 61
+wait frames 8
+click
+wait frames 400
+hash door-opened
+
+log going inside
+verb 13
+point 61
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 3
+expect room 10
+hash inside-the-mansion
+
+log opening the kitchen door
+verb 1
+point 68
+wait frames 8
+click
+wait frames 400
+expect state 68 8
+
+log going in
+verb 13
+point 68
+wait frames 8
+click
+wait room 7
+wait iface
+wait still 3
+expect room 7
+hash in-the-kitchen
+
+log taking the flashlight
+verb 14
+point 84
+wait frames 8
+click
+wait frames 400
+expect owner 84 3
+hash flashlight-taken
+
+# Object 292's Read script is two lines and one joke, which makes it a cheap
+# end-to-end check that a room object's script reaches the charset:
+# "It's only ketchup."
+log reading the blood
+verb 12
+point 292
+wait frames 8
+click
+wait frames 400
+
+# The faucet starts at state 8 and Turn On clears it. State is what the game
+# uses to record progress, so this is the shape every puzzle step takes.
+log turning on the faucet
+verb 4
+point 88
+wait frames 8
+click
+wait frames 400
+expect state 88 0
+hash faucet-running
+
+# The flashlight has no batteries and says so. Worth asserting rather than
+# just observing: the batteries are behind Edna, so this refusal is as far as
+# the flashlight goes for now, and `expect name` records what the interface
+# calls it -- which is the only thing script 82 changes when it finally does
+# work.
+log the flashlight does not work yet
+verb 4
+wait frames 4
+item 84
+wait frames 8
+click
+wait frames 400
+expect var 50 0
+expect name 84 flashlight
+
+# The microwave is a container with four children -- the hamster, the exploded
+# hamster, the jar and the envelope all name it as their parent and want it at
+# state 8. Opening it is necessary and, on its own, not sufficient: its Open
+# script only clears the untouchable bit on children whose *intrinsic* bit is
+# already set, and none of the four start that way. So the door opens, the
+# contents stay scenery, and this is where "the container is open" and "you
+# can click what is inside" come apart.
+log walking back to the microwave
+move 8,150
+wait frames 4
+click
+wait frames 40
+wait still 3
+wait frames 30
+move 8,150
+wait frames 4
+click
+wait frames 40
+wait still 3
+wait frames 30
+
+log opening the microwave
+verb 1
+point 85
+wait frames 8
+click
+wait frames 400
+expect state 85 8
+expect state 86 2
+expect state 31 2
+hash microwave-open
+
+log the hamster still cannot be taken
+verb 14
+point 86
+wait frames 8
+click
+wait frames 400
+expect owner 86 15
+
+# Empty means VAR[85], which counts what has been *put in* rather than what is
+# drawn inside. Nothing has been, so it refuses to run.
+log the microwave will not run empty
+verb 4
+point 85
+wait frames 8
+click
+wait frames 400
+expect var 85 0
+hash microwave-empty
+
+# Walking to the far end of the kitchen is what Edna is there to prevent. She
+# is actor 10, script 153 starts her when the room loads, and script 37 is the
+# grab: it ends with a loadRoomWithEgo into room 4 with no door involved and
+# no click of the player's. That is the only route into the dungeon that does
+# not need a puzzle solved first, and it is the only thing in these replays
+# that changes room without the player asking.
+log walking towards the refrigerator, which Edna does not allow
+move 250,150
+wait frames 4
+click
+wait frames 40
+wait still 3
+wait frames 20
+move 250,150
+wait frames 4
+click
+wait room 4
+wait iface
+wait still 3
+expect room 4
+hash in-the-dungeon

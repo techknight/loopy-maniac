@@ -1,0 +1,139 @@
+# Switching which kid you are playing.
+#
+# The most engine-heavy thing the interface can do in one click, and worth its
+# own replay for that reason. "New Kid" replaces the verb grid with the three
+# names -- they are ordinary verbs, ids 20/21/22, which is why script 4 has
+# explicit tests for those three numbers at 0x0171, 0x017D and 0x0189. Choosing
+# one writes VAR_EGO and then the camera follows the new ego, and *that* is what
+# changes the room: the kid left behind on the mansion path is still standing
+# there, so control moves to room 44 without any script saying loadRoom.
+#
+# It also separates the inventories. Dave is carrying the front-door key;
+# Bernard is not, and the interface has to show his list rather than Dave's.
+
+log waiting for the attract sequence
+wait room 45
+wait frames 60
+
+log choosing Razor
+move 66,148
+wait frames 4
+click
+wait frames 40
+
+log choosing Bernard
+move 98,148
+wait frames 4
+click
+wait frames 40
+
+log choosing Syd, which is the click the game refuses
+move 130,148
+wait frames 4
+click
+wait frames 40
+
+log pressing START
+move 225,105
+wait frames 4
+click
+
+log waiting out the intro cutscene
+wait room 44
+wait iface
+wait still 3
+
+log through the gate
+point 258
+wait frames 4
+click
+wait room 1
+wait iface
+wait still 3
+
+log walking to the porch
+move 16,120
+wait frames 4
+click
+wait still 3
+wait frames 60
+
+log pulling up the door mat
+verb 10
+point 54
+wait frames 4
+click
+wait frames 300
+
+log taking the key
+verb 14
+point 55
+wait frames 4
+click
+wait frames 300
+
+log unlocking the front door with the key
+verb 11
+wait frames 4
+item 55
+wait frames 8
+click
+wait frames 20
+point 61
+wait frames 8
+click
+wait frames 400
+
+log opening the front door
+verb 1
+point 61
+wait frames 8
+click
+wait frames 400
+
+log going inside
+verb 13
+point 61
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 3
+
+# Actor 3 is Dave, not Bernard -- the intro's "BERNARD! Don't be a tuna head!"
+# is actor 3 talking *to* Bernard, who is actor 5.
+expect room 10
+expect var 0 3
+expect owner 55 3
+hash as-dave-inside
+
+log opening the New Kid menu
+verb 7
+wait frames 60
+
+log becoming Bernard
+verb 22
+wait var 0 == 5
+wait room 44
+wait iface
+wait still 5
+
+# Bernard never came inside, so following him leaves the mansion entirely.
+expect room 44
+expect var 0 5
+# The key stays with Dave. Inventory is per kid, and the interface shows the
+# ego's list -- Bernard has only the CD player he started with.
+expect owner 55 3
+hash as-bernard-outside
+
+log switching back to Dave
+verb 7
+wait frames 60
+verb 20
+wait var 0 == 3
+wait room 10
+wait iface
+wait still 3
+expect room 10
+expect var 0 3
+hash back-as-dave

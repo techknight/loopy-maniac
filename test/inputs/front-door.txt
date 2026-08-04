@@ -1,0 +1,126 @@
+# Out of the yard and onto the porch: the first puzzle the game sets.
+#
+# Bernard states the goal during the intro -- "We can try looking for a key
+# under the door mat" -- so this is the game's own intended opening move, not
+# an invented one.
+#
+# Verb ids are the ones script 164 installs: 1 Open, 2 Close, 3 Give, 4 Turn
+# On, 5 Turn Off, 7 New Kid, 9 Push, 10 Pull, 11 Use, 12 Read, 13 Go To,
+# 14 Get. `--objects` prints every object's verb table, walk point and name,
+# which is how each step here was chosen rather than guessed. `verb <id>` and
+# `point <obj>` click by identity rather than by coordinate: the verb grid is
+# script-built and the camera scrolls, so a pixel position is a fact about one
+# moment and an id is not.
+
+log waiting for the attract sequence
+wait room 45
+wait frames 60
+
+log choosing Razor
+move 66,148
+wait frames 4
+click
+wait frames 40
+
+log choosing Bernard
+move 98,148
+wait frames 4
+click
+wait frames 40
+
+log choosing Syd, which is the click the game refuses
+move 130,148
+wait frames 4
+click
+wait frames 40
+
+log pressing START
+move 225,105
+wait frames 4
+click
+
+log waiting out the intro cutscene
+wait room 44
+wait iface
+wait still 3
+expect room 44
+hash on-the-path
+
+# Object 258 is the unnamed strip along the left edge of the yard -- the gate.
+# It answers to Go To alone, and its script is a loadRoomWithEgo.
+log through the gate
+point 258
+wait frames 4
+click
+wait room 1
+wait iface
+wait still 3
+expect room 1
+hash at-the-mansion
+
+# The kids arrive at the right-hand end of a room three screens wide, so the
+# porch has to be walked to before anything on it can be clicked. One click on
+# the left edge is enough; the camera follows the ego.
+log walking to the porch
+move 16,120
+wait frames 4
+click
+wait still 3
+wait frames 60
+hash at-the-porch
+
+# Pull rather than Get: object 54's verb table offers both, and Pull is the one
+# that lifts the mat to reveal what is under it.
+log pulling up the door mat
+verb 10
+point 54
+wait frames 4
+click
+wait frames 300
+hash mat-pulled
+
+log taking the key
+verb 14
+point 55
+wait frames 4
+click
+wait frames 300
+expect owner 55 3
+hash key-taken
+
+# Unlocking is a two-object sentence: "Use key in front door". The order is
+# item first, then the door -- object 1 comes from whatever the cursor was over
+# when the click landed, and object 2 from what it moves to next. An inventory
+# item has to be *hovered* for a frame before it can be clicked, because script
+# 7 is what feeds it into the sentence and it only runs between frames.
+log unlocking the front door with the key
+verb 11
+wait frames 4
+item 55
+wait frames 8
+click
+wait frames 20
+point 61
+wait frames 8
+click
+wait frames 400
+hash door-unlocked
+
+log opening the front door
+verb 1
+point 61
+wait frames 8
+click
+wait frames 400
+hash door-opened
+
+log going inside
+verb 13
+point 61
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 3
+expect room 10
+hash inside-the-mansion

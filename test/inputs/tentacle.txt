@@ -1,0 +1,641 @@
+# The Green Tentacle, and the way up to Edna's floor.
+#
+# The tentacle sits on the stairs in room 12 and will not move until it has
+# been fed and given something to drink. Both halves are `Give`, and Give is
+# the only verb in the grid whose second half is a *person* -- script 7 calls
+# o2_actorFromPos for verb 3 alone, and only once a first object is chosen.
+# Nothing else in these replays exercises that, and until the actor hit test
+# was fixed nothing could: it compared room pixels against the eight- and
+# two-pixel units an actor's position is stored in, so no actor was ever
+# under the cursor and Give quietly found nobody to give anything to.
+#
+# The route needs Edna out of the kitchen first, because both the drink and
+# the way to the pantry are behind her -- so, as in `microwave.txt`, Dave
+# walks into her and Razor does the rest.
+#
+#   Dave -> Edna -> dungeon, which moves her upstairs
+#   Razor takes the can of Pepsi from the refrigerator she shut
+#   Razor takes the bowl of wax fruit and the paint remover from the art studio
+#   Razor gives the tentacle both halves of what it wants
+#   which opens room 23, the door it was standing in front of
+#   and the stairs to room 38, which is a floor rather than a room: 24, 27 and
+#     15 are all off it and none of them had ever been entered
+#   and then he is caught, because room 19 is where Edna went
+#
+# That last beat is the point at which this stops. Getting into room 19 needs
+# her distracted by the telephone in room 5, the telephone is broken, and
+# fixing it needs the tools from room 16 -- which is out through the pantry.
+# See test/inputs/README.md.
+#
+# Three of the four rooms added here were free the whole time and nobody had
+# walked into them. The two that were not free are worth the space:
+#
+# - **Room 23** has an unlocked, untested door and was still unreachable,
+#   because the tentacle stands in front of it and a sentence at the end of an
+#   unfinished walk never runs. `security-wing.txt` records that failure.
+# - **Room 15** is behind a paint blotch. Object 102 names 101 as its parent at
+#   state 8, so the door does not exist until the blotch is removed -- the same
+#   two-part reveal as the front yard's bushes, and the only one in the game
+#   where what is uncovered is a door.
+#
+# Room 28, off the same room as 15, is left refused on purpose. Its hatch tests
+# VAR[174], which is the lovely plant in room 12, and nothing here waters it.
+#
+# Verb ids: 1 Open, 2 Close, 3 Give, 4 Turn On, 5 Turn Off, 7 New Kid, 9 Push,
+# 10 Pull, 11 Use, 12 Read, 13 Go To, 14 Get.
+# New Kid verbs: 20 Dave, 21 Razor, 22 Bernard. Actors: 3 Dave, 2 Razor.
+
+
+log waiting for the attract sequence
+wait room 45
+wait frames 60
+
+log choosing Razor
+move 66,148
+wait frames 4
+click
+wait frames 40
+
+log choosing Bernard
+move 98,148
+wait frames 4
+click
+wait frames 40
+
+log choosing Syd, which is the click the game refuses
+move 130,148
+wait frames 4
+click
+wait frames 40
+
+log pressing START
+move 225,105
+wait frames 4
+click
+
+log waiting out the intro cutscene
+wait room 44
+wait iface
+wait still 3
+expect room 44
+
+log through the gate
+point 258
+wait frames 4
+click
+wait room 1
+wait iface
+wait still 3
+expect room 1
+
+log walking to the porch
+move 16,120
+wait frames 4
+click
+wait walk 3
+
+log pulling up the door mat
+verb 10
+point 54
+wait frames 4
+click
+wait frames 300
+
+log taking the key
+verb 14
+point 55
+wait frames 4
+click
+wait frames 300
+expect owner 55 3
+
+log unlocking the front door with the key
+verb 11
+wait frames 4
+item 55
+wait frames 8
+click
+wait frames 20
+point 61
+wait frames 8
+click
+wait frames 400
+
+log opening the front door
+verb 1
+point 61
+wait frames 8
+click
+wait frames 400
+
+log going inside
+verb 13
+point 61
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 3
+expect room 10
+
+log opening the kitchen door
+verb 1
+point 68
+wait frames 8
+click
+wait frames 400
+expect state 68 8
+
+log going in
+verb 13
+point 68
+wait frames 8
+click
+wait room 7
+wait iface
+wait still 3
+expect room 7
+
+
+# Edna is actor 10 and script 153 is watching the distance to her. Walking
+# into walkbox 2 is what trips it, and script 37 finishes with a
+# loadRoomWithEgo into room 4 -- no door, no click of the player's. It also
+# only happens once: script 38 sends Edna to room 38 afterwards, so the second
+# and third kids can walk the same floor unmolested.
+log Dave walks into Edna
+move 250,150
+wait frames 4
+click
+wait walk 3
+move 250,150
+wait frames 4
+click
+wait room 4
+wait iface
+wait still 3
+expect room 4
+expect var 0 3
+hash dave-in-the-dungeon
+
+# The other two are still standing on the mansion path where the intro left
+# them. Every door between there and the entry hall is already open, because
+# Dave opened it, so both walks are the same three steps.
+log switching to Razor
+verb 7
+wait frames 30
+verb 21
+wait var 0 == 2
+wait iface
+wait still 2
+expect room 44
+
+log Razor to the entry hall
+point 258
+wait frames 4
+click
+wait room 1
+wait iface
+wait still 2
+move 16,120
+wait frames 4
+click
+wait walk 2
+verb 13
+point 61
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 2
+
+log Razor into the kitchen
+verb 13
+point 68
+wait frames 8
+click
+wait room 7
+wait iface
+wait still 2
+expect room 7
+
+# She shut the refrigerator on her way out -- script 153 clears object 89's
+# intrinsic bit as it fires -- so everything inside went out of reach with
+# her, the Pepsi included.
+log to the refrigerator, and the can of Pepsi inside it
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+verb 1
+point 89
+wait frames 8
+click
+wait frames 400
+expect state 89 8
+verb 14
+point 93
+wait frames 8
+click
+wait frames 400
+expect owner 93 2
+hash pepsi-taken
+
+log back out of the kitchen and upstairs
+move 8,150
+wait frames 4
+click
+wait walk 2
+move 8,150
+wait frames 4
+click
+wait walk 2
+verb 13
+point 81
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 2
+expect room 10
+verb 13
+point 230
+wait frames 8
+click
+wait room 11
+wait iface
+wait still 2
+expect room 11
+
+log into the art studio
+verb 1
+point 180
+wait frames 8
+click
+wait frames 400
+verb 13
+point 180
+wait frames 8
+click
+wait room 14
+wait iface
+wait still 2
+expect room 14
+
+# Object 198 is the one the tentacle actually wants. Script 103 takes any
+# food and counts it, but 198 short-circuits the count to seven in one go --
+# everything else has to be brought seven times.
+log taking the bowl of wax fruit
+verb 14
+point 198
+wait frames 8
+click
+wait frames 400
+expect owner 198 2
+hash wax-fruit-taken
+
+# And the paint remover, which is not for the tentacle and is not needed for
+# anything the middle of this file does. It is here because the art studio is
+# the only place it exists and this is the only time this replay is in it: the
+# door to room 15, four rooms and two hundred steps from now, has been painted
+# over.
+log and the paint remover, which is wanted much later
+verb 14
+point 200
+wait frames 8
+click
+wait frames 400
+expect owner 200 2
+
+log back to the landing and through the steel security door
+verb 13
+point 197
+wait frames 8
+click
+wait room 11
+wait iface
+wait still 2
+expect room 11
+verb 1
+point 182
+wait frames 8
+click
+wait frames 400
+expect state 182 8
+verb 13
+point 182
+wait frames 8
+click
+wait room 13
+wait iface
+wait still 2
+expect room 13
+hash through-the-steel-door
+
+log along the hallway and up the stairs
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+verb 13
+point 194
+wait frames 8
+click
+wait room 12
+wait iface
+wait still 2
+expect room 12
+hash at-the-tentacle
+
+# Both halves of the sentence come from the inventory and the actor list
+# rather than the room, which is why `point actor` exists. Script 103 answers
+# with "WOW! My favorite!" and jumps VAR[98] straight to seven, and then
+# "Now I'm thirsty!" -- the second half is a separate Give.
+log giving the tentacle the bowl of wax fruit
+verb 3
+wait frames 4
+item 198
+wait frames 8
+click
+wait frames 20
+point actor 14
+wait frames 8
+click
+wait frames 400
+expect var 98 7
+expect owner 198 0
+hash tentacle-fed
+
+log and the can of Pepsi
+verb 3
+wait frames 4
+item 93
+wait frames 8
+click
+wait frames 20
+point actor 14
+wait frames 8
+click
+wait frames 400
+expect var 99 1
+hash tentacle-watered
+
+# Room 23 is the other door off this room, and feeding the tentacle is what
+# opens it -- not because anything tests a variable, but because until it is
+# fed the tentacle stands at the west end and the walk to that door never
+# finishes. There is no refusal to read: the Open sentence at the end of an
+# unfinished walk simply never runs. `security-wing.txt` records the version of
+# this where the walk fails, which from the outside looks like a broken door.
+log which also opens the door it was standing in front of
+verb 1
+point 458
+wait frames 8
+click
+wait frames 400
+expect state 458 8
+verb 13
+point 458
+wait frames 8
+click
+wait room 23
+wait iface
+wait still 2
+expect room 23
+hash room-23
+
+log and back
+verb 13
+point 459
+wait frames 8
+click
+wait room 12
+wait iface
+wait still 2
+expect room 12
+
+log up the stairs it was sitting on
+verb 13
+point 457
+wait frames 8
+click
+wait room 38
+wait iface
+wait still 2
+expect room 38
+hash past-the-tentacle
+
+
+# Feeding the tentacle opens a floor, not a room. Room 38 is a hub with six
+# doors spread over four hundred and fifty pixels, and until now every replay
+# that reached it went straight through one of them. Three of the rest are free
+# -- Open and Go To, nothing tested -- and the tour below takes them in order of
+# distance, because each one needs the ego walked over before `point` will aim
+# at it.
+#
+# Edna is not here. Script 40 moved her on to room 19 once the kitchen was empty
+# of kids, which is what makes this floor walkable at all; the last beat of this
+# file is what happens to anyone who follows her.
+log along the landing to the fourth door
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+
+log into room 25, and room 24 beyond it
+verb 1
+point 463
+wait frames 8
+click
+wait frames 400
+expect state 463 8
+verb 13
+point 463
+wait frames 8
+click
+wait room 25
+wait iface
+wait still 2
+expect room 25
+verb 1
+point 112
+wait frames 8
+click
+wait frames 400
+verb 13
+point 112
+wait frames 8
+click
+wait room 24
+wait iface
+wait still 2
+expect room 24
+hash room-24
+
+log back out through 25
+verb 13
+point 113
+wait frames 8
+click
+wait room 25
+wait iface
+wait still 2
+expect room 25
+verb 13
+point 109
+wait frames 8
+click
+wait room 38
+wait iface
+wait still 2
+expect room 38
+
+log on to the far door
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+
+log into room 27
+verb 1
+point 464
+wait frames 8
+click
+wait frames 400
+expect state 464 8
+verb 13
+point 464
+wait frames 8
+click
+wait room 27
+wait iface
+wait still 2
+expect room 27
+hash room-27
+
+# The hatch in the ceiling is the one door on this floor that is not free, and
+# what it wants is nowhere near it: VAR[174] is the lovely plant in room 12,
+# which has to be watered before there is anything to climb. Nothing in this
+# replay waters it, so the refusal is the assertion -- and it is a different
+# refusal from "the door is locked", because the door is not locked. There is
+# no ladder.
+log the hatch, which refuses for a reason two rooms away
+verb 13
+point 232
+wait frames 8
+click
+wait frames 400
+expect room 27
+expect var 174 0
+
+# Room 15's door has been painted over, and the paint blotch is the third
+# instance in these replays of the same two-part reveal the front yard's bushes
+# use -- and the first where what is hidden is a door rather than a thing to
+# pick up. Object 102 names 101 as its parent at state 8, so while the blotch is
+# plain scenery the door cannot be clicked *and* a click aimed at it lands on
+# the blotch instead. The paint remover sets both bits at once: intrinsic, which
+# reveals the door, and untouchable, which stops the blotch intercepting.
+log the door to room 15, which has been painted over
+verb 11
+wait frames 4
+item 200
+wait frames 8
+click
+wait frames 20
+point 101
+wait frames 8
+click
+wait frames 400
+expect state 101 10
+expect owner 200 14
+
+log and now there is a door there
+verb 1
+point 102
+wait frames 8
+click
+wait frames 400
+expect state 102 8
+verb 13
+point 102
+wait frames 8
+click
+wait room 15
+wait iface
+wait still 2
+expect room 15
+hash room-15
+
+log back to the landing
+verb 13
+point 223
+wait frames 8
+click
+wait room 27
+wait iface
+wait still 2
+expect room 27
+verb 13
+point 99
+wait frames 8
+click
+wait room 38
+wait iface
+wait still 2
+expect room 38
+hash the-whole-landing
+
+# Back along the landing, because the tour ended at the far end of it and door
+# 461 is in the middle. Everything after this is what the file did before the
+# tour was added.
+move 8,150
+wait frames 4
+click
+wait walk 2
+move 8,150
+wait frames 4
+click
+wait walk 2
+move 8,150
+wait frames 4
+click
+wait walk 2
+
+# And this is as far as it goes. Room 19 is where script 38 sent Edna, door
+# 461's Go To puts her at the top of the ladder the moment it sees her in
+# there, and script 36 has her across the room and holding the kid inside two
+# seconds. Asserted rather than avoided: the wall is the finding.
+log into Edna's room, which does not work
+verb 1
+point 461
+wait frames 8
+click
+wait frames 40
+verb 13
+point 461
+wait frames 8
+click
+wait room 4
+wait iface
+wait still 2
+expect room 4
+expect var 0 2
+hash razor-in-the-dungeon-too

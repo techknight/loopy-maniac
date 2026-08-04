@@ -1,0 +1,21 @@
+# Game data is never distributed. Supply your own ROM via NESROM=.
+/nes/
+/build/
+
+# Build output
+/obj/
+/mmhost
+*.elf
+*.bin
+*.sav
+*.d
+*.o
+
+# Emulator capture artifacts
+*.png
+!test/golden/*.png
+cap_out.txt
+cap_err.txt
+
+__pycache__/
+*.pyc

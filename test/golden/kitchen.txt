@@ -1,0 +1,14 @@
+on-the-path 8BF1A6C5
+at-the-mansion CC658CAD
+at-the-porch FACCE238
+mat-pulled 29850C0D
+key-taken 9B0FA8FF
+door-unlocked FFFE0811
+door-opened E28CF290
+inside-the-mansion A4D4F097
+in-the-kitchen 283BDB66
+flashlight-taken 89A13494
+faucet-running 508632F6
+microwave-open 5F4E7785
+microwave-empty AACBDEFE
+in-the-dungeon 4B529F2A

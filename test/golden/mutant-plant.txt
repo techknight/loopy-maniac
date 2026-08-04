@@ -1,0 +1,13 @@
+dave-in-the-dungeon D1D9A05C
+razor-in-the-hall 931CC964
+gargoyle-held A06DBAED
+silver-key-taken B871740D
+pantry-raided AE18614C
+jar-of-pool-water 3B2B7AE2
+provisions-taken F66BF8DD
+tentacle-satisfied-on-fruit-drinks C9168356
+room-27 C410F89D
+the-plant-is-grown 09718551
+room-28 F3A5BB11
+telescope-refuses 9B6C2ABE
+telescope-used 8BAE5BE8

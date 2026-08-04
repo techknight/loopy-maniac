@@ -1,0 +1,51 @@
+# Desktop build of the SCUMM interpreter.
+#
+# Builds the same src/ that runs on the Loopy, natively, against the stub
+# platform layer in host/. The point is to develop and debug the virtual
+# machine with gdb, ASan and UBSan instead of through a serial port at 16 MHz
+# -- and to produce the opcode trace that gets diffed against ScummVM.
+#
+#   make -f Makefile.host
+#   ./mmhost build/mmres.bin --trace build/trace.txt --limit 10000
+#
+# UBSan's alignment check is not decoration. SCUMM data is little-endian and
+# the SH-1 traps unaligned word loads, so a stray cast over a resource pointer
+# is a CPU address error on the console. Here it is a diagnostic with a line
+# number, which is a much better place to find out.
+
+CC ?= cc
+
+BUILD  = ./build
+OBJDIR = $(BUILD)/host-obj
+BIN    = ./mmhost
+
+SRCS = $(wildcard src/*.c) $(wildcard src/vm/*.c) \
+       $(wildcard host/*.c) platform/lp_res.c
+
+OBJS = $(patsubst %.c,$(OBJDIR)/%.o,$(SRCS))
+
+CFLAGS  = -std=c99 -O0 -g3
+CFLAGS += -Wall -Wextra -Wno-unused-parameter
+CFLAGS += -fsanitize=address,undefined -fno-omit-frame-pointer
+CFLAGS += -Iinclude -Iplatform -Isrc -Ihost
+CFLAGS += -DMM_HOST -DMM_TRACE
+
+LDFLAGS = -fsanitize=address,undefined
+# zlib for the PNG writer in host/hp_video.c.
+LDLIBS  = -lz
+
+.PHONY: all clean
+
+all: $(BIN)
+
+$(BIN): $(OBJS)
+	$(CC) $(LDFLAGS) $^ $(LDLIBS) -o $@
+
+$(OBJDIR)/%.o: %.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
+
+clean:
+	rm -rf $(OBJDIR) $(BIN)
+
+-include $(OBJS:.o=.d)

@@ -1,0 +1,144 @@
+# The opening: attract sequence, character select, and the walk to the porch.
+#
+# Everything here was found by probing rather than guessed. The kid portraits
+# are objects 260-265 and 395 at 32-pixel intervals; START is object 403. The
+# harness prints "virt mouse X,Y -> object N" for a click, which is how a
+# coordinate in this file gets chosen.
+
+log waiting for the attract sequence
+wait room 45
+wait frames 60
+expect room 45
+
+# Dave is fixed; the game asks for two more. Each pick needs the cursor to
+# rest on the portrait for a frame before the click, because script 7 issues
+# its sentence when the object under the cursor *changes*.
+log choosing Razor
+move 66,148
+wait frames 4
+click
+wait frames 40
+
+log choosing Bernard
+move 98,148
+wait frames 4
+click
+wait frames 40
+
+log choosing Syd, which is the click the game refuses
+move 130,148
+wait frames 4
+click
+wait frames 40
+
+hash kids-chosen
+
+log pressing START
+move 225,105
+wait frames 4
+click
+
+# The intro cutscene runs from here: the kids get out of the car, talk, and
+# script 131 ends with actorFollowCamera(VAR_EGO), which is what actually
+# enters room 44. Nothing else in the game moves the player on at this point.
+log waiting for the mansion path
+wait room 44
+expect room 44
+
+# The three chosen kids are here and nobody else is.
+expect var 4 44
+wait frames 200
+wait still 3
+
+hash on-the-path
+log reached the mansion path
+
+# ---------------------------------------------------------------------------
+# Room 50: the game's own save screen -- "Be sure to hold the reset button
+# down while turning off the power before you remove the Maniac Mansion
+# cartridge from the NES." -- which script 163 runs and nothing else in the
+# game loads. What reaches it is a *key*: Start posts key 16 into script 4,
+# the game's own dispatcher, and script 4 decides -- it refuses during the
+# endgame ("The Meteor has control, and he says, `No saved games!`", the
+# VAR[175] guard) and it ignores the key entirely unless VAR[21], the
+# cursor state, is 1. The cartridge's Start button and the replay `start`
+# step both post exactly that key; ScummVM's own MANIAC NES binding
+# (Alt-F5) runs script 163 directly instead, and skips both checks.
+#
+# --savetest drives the o4_saveLoadGame opcode cold; this drives the menu,
+# the screen and the script around it, which is the path a player actually
+# saves by. The menu items are verb-255 objects like the keypad's buttons:
+# 543 "Back to the Mansion", 541 "Save game", 542 "Restore saved game" --
+# and 545, "New game", is o2_restart and no replay should ever click it.
+log through the gate, because the save key waits for the verbs
+wait iface
+point 258
+wait frames 4
+click
+wait room 1
+wait iface
+wait still 3
+expect room 1
+move 16,120
+wait frames 4
+click
+wait walk 3
+
+# Script 164 builds the verb grid and sets VAR[21] to 1; script 4 ignores
+# key 16 at any other value -- which is why the original never offered the
+# save screen during the intro or out on the mansion path, and why this
+# file crosses into the yard before pressing anything.
+log waiting for the verb grid the save key tests
+wait var 21 == 1
+
+log pressing Start for the save screen
+start
+wait room 50
+expect room 50
+hash the-save-screen
+
+log back to the mansion without touching anything
+point 543
+wait frames 8
+click
+wait room 1
+wait frames 30
+expect room 1
+hash resumed
+
+log Start again, and this time Save game
+start
+wait room 50
+point 541
+wait frames 8
+click
+wait room 1
+wait frames 30
+expect room 1
+hash saved-from-the-menu
+
+# Now change something the save did not record: the mat comes up, state 0
+# to 8, and the key under it joins the hit test. The restore has to put
+# both back, and object states are in the state hash, so the last
+# checkpoint can only match if the load really rewound the world rather
+# than merely returning to play.
+log pulling up the door mat, which the restore must undo
+wait iface
+verb 10
+point 54
+wait frames 4
+click
+wait frames 300
+expect state 54 8
+
+log Start once more, and Restore saved game
+start
+wait room 50
+point 542
+wait frames 8
+click
+wait room 1
+wait frames 60
+expect room 1
+expect state 54 0
+hash restored-at-the-porch

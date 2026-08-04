@@ -1,0 +1,398 @@
+# The microwave, and the two rooms behind Edna's corner of the kitchen.
+#
+# The microwave will not run empty, and what "empty" means is VAR[85], which
+# counts what has been *put in* rather than what is drawn inside it. Filling
+# it means fetching the glass jar from the pantry, and the pantry is through
+# the kitchen's far door -- the one Edna stands in front of. So this replay
+# starts by spending a kid: Dave walks into her and is thrown in the dungeon,
+# which is what takes her off the board, and Razor does the rest.
+#
+# Two of the steps rename an object, which is the only feedback the game gives
+# for either of them:
+#
+#   Use glass jar on faucet   -> script 78 sets VAR[166], script 79 renames
+#                                object 132 to "jar of water"
+#   Turn On with the jar in   -> script 58, and script 60 keeps the jar too
+#                                hot to take back for a full minute
+#
+# Verb ids: 1 Open, 2 Close, 3 Give, 4 Turn On, 5 Turn Off, 7 New Kid, 9 Push,
+# 10 Pull, 11 Use, 12 Read, 13 Go To, 14 Get.
+# New Kid verbs: 20 Dave, 21 Razor, 22 Bernard. Actors: 3 Dave, 2 Razor.
+
+log waiting for the attract sequence
+wait room 45
+wait frames 60
+
+log choosing Razor
+move 66,148
+wait frames 4
+click
+wait frames 40
+
+log choosing Bernard
+move 98,148
+wait frames 4
+click
+wait frames 40
+
+log choosing Syd, which is the click the game refuses
+move 130,148
+wait frames 4
+click
+wait frames 40
+
+log pressing START
+move 225,105
+wait frames 4
+click
+
+log waiting out the intro cutscene
+wait room 44
+wait iface
+wait still 3
+expect room 44
+
+log through the gate
+point 258
+wait frames 4
+click
+wait room 1
+wait iface
+wait still 3
+expect room 1
+
+log walking to the porch
+move 16,120
+wait frames 4
+click
+wait walk 3
+
+log pulling up the door mat
+verb 10
+point 54
+wait frames 4
+click
+wait frames 300
+
+log taking the key
+verb 14
+point 55
+wait frames 4
+click
+wait frames 300
+expect owner 55 3
+
+log unlocking the front door with the key
+verb 11
+wait frames 4
+item 55
+wait frames 8
+click
+wait frames 20
+point 61
+wait frames 8
+click
+wait frames 400
+
+log opening the front door
+verb 1
+point 61
+wait frames 8
+click
+wait frames 400
+
+log going inside
+verb 13
+point 61
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 3
+expect room 10
+
+log opening the kitchen door
+verb 1
+point 68
+wait frames 8
+click
+wait frames 400
+expect state 68 8
+
+log going in
+verb 13
+point 68
+wait frames 8
+click
+wait room 7
+wait iface
+wait still 3
+expect room 7
+
+
+# Edna is actor 10 and script 153 is watching the distance to her. Walking
+# into walkbox 2 is what trips it, and script 37 finishes with a
+# loadRoomWithEgo into room 4 -- no door, no click of the player's. It also
+# happens once *here*: script 38 sends Edna upstairs to room 38 afterwards, so
+# the second and third kids can walk the kitchen floor unmolested -- she is
+# not finished, she has just moved, and `tentacle.txt` finds her again.
+log Dave walks into Edna
+move 250,150
+wait frames 4
+click
+wait walk 3
+move 250,150
+wait frames 4
+click
+wait room 4
+wait iface
+wait still 3
+expect room 4
+expect var 0 3
+hash dave-in-the-dungeon
+
+# The other two are still standing on the mansion path where the intro left
+# them. Every door between there and the entry hall is already open, because
+# Dave opened it, so both walks are the same three steps.
+log switching to Razor
+verb 7
+wait frames 30
+verb 21
+wait var 0 == 2
+wait iface
+wait still 2
+expect room 44
+
+log Razor to the entry hall
+point 258
+wait frames 4
+click
+wait room 1
+wait iface
+wait still 2
+move 16,120
+wait frames 4
+click
+wait walk 2
+verb 13
+point 61
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 2
+
+log Razor into the kitchen
+verb 13
+point 68
+wait frames 8
+click
+wait room 7
+wait iface
+wait still 2
+expect room 7
+
+# Walkbox 2 is where script 153 used to trip. Edna is in room 38 now, so the
+# far end of the kitchen is walkable and object 82 -- a door no replay had
+# reached before -- is at the end of it.
+log to the far door, which Edna is no longer guarding
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+hash past-ednas-corner
+
+log through it, into the dining room
+verb 1
+point 82
+wait frames 8
+click
+wait frames 300
+verb 13
+point 82
+wait frames 8
+click
+wait room 37
+wait iface
+wait still 2
+expect room 37
+hash dining-room
+
+log across the dining room
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+
+log and through the far door
+verb 1
+point 98
+wait frames 8
+click
+wait frames 300
+verb 13
+point 98
+wait frames 8
+click
+wait room 36
+wait iface
+wait still 2
+expect room 36
+hash pantry
+
+# The pantry: tentacle chow, canned goods, fruit drinks, a bottle of
+# developer, and the glass jar the microwave wants. State 1 and no parent, so
+# unlike most of what these replays have reached for, it is simply takeable.
+log taking the glass jar
+verb 14
+point 132
+wait frames 8
+click
+wait frames 400
+expect owner 132 2
+expect name 132 glass jar
+hash jar-taken
+
+log back to the dining room
+verb 13
+point 124
+wait frames 8
+click
+wait room 37
+wait iface
+wait still 2
+expect room 37
+
+log back across it
+move 8,150
+wait frames 4
+click
+wait walk 2
+move 8,150
+wait frames 4
+click
+wait walk 2
+
+log and back to the kitchen
+verb 13
+point 95
+wait frames 8
+click
+wait room 7
+wait iface
+wait still 2
+expect room 7
+
+log back to the faucet
+move 8,150
+wait frames 4
+click
+wait walk 2
+
+# The faucet's Use entry is gated on its own intrinsic bit, which Turn On
+# clears -- so the tap has to be running before the jar means anything to it.
+log turning it on
+verb 4
+point 88
+wait frames 8
+click
+wait frames 400
+expect state 88 0
+
+# Script 78 sets VAR[166] and hands off to script 79, whose whole job is one
+# setObjectName. "OK, the jar is full." is printed, but the name is the part
+# that persists, and it is the second object in these replays to be renamed.
+log filling the jar
+verb 11
+wait frames 4
+item 132
+wait frames 8
+click
+wait frames 20
+point 88
+wait frames 8
+click
+wait frames 400
+expect var 166 1
+expect name 132 jar of water
+hash jar-filled
+
+log to the microwave
+move 8,150
+wait frames 4
+click
+wait walk 2
+
+log opening it
+verb 1
+point 85
+wait frames 8
+click
+wait frames 400
+expect state 85 8
+
+# Putting it in hands the carried jar to owner 14 -- the microwave -- and
+# switches on object 83, the jar *inside* it, which is a separate object
+# drawn in the same place. VAR[85] goes up by four, and four is what script
+# 74 tests to decide the oven is worth running.
+log putting the jar in
+verb 11
+wait frames 4
+item 132
+wait frames 8
+click
+wait frames 20
+point 85
+wait frames 8
+click
+wait frames 400
+expect var 85 4
+expect owner 132 14
+expect state 83 8
+hash jar-in-the-microwave
+
+# A coordinate, not `point 85`, and this is the one place in these replays
+# where that is the right answer: object 83 now sits inside the microwave's
+# rectangle, it is touchable, and it comes first in the room's object table,
+# so the centre of the microwave hit-tests as the jar. 128,76 is the top of
+# the oven, above the shelf the contents sit on, and it is stable because the
+# ego is standing on the microwave's own walk point.
+log turning it on
+verb 4
+move 128,76
+wait frames 8
+click
+wait frames 400
+expect state 85 0
+hash microwave-running
+
+# Script 58 hands off to script 60, which is one instruction: delay 3600.
+# For that minute object 83 answers Get with a refusal instead of the pickup,
+# and it is the only thing in the game that gates on a script still running
+# rather than on a state bit.
+log the jar is too hot to take back
+verb 14
+point 83
+wait frames 8
+click
+wait frames 400
+expect owner 132 14
+
+log waiting for it to cool
+wait frames 3600
+verb 14
+point 83
+wait frames 8
+click
+wait frames 400
+expect owner 132 2
+expect var 85 0
+hash jar-recovered

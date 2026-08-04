@@ -1,0 +1,195 @@
+# LoopyManiac - Maniac Mansion (NES) for the Casio Loopy
+#
+# Produces:
+#   LoopyManiac.bin             - native big-endian (LoopyMSE, Floopy Drive)
+#   LoopyManiac-byteswapped.bin - byteswapped (MAME, some flashers)
+#
+# Layout follows loopy-sopwith: boot/ is the SH-1 startup and vector table,
+# platform/ is the Casio Loopy backend, src/ is the SCUMM interpreter and is
+# kept free of any hardware dependency so host/ can build the same sources
+# natively for debugging (see Makefile.host).
+#
+# The game data is NOT distributed with this project. Point NESROM at your own
+# headerless 256 KB PRG dump of Maniac Mansion (USA):
+#
+#   make NESROM="../nes/Maniac Mansion (USA).unh"
+
+# Cart battery-backed save RAM: config block + one save slot.
+SRAMSIZE  = 8K
+# The SCUMM VM recurses runScript -> executeOpcode -> runScript, and there is
+# no MMU to catch an overflow. RAM is abundant; buy the headroom.
+STACKSIZE = 32K
+ROMSIZE   = 4M
+
+# Your own dump of the game. Verified by MD5 and CRC32 at extraction time.
+NESROM ?= ../nes/Maniac Mansion (USA).unh
+
+# SuperH cross-compiler, from the Wonderful Toolchain. Override if installed
+# elsewhere, e.g. into your home directory when root was not available:
+#
+#   make WONDERFUL_TOOLCHAIN=$HOME/wonderful
+#
+# Also required: python3 (asset pipeline, ROM checksum) and dd.
+WONDERFUL_TOOLCHAIN ?= /opt/wonderful
+TOOLBIN ?= $(WONDERFUL_TOOLCHAIN)/toolchain/gcc-sh-elf/bin/
+PREFIX  ?= sh-elf-
+CC  = $(TOOLBIN)$(PREFIX)gcc
+OBJ = $(TOOLBIN)$(PREFIX)objcopy
+
+PYTHON ?= /usr/bin/env python3
+FIXROM  = $(PYTHON) ./tools/fixrom.py
+EXTRACT = $(PYTHON) ./tools/extract_nes.py
+
+OBJDIR = ./obj
+BUILD  = ./build
+ROM    = ./LoopyManiac.bin
+ROMSWP = ./LoopyManiac-byteswapped.bin
+# Kept alongside the ROMs; carries the DWARF info for debugging.
+ELF    = ./LoopyManiac.elf
+
+# The baked resource archive. tools/mmres.S .incbin's this, so it must exist
+# before that file can be assembled.
+MMRES = $(BUILD)/mmres.bin
+
+LDSCRIPT = ./tools/loopy.ld
+
+SRCS_S = $(wildcard boot/*.s) tools/mmres.S
+SRCS_C = $(wildcard boot/*.c) $(wildcard platform/*.c) \
+         $(wildcard src/*.c) $(wildcard src/vm/*.c)
+
+OBJS = $(patsubst %.s,$(OBJDIR)/%.o,$(filter %.s,$(SRCS_S))) \
+       $(patsubst %.S,$(OBJDIR)/%.o,$(filter %.S,$(SRCS_S))) \
+       $(patsubst %.c,$(OBJDIR)/%.o,$(SRCS_C))
+
+OPTIMIZE = -O2
+
+INCLUDES = -Iinclude -Iplatform -Isrc
+
+CFLAGS  = $(OPTIMIZE) -g -gdwarf-4
+CFLAGS += -m1 -mrenesas
+# Emit header dependencies alongside each object; without these, editing a
+# header rebuilds nothing.
+CFLAGS += -MMD -MP
+CFLAGS += -ffreestanding
+CFLAGS += -falign-functions=4 -ffunction-sections -fdata-sections
+CFLAGS += -fomit-frame-pointer -fno-asynchronous-unwind-tables -fno-unwind-tables
+CFLAGS += $(INCLUDES)
+CFLAGS += -DCASIO_LOOPY
+# SCUMM resources are little-endian and the SH-1 traps unaligned word loads,
+# so every resource read must go through the byte-wise RES_LE16/RES_LE32
+# helpers. This makes the intent visible to the sources; scripts/regress.sh
+# greps for violations.
+CFLAGS += -DMM_BIG_ENDIAN_HOST
+
+# Boot checkpoint trace via a scratch VDP register; see lp_platform.h.
+#
+# Note: make compares file timestamps, not CFLAGS, so toggling any of these
+# rebuilds nothing on its own. Run `make clean` when you change them.
+TRACE ?= 0
+ifeq ($(TRACE),1)
+CFLAGS += -DLP_TRACE_BOOT
+endif
+
+# On-screen frame-time breakdown; see platform/lp_profile.c.
+PROFILE ?= 0
+ifeq ($(PROFILE),1)
+CFLAGS += -DLP_PROFILE
+endif
+
+# Present the frame with the CPU instead of the on-chip DMAC. The DMA path is
+# the default and is several times faster, but a burst stalls the CPU -- so it
+# is the first thing to suspect if sound or input ever go wrong.
+LP_BLIT_CPU ?= 0
+ifeq ($(LP_BLIT_CPU),1)
+CFLAGS += -DLP_BLIT_CPU
+endif
+
+# Bypass mouse presence detection, for probing real hardware. Normally the
+# driver only touches the mouse registers when a mouse reports present, which
+# keeps unpatched LoopyMSE from spewing unmapped-read warnings.
+MOUSE_FORCE ?= 0
+ifeq ($(MOUSE_FORCE),1)
+CFLAGS += -DMM_MOUSE_FORCE
+endif
+
+# Synth voice overrides for platform/lp_sound.c. The uPD937's instrument list
+# is undocumented, so the defaults are guesses; re-audition them from here
+# without editing source, e.g.
+#
+#   make SNDDEFS='-DLMSND_PULSE_VOICE=3 -DLMSND_TRI_VOICE=1'
+SNDDEFS ?=
+CFLAGS  += $(SNDDEFS)
+
+SIZEDEFS  = -Wl,--defsym=SRAMSIZE=$(SRAMSIZE)
+SIZEDEFS += -Wl,--defsym=STACKSIZE=$(STACKSIZE)
+
+LDFLAGS  = -nostartfiles -Wl,--gc-sections -Wl,--no-warn-rwx-segment
+LDFLAGS += -Wl,--orphan-handling=error -Wl,--print-memory-usage
+LDFLAGS += $(SIZEDEFS) -Wl,-T $(LDSCRIPT)
+
+# picolibc supplies string/memory routines and malloc. It must come after the
+# objects. Note the printf family comes from platform/lp_printf.c, not
+# picolibc -- this toolchain's picolibc printf silently drops %s.
+LIBS = -lc
+
+.PHONY: all clean rom assets dump ramtext-check
+
+all: rom
+
+rom: $(ROM) $(ROMSWP)
+
+assets: $(MMRES)
+
+# Extract the game data. Fails loudly with a usage message if the ROM is
+# missing, the wrong size, iNES-headered, or the wrong region.
+$(MMRES): tools/extract_nes.py tools/nesrom_tables.py tools/nes_palette.py
+	@if [ ! -f "$(NESROM)" ]; then \
+		echo "ERROR: game ROM not found: $(NESROM)"; \
+		echo "Supply your own headerless 256 KB PRG dump of Maniac Mansion (USA):"; \
+		echo "  make NESROM=/path/to/rom.unh"; \
+		exit 1; \
+	fi
+	@mkdir -p $(BUILD)
+	$(EXTRACT) "$(NESROM)" --archive $@
+
+$(ELF): $(OBJS)
+	$(CC) $(LDFLAGS) $^ $(LIBS) -o $@
+
+$(ROM): $(ELF)
+	$(OBJ) -O binary $< $@
+	$(FIXROM) $@
+
+# Byteswapped variant for tooling that expects 16-bit word-swapped images.
+$(ROMSWP): $(ROM)
+	dd if=$< of=$@ conv=swab status=none
+
+# tools/mmres.S .incbin's the archive, so it has to exist first.
+$(OBJDIR)/tools/mmres.o: tools/mmres.S $(MMRES)
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(OBJDIR)/%.o: %.s
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(OBJDIR)/%.o: %.S
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(OBJDIR)/%.o: %.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+dump:
+	@echo "size: $$(stat -c%s $(ROM)) bytes"
+	@od -Ax -tx1 $(ROM) | head -2
+
+clean:
+	rm -rf $(OBJDIR) $(ELF) $(ROM) $(ROMSWP)
+
+# Deliberately does NOT remove build/ -- re-extracting the assets is slow and
+# they only change when the ROM does. Use `make distclean` for that.
+distclean: clean
+	rm -rf $(BUILD)
+
+-include $(OBJS:.o=.d)

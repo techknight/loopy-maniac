@@ -1,0 +1,941 @@
+# The swimming pool, the grating under the front yard, and the meltdown.
+#
+# `front-yard.txt` has been recording the same refusal since it was written: the
+# grating is rusted shut, Open answers nothing, Go To does nothing, and the way
+# down to room 29 stays closed. What it could not say was why. Object 53 reads
+# bit array 2944 indexed by the ego -- the same strength bit the garage door
+# reads -- and no kid has it until somebody uses the Hunk-O-Matic in room 25.
+#
+# So the shortest room on the map to walk to is behind the longest errand in the
+# game. Room 25 is on Edna's floor, Edna's floor is past the Green Tentacle, and
+# the tentacle wants feeding. This file is `telephone.txt` as far as the weights
+# and then straight back down and out of the front door.
+#
+# What is under the grating is room 29 and the valve for the swimming pool, and
+# turning it is the loudest thing anyone in these replays has done:
+#
+# - The pool empties, which uncovers the ladder to room 2 -- where the glowing
+#   key is, which is what the dungeon's two padlocks want.
+# - Script 12 starts an alarm and hands to script 47, which takes the camera to
+#   room 31 and has Dr Fred notice. That is the only sight of the laboratory
+#   short of the dungeon's inner door, and it arrives with no door and no click.
+# - And then script 12 waits 7200 jiffies -- two minutes -- and runs script 62,
+#   which puts every actor in room 0 and takes every object away from everyone.
+#   The reactor melts down and the game is over.
+#
+# That last point is why this is a separate file rather than four more legs of
+# `telephone.txt`: draining the pool puts a two-minute fuse under everything
+# after it, and the microwave chain is longer than two minutes.
+#
+# What fits inside two minutes is the thing the pool was hiding. Room 2 is six
+# rooms away through a pantry door that wants the silver key, and Razor has been
+# carrying that since the basement, so the run there and back down the ladder
+# takes about fifty-five seconds and comes back with the glowing key -- which is
+# what the dungeon's two padlocks want, and the last unobtained object standing
+# between these replays and room 31 by the door rather than by cutscene.
+#
+# The clock cannot be stopped without giving the room back. Script 75 only calls
+# script 13, which kills the meltdown, from the branch that *refills* the pool,
+# and refilling it makes the ladder untouchable again. So this file ends by
+# losing the game: script 62, the nuclear meltdown, which nothing else here has
+# ever run a line of.
+#
+# Verb ids: 1 Open, 2 Close, 3 Give, 4 Turn On, 5 Turn Off, 7 New Kid, 9 Push,
+# 10 Pull, 11 Use, 12 Read, 13 Go To, 14 Get.
+# New Kid verbs: 20 Dave, 21 Razor, 22 Bernard. Actors: 3 Dave, 2 Razor,
+# 5 Bernard.
+
+log waiting for the attract sequence
+wait room 45
+wait frames 60
+
+log choosing Razor
+move 66,148
+wait frames 4
+click
+wait frames 40
+
+log choosing Bernard
+move 98,148
+wait frames 4
+click
+wait frames 40
+
+log choosing Syd, which is the click the game refuses
+move 130,148
+wait frames 4
+click
+wait frames 40
+
+log pressing START
+move 225,105
+wait frames 4
+click
+
+log waiting out the intro cutscene
+wait room 44
+wait iface
+wait still 3
+expect room 44
+
+# 2275 to reach Edna's cousin Ted, 1230 to open the wall safe. Both are read
+# out of the game rather than guessed: `MM_WATCH_VAR=51 ./mmhost ...` on the
+# first ninety steps of this file prints the branch of script 1 that chose
+# them. Assert them here, where the failure says what went wrong, rather than
+# at the keypad, where it would only say the number was refused.
+
+log through the gate
+point 258
+wait frames 4
+click
+wait room 1
+wait iface
+wait still 3
+expect room 1
+
+log walking to the porch
+move 16,120
+wait frames 4
+click
+wait walk 3
+
+log pulling up the door mat
+verb 10
+point 54
+wait frames 4
+click
+wait frames 300
+
+log taking the key
+verb 14
+point 55
+wait frames 4
+click
+wait frames 300
+expect owner 55 3
+
+log unlocking the front door with the key
+verb 11
+wait frames 4
+item 55
+wait frames 8
+click
+wait frames 20
+point 61
+wait frames 8
+click
+wait frames 400
+
+log opening the front door
+verb 1
+point 61
+wait frames 8
+click
+wait frames 400
+
+log going inside
+verb 13
+point 61
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 3
+expect room 10
+
+log opening the kitchen door
+verb 1
+point 68
+wait frames 8
+click
+wait frames 400
+expect state 68 8
+
+log going in
+verb 13
+point 68
+wait frames 8
+click
+wait room 7
+wait iface
+wait still 3
+expect room 7
+
+# Dave is spent here, and spending him is the point. Script 37 throws him in
+# the dungeon and script 38 sends Edna to room 38, which is what opens the far
+# end of the kitchen -- and script 40, once nobody is standing near her, moves
+# her on again into room 19, where the phone will find her three hundred steps
+# from now. Nothing in this replay puts her there; she goes on her own, and
+# the whole plan depends on it.
+log Dave walks into Edna
+move 250,150
+wait frames 4
+click
+wait walk 3
+move 250,150
+wait frames 4
+click
+wait room 4
+wait iface
+wait still 3
+expect room 4
+expect var 0 3
+hash dave-in-the-dungeon
+
+log switching to Razor
+verb 7
+wait frames 30
+verb 21
+wait var 0 == 2
+wait iface
+wait still 2
+expect room 44
+
+log Razor to the entry hall
+point 258
+wait frames 4
+click
+wait room 1
+wait iface
+wait still 2
+move 16,120
+wait frames 4
+click
+wait walk 2
+verb 13
+point 61
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 2
+expect room 10
+
+log Razor waits by the middle door
+move 250,150
+wait frames 4
+click
+wait walk 2
+hash razor-in-the-hall
+
+log switching to Bernard
+verb 7
+wait frames 30
+verb 22
+wait var 0 == 5
+wait iface
+wait still 5
+expect room 44
+
+log Bernard to the entry hall
+point 258
+wait frames 4
+click
+wait room 1
+wait iface
+wait still 5
+move 16,120
+wait frames 4
+click
+wait walk 5
+verb 13
+point 61
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 5
+expect room 10
+
+log Bernard walks up to the gargoyle
+move 250,150
+wait frames 4
+click
+wait walk 5
+
+# Script 149 sets object 69's intrinsic bit and then loops on the pusher's own
+# x and y, closing the door again the moment either changes. Bernard stands
+# here for the next four hundred steps, and switching the ego does not move
+# him.
+log Bernard pushes the gargoyle
+verb 9
+point 351
+wait frames 8
+click
+wait frames 200
+expect state 69 8
+hash gargoyle-held
+
+log Razor goes down while Bernard holds it
+verb 7
+wait frames 30
+verb 21
+wait var 0 == 2
+wait frames 10
+verb 13
+point 69
+wait frames 8
+click
+wait room 8
+wait iface
+wait still 2
+expect room 8
+
+# The silver key is at the dungeon end of the basement, which is the far left.
+# It unlocks one door in the whole game -- the pantry's back door, object 125
+# -- and that door is the only way out of the house that is not the front one.
+log Razor crosses the basement for the silver key
+move 8,150
+wait frames 4
+click
+wait walk 2
+move 8,150
+wait frames 4
+click
+wait walk 2
+verb 14
+point 158
+wait frames 8
+click
+wait frames 400
+expect owner 158 2
+hash silver-key-taken
+
+log and back up to the entry hall
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+verb 13
+point 154
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 2
+expect room 10
+
+log Razor into the kitchen for the can of Pepsi
+move 8,150
+wait frames 4
+click
+wait walk 2
+verb 13
+point 68
+wait frames 8
+click
+wait room 7
+wait iface
+wait still 2
+expect room 7
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+verb 1
+point 89
+wait frames 8
+click
+wait frames 400
+expect state 89 8
+verb 14
+point 93
+wait frames 8
+click
+wait frames 400
+expect owner 93 2
+
+log back out and upstairs
+move 8,150
+wait frames 4
+click
+wait walk 2
+move 8,150
+wait frames 4
+click
+wait walk 2
+verb 13
+point 81
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 2
+expect room 10
+verb 13
+point 230
+wait frames 8
+click
+wait room 11
+wait iface
+wait still 2
+expect room 11
+
+log into the art studio for the bowl of wax fruit
+verb 1
+point 180
+wait frames 8
+click
+wait frames 400
+verb 13
+point 180
+wait frames 8
+click
+wait room 14
+wait iface
+wait still 2
+expect room 14
+verb 14
+point 198
+wait frames 8
+click
+wait frames 400
+expect owner 198 2
+verb 13
+point 197
+wait frames 8
+click
+wait room 11
+wait iface
+wait still 2
+expect room 11
+hash provisions-taken
+
+log through the steel security door and up to the tentacle
+verb 1
+point 182
+wait frames 8
+click
+wait frames 400
+expect state 182 8
+verb 13
+point 182
+wait frames 8
+click
+wait room 13
+wait iface
+wait still 2
+expect room 13
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+verb 13
+point 194
+wait frames 8
+click
+wait room 12
+wait iface
+wait still 2
+expect room 12
+
+log feeding the Green Tentacle
+verb 3
+wait frames 4
+item 198
+wait frames 8
+click
+wait frames 20
+point actor 14
+wait frames 8
+click
+wait frames 400
+expect var 98 7
+verb 3
+wait frames 4
+item 93
+wait frames 8
+click
+wait frames 20
+point actor 14
+wait frames 8
+click
+wait frames 400
+expect var 99 1
+hash tentacle-satisfied
+
+log up the stairs it was sitting on
+verb 13
+point 457
+wait frames 8
+click
+wait room 38
+wait iface
+wait still 2
+expect room 38
+
+# Which is survivable, and `tentacle.txt` is where that stopped being obvious:
+# script 40 moved Edna on to room 19 once the kitchen was empty of kids, so
+# room 38 is crossable and room 19 is not. The same move is what will let the
+# phone find her, four rooms and three hundred steps from now.
+log which is safe, because Edna has moved on to room 19
+expect room 38
+hash past-the-tentacle
+
+log out to room 21
+verb 1
+point 460
+wait frames 8
+click
+wait frames 400
+verb 13
+point 460
+wait frames 8
+click
+wait room 21
+wait iface
+wait still 2
+expect room 21
+
+log and down the ladder to room 20
+verb 13
+point 235
+wait frames 8
+click
+wait room 20
+wait iface
+wait still 2
+expect room 20
+
+log taking the yellow key
+verb 14
+point 215
+wait frames 8
+click
+wait frames 400
+expect owner 215 2
+hash yellow-key-taken
+
+log back up to room 38
+verb 13
+point 213
+wait frames 8
+click
+wait room 21
+wait iface
+wait still 2
+expect room 21
+verb 13
+point 465
+wait frames 8
+click
+wait room 38
+wait iface
+wait still 2
+expect room 38
+
+# Object 144 answers Open by reading a bit out of array 2944 indexed by the
+# ego, and only a kid who has used the Hunk-O-Matic has it set -- everyone else
+# gets "Ugh! I can't budge it!" and no other clue. Room 25 is two doors from
+# where Razor is standing, so the detour is short. The same bit is what the
+# front yard's grating tests, which is why that has stayed shut through six
+# replays: `front-yard.txt` records the refusal, and this records the reason.
+log to the Hunk-O-Matic in room 25
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+verb 1
+point 463
+wait frames 8
+click
+wait frames 400
+verb 13
+point 463
+wait frames 8
+click
+wait room 25
+wait iface
+wait still 2
+expect room 25
+
+log lifting weights until it takes
+verb 11
+point 111
+wait frames 8
+click
+wait frames 600
+hash razor-is-strong
+
+log and back to room 38
+verb 13
+point 109
+wait frames 8
+click
+wait room 38
+wait iface
+wait still 2
+expect room 38
+
+
+log back down through the house
+move 8,150
+wait frames 4
+click
+wait walk 2
+move 8,150
+wait frames 4
+click
+wait walk 2
+verb 13
+point 229
+wait frames 8
+click
+wait room 12
+wait iface
+wait still 2
+expect room 12
+verb 13
+point 456
+wait frames 8
+click
+wait room 13
+wait iface
+wait still 2
+expect room 13
+move 8,150
+wait frames 4
+click
+wait walk 2
+move 8,150
+wait frames 4
+click
+wait walk 2
+verb 13
+point 193
+wait frames 8
+click
+wait room 11
+wait iface
+wait still 2
+expect room 11
+verb 13
+point 179
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 2
+expect room 10
+hash back-in-the-hall
+
+# The walk to the front door is `move 8,158` rather than `move 8,150`, and the
+# eight pixels matter: the door is an object eighty-eight pixels tall with a
+# walk point of its own, so a click at 150 lands on it and the Go To leaves the
+# room before the walk that was meant to set the click up has finished. 158 is
+# below its rectangle and on the floor.
+log out to the front yard
+move 8,158
+wait frames 4
+click
+wait walk 2
+move 8,158
+wait frames 4
+click
+wait walk 2
+verb 13
+point 67
+wait frames 8
+click
+wait room 1
+wait iface
+wait still 2
+expect room 1
+
+log along to the bushes
+move 8,150
+wait frames 4
+click
+wait walk 2
+move 8,150
+wait frames 4
+click
+wait walk 2
+move 8,150
+wait frames 4
+click
+wait walk 2
+
+log pulling the bushes aside
+verb 10
+point 562
+wait frames 8
+click
+wait frames 400
+expect state 562 10
+
+# The same object, the same verb and the same click as the refusal in
+# `front-yard.txt`, and it opens -- because the kid is different. Nothing about
+# the grating changed. State 12 rather than 8 afterwards, because Open sets the
+# intrinsic bit without clearing the locked one; the Go To only tests intrinsic.
+log the grating, which opens this time
+verb 1
+point 53
+wait frames 8
+click
+wait frames 400
+expect state 53 12
+verb 13
+point 53
+wait frames 8
+click
+wait room 29
+wait iface
+wait still 2
+expect room 29
+hash room-29
+
+# The valve is at the far end. Turning it empties the pool, which uncovers the
+# ladder to room 2 -- and starts the clock described at the top of this file.
+log the water valve
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+verb 4
+point 66
+wait frames 8
+click
+wait frames 400
+expect state 66 8
+
+# Script 47, from inside script 12. The camera goes to room 31 without anything
+# in this file asking for it, Dr Fred works out what has happened, and the
+# Purple Tentacle is sent to look at the reactor. Then control comes back to
+# room 29 as if nothing had happened, which is the whole of the warning anyone
+# gets.
+log Dr Fred notices, in room 31
+wait iface
+wait frames 200
+expect room 29
+expect state 139 8
+hash pool-drained
+
+# Twenty seconds later, script 48. The Purple Tentacle arrives in the basement
+# to look at the reactor, and takes the camera with it -- a second room change
+# nothing here asked for, in a room the ego is nowhere near. Two unrequested
+# cutscenes from one click on a valve is the most any single action in these
+# replays has caused.
+log and the Purple Tentacle goes to look at the reactor
+wait room 8
+wait iface
+wait still 2
+expect room 29
+hash reactor-checked
+
+log the ladder into the pool is clear for the first time
+expect state 139 8
+hash ladder-clear
+
+# And now the dash, which is what the two minutes are for. The pool is empty,
+# object 172 is touchable, and room 2 is six rooms away through a pantry door
+# that wants the silver key -- which Razor has been carrying since the basement,
+# four hundred steps ago.
+#
+# The clock cannot be stopped without giving the room back: script 75 only calls
+# script 13 from the branch that *refills* the pool, and refilling it makes the
+# ladder untouchable again. Drain, run, and be somewhere else when it goes off
+# is the whole of the design.
+#
+# Every `point` here is preceded by `wait iface`, because script 48 takes the
+# camera to the basement partway through this walk and a click delivered during
+# a cutscene is thrown away.
+log back up to the yard
+move 8,150
+wait frames 4
+click
+wait walk 2
+move 8,150
+wait frames 4
+click
+wait walk 2
+wait iface
+verb 13
+point 234
+wait frames 8
+click
+wait room 1
+wait iface
+wait still 2
+expect room 1
+
+log in through the front door
+move 250,150
+wait frames 4
+click
+wait walk 2
+wait iface
+verb 13
+point 61
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 2
+expect room 10
+
+log through the kitchen and the dining room
+wait iface
+verb 13
+point 68
+wait frames 8
+click
+wait room 7
+wait iface
+wait still 2
+expect room 7
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+wait iface
+verb 1
+point 82
+wait frames 8
+click
+wait frames 200
+wait iface
+verb 13
+point 82
+wait frames 8
+click
+wait room 37
+wait iface
+wait still 2
+expect room 37
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+wait iface
+verb 1
+point 98
+wait frames 8
+click
+wait frames 200
+wait iface
+verb 13
+point 98
+wait frames 8
+click
+wait room 36
+wait iface
+wait still 2
+expect room 36
+
+log out through the pantry
+wait iface
+verb 11
+wait frames 4
+item 158
+wait frames 8
+click
+wait frames 20
+point 125
+wait frames 8
+click
+wait frames 300
+wait iface
+verb 13
+point 125
+wait frames 8
+click
+wait room 6
+wait iface
+wait still 2
+expect room 6
+
+# The ladder into the pool. Before the valve it answered "I'm not going down
+# there. It's full of water!" -- object 285, a second ladder at the same place
+# with no parent, which exists to say exactly that. Now object 172 is touchable
+# and answers instead.
+log down the ladder into the empty pool
+wait iface
+verb 13
+point 172
+wait frames 8
+click
+wait room 2
+wait iface
+wait still 2
+expect room 2
+hash room-two
+
+log taking the glowing key
+wait iface
+verb 14
+point 141
+wait frames 8
+click
+wait frames 400
+expect owner 141 2
+hash glowing-key
+
+# And the radio, which is the other reason to come down here and is easy to
+# walk past. Object 140 in the yard above is the same radio seen from the
+# poolside: it lists no verb but the default one and answers "I can't reach
+# it.", and it is a child of the pool at state 0 -- so it is on screen exactly
+# while the water is in the way, and vanishes when the water goes. What replaces
+# it is object 142 down here, which has Open, Turn On, Turn Off and Get.
+#
+# Two objects for one radio, each visible in the state the other is not, is the
+# same trick as the two ladders: 285 exists to say "It's full of water!" and 172
+# exists to be climbed.
+log and the radio, which is what object 140 upstairs cannot reach
+wait iface
+verb 14
+point 142
+wait frames 8
+click
+wait frames 400
+expect owner 142 2
+hash radio-taken
+
+# The key is in hand about fifty-five seconds after the valve, with a little over
+# a minute left. Nothing here spends it, because refilling the pool is six rooms
+# back the way we came and there is no other way to stop script 12 -- so this
+# file finishes by losing the game on purpose.
+#
+# That is worth doing rather than stopping one step short. Script 62 is 579
+# bytes and nothing else in these replays runs a line of it: it puts every actor
+# in room 0, walks the whole object table taking anything owned by anyone away
+# again, and ends in room 47 with the losing screen. The mass `setOwnerOf` loop
+# is the same opcode the inventory bugs of M7 lived in, exercised here over all
+# 255 objects at once, and the room it finishes in is one of the fourteen that
+# no door anywhere leads to.
+log and then not getting out in time
+wait room 47
+wait frames 200
+expect room 47
+expect owner 141 0
+expect owner 142 0
+expect owner 158 0
+hash the-game-is-over

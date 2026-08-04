@@ -1,0 +1,8 @@
+on-the-path 8BF1A6C5
+at-the-mansion CC658CAD
+at-the-porch FACCE238
+mat-pulled 29850C0D
+key-taken 9B0FA8FF
+door-unlocked FFFE0811
+door-opened E28CF290
+inside-the-mansion A4D4F097

@@ -1,0 +1,347 @@
+# The living room, the room beyond it, and the cassette player puzzle.
+#
+# Written for the two things the other replays do not reach: a room entered
+# through the *right* of the entry hall, and a puzzle whose steps depend on
+# each other. Use the tape on the player, then turn the player on -- and the
+# refusals along the way are as much the point as the successes, because each
+# one is a different mechanism saying no.
+#
+# Verb ids: 1 Open, 2 Close, 3 Give, 4 Turn On, 5 Turn Off, 7 New Kid, 9 Push,
+# 10 Pull, 11 Use, 12 Read, 13 Go To, 14 Get.
+
+log waiting for the attract sequence
+wait room 45
+wait frames 60
+
+log choosing Razor
+move 66,148
+wait frames 4
+click
+wait frames 40
+
+log choosing Bernard
+move 98,148
+wait frames 4
+click
+wait frames 40
+
+log choosing Syd, which is the click the game refuses
+move 130,148
+wait frames 4
+click
+wait frames 40
+
+log pressing START
+move 225,105
+wait frames 4
+click
+
+log waiting out the intro cutscene
+wait room 44
+wait iface
+wait still 3
+expect room 44
+
+log through the gate
+point 258
+wait frames 4
+click
+wait room 1
+wait iface
+wait still 3
+expect room 1
+
+log walking to the porch
+move 16,120
+wait frames 4
+click
+wait walk 3
+
+log pulling up the door mat
+verb 10
+point 54
+wait frames 4
+click
+wait frames 300
+
+log taking the key
+verb 14
+point 55
+wait frames 4
+click
+wait frames 300
+expect owner 55 3
+
+log unlocking the front door with the key
+verb 11
+wait frames 4
+item 55
+wait frames 8
+click
+wait frames 20
+point 61
+wait frames 8
+click
+wait frames 400
+
+log opening the front door
+verb 1
+point 61
+wait frames 8
+click
+wait frames 400
+
+log going inside
+verb 13
+point 61
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 3
+expect room 10
+hash entry-hall
+
+# The entry hall is three screens wide and the kids arrive at the left end.
+# Object 70 is off the side of the screen until the ego has walked over, and
+# `point` refuses rather than guessing at where it would be.
+log walking to the right-hand end of the hall
+move 250,120
+wait frames 4
+click
+wait walk 3
+move 250,120
+wait frames 4
+click
+wait walk 3
+move 250,120
+wait frames 4
+click
+wait walk 3
+
+log opening the right-hand door
+verb 1
+point 70
+wait frames 8
+click
+wait frames 400
+
+log into the living room
+verb 13
+point 70
+wait frames 8
+click
+wait room 3
+wait iface
+wait still 3
+expect room 3
+hash living-room
+
+# Objects 80 and 228 are inside the cabinet: both name object 77 as their
+# parent and are only hit-testable while it is open. Opening it is what puts
+# them on the screen at all.
+log opening the cabinet
+verb 1
+point 77
+wait frames 8
+click
+wait frames 400
+expect state 77 8
+hash cabinet-open
+
+# The tape in the cabinet is state 10 -- bit 2 is "untouchable", so the hit
+# test skips it and the click lands on the player behind it, whose verb table
+# has no Get. The stock "I can't pick that up." from script 3 is the whole of
+# the answer, and it is the correct one: this tape is the one that ends up in
+# the player, not one lying around to be taken.
+log the tape in the cabinet cannot be taken yet
+verb 14
+point 80
+wait frames 8
+click
+wait frames 400
+expect owner 80 15
+
+log reading the radio
+verb 12
+point 72
+wait frames 8
+click
+wait frames 400
+hash radio-read
+
+log walking to the far end of the living room
+move 250,120
+wait frames 4
+click
+wait walk 3
+move 250,120
+wait frames 4
+click
+wait walk 3
+
+log opening the far door
+verb 1
+point 126
+wait frames 8
+click
+wait frames 400
+
+log through to the stairwell
+verb 13
+point 126
+wait frames 8
+click
+wait room 5
+wait iface
+wait still 3
+expect room 5
+hash stairwell
+
+# The stairwell arrives dark: script 2 answers every sentence with "It's too
+# dark to read." until something is lit, so the lamp comes before anything
+# else in the room. Turning it on is a variable, not an object state.
+log turning on the lamp
+verb 4
+point 328
+wait frames 8
+click
+wait frames 400
+expect var 134 1
+hash lamp-on
+
+log reading the sign
+verb 12
+point 447
+wait frames 8
+click
+wait frames 400
+
+# Everything worth having in this room is at the far end, and the tape is an
+# eight-pixel object -- so the walk has to finish before the point.
+log walking to the far end of the stairwell
+move 250,120
+wait frames 4
+click
+wait walk 3
+move 250,120
+wait frames 4
+click
+wait walk 3
+
+# The tape names the loose panel as its parent and needs it at state 8, so
+# until the panel is open the hit test skips straight past the tape to the
+# panel itself -- which has no Get, and answers with script 3's stock refusal.
+log opening the loose panel
+verb 1
+point 254
+wait frames 8
+click
+wait frames 400
+expect state 254 8
+
+log taking the cassette tape
+verb 14
+point 189
+wait frames 8
+click
+wait frames 400
+expect owner 189 3
+hash tape-taken
+
+log back towards the living room
+move 8,120
+wait frames 4
+click
+wait walk 3
+move 8,120
+wait frames 4
+click
+wait walk 3
+
+log back into the living room
+verb 13
+point 135
+wait frames 8
+click
+wait room 3
+wait iface
+wait still 3
+expect room 3
+
+# Low, not at the usual y=120: the couch is 96 pixels of scenery across the
+# middle of this room, and a click anywhere on it is "Go To couch", whose walk
+# point is where the ego is already standing -- so the walk finishes instantly,
+# the camera never moves, and the ego never leaves. The floor below the couch
+# starts at screen y 136.
+log walking back to the cabinet
+move 8,150
+wait frames 4
+click
+wait walk 3
+move 8,150
+wait frames 4
+click
+wait walk 3
+move 8,150
+wait frames 4
+click
+wait walk 3
+hash back-in-the-living-room
+
+# "Use tape in cassette player": the first object comes from the inventory and
+# the second from the room. Script 228's Use entry tests the second object
+# against 189 by number, hands the tape to owner 14 -- the player, not a kid --
+# and clears the intrinsic bit on object 80, which is what puts a tape into the
+# machine as far as every other script is concerned.
+log putting the tape in the player
+verb 11
+wait frames 4
+item 189
+wait frames 8
+click
+wait frames 20
+point 228
+wait frames 8
+click
+wait frames 400
+expect owner 189 14
+expect state 80 0
+hash tape-in-the-player
+
+log turning the player on
+verb 4
+point 228
+wait frames 8
+click
+wait frames 400
+expect state 228 8
+hash player-running
+
+# And it will not give the tape back while it is still running, which is the
+# same state bit read from the other side.
+log the tape cannot be taken back while it plays
+verb 14
+point 80
+wait frames 8
+click
+wait frames 400
+expect owner 189 14
+
+log turning the player off
+verb 5
+point 228
+wait frames 8
+click
+wait frames 400
+expect state 228 0
+hash player-stopped
+
+log taking the tape back
+verb 14
+point 80
+wait frames 8
+click
+wait frames 400
+expect owner 189 3
+hash tape-recovered

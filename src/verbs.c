@@ -1,0 +1,490 @@
+//
+// Copyright (C) 2026 Derek Quenneville
+//
+// This program is free software: you can redistribute it and/or modify it
+// under the terms of the GNU General Public License as published by the Free
+// Software Foundation, either version 2 of the License, or (at your option)
+// any later version. This program is distributed WITHOUT ANY WARRANTY.
+//
+//
+// Verbs.
+//
+// The twelve-verb grid at the bottom of the screen is not built into the
+// engine -- the game's own scripts create every verb through o2_verbOps, name
+// it, and place it. That matters for the port: anything that walks the verbs
+// (the gamepad's verb-cycling, hit testing, redrawing) has to read the live
+// table rather than a hardcoded list, or it will be wrong on the kid-select
+// screen, during cutscenes and at the endgame.
+//
+// Transcribed from ScummEngine_v2::o2_verbOps and verbs.cpp.
+//
+
+#include <string.h>
+
+#include "gfx.h"
+#include "lp_res.h"
+#include "mm.h"
+#include "vm/vars.h"
+
+// Verb names are inline in the script; ScummVM copies them into a resource.
+// The grid's own names are short -- "Push", "Turn on" -- but the title
+// sequence's copyright screen animates four full text lines through verbs,
+// and its longest string is 30 characters ("--    ...    --", and
+// "LucasArts Entertainment Co." among the finals). 16 here silently cut
+// every line to 15 characters, which is exactly the "non-centred, right
+// side missing" copyright screen seen on hardware.
+#define MM_VERB_NAME_MAX 32
+
+struct mm_verb {
+	uint8_t verbid;
+	uint8_t curmode;      // 0 = off, 1 = on, 2 = dimmed
+	uint8_t prep;         // preposition index, v1 only
+	uint8_t saveid;       // what getVerbSlot matches on; always 0 in v2
+	uint8_t key;          // keyboard shortcut
+	int16_t x, y;
+	char name[MM_VERB_NAME_MAX];
+};
+
+static struct mm_verb verbs[MM_NUM_VERBS];
+
+//
+// The NES keyboard shortcuts, in slot order. ScummVM notes these are really
+// keyboard-layout dependent; on this target they are only a label, since the
+// Loopy has a gamepad rather than a keyboard.
+//
+static const char nes_verb_keys[12] = {
+	'q', 'w', 'e', 'r',
+	'a', 's', 'd', 'f',
+	'z', 'x', 'c', 'v'
+};
+
+void mm_reset_verbs(void)
+{
+	memset(verbs, 0, sizeof verbs);
+}
+
+//
+// Find a verb by id, from ScummEngine::getVerbSlot.
+//
+// The second field matched is `saveid`, not the preposition. o2_verbOps sets
+// saveid to zero for every verb it creates and nothing in v2 ever changes it,
+// so this is effectively "the first verb with this id" -- but matching on prep
+// instead is not the same thing at all: "Use" carries a non-zero preposition,
+// so every lookup for it failed and the sentence line stayed blank whenever
+// the chosen verb happened to take one.
+//
+int mm_get_verb_slot(int verbid, int saveid)
+{
+	int i;
+
+	for (i = 1; i < MM_NUM_VERBS; i++)
+		if (verbs[i].verbid == verbid && verbs[i].saveid == saveid)
+			return i;
+
+	return 0;
+}
+
+void mm_kill_verb(int slot)
+{
+	if (slot <= 0 || slot >= MM_NUM_VERBS)
+		return;
+
+	verbs[slot].verbid = 0;
+	verbs[slot].curmode = 0;
+	verbs[slot].name[0] = 0;
+}
+
+int mm_verb_count(void)
+{
+	return MM_NUM_VERBS;
+}
+
+int mm_verb_active(int slot)
+{
+	if (slot <= 0 || slot >= MM_NUM_VERBS)
+		return 0;
+	return verbs[slot].verbid != 0 && verbs[slot].curmode == 1;
+}
+
+const char *mm_verb_name(int slot)
+{
+	if (slot <= 0 || slot >= MM_NUM_VERBS)
+		return "";
+	return verbs[slot].name;
+}
+
+int mm_verb_id(int slot)
+{
+	if (slot <= 0 || slot >= MM_NUM_VERBS)
+		return 0;
+	return verbs[slot].verbid;
+}
+
+void mm_verb_position(int slot, int *x, int *y)
+{
+	if (slot <= 0 || slot >= MM_NUM_VERBS) {
+		*x = *y = 0;
+		return;
+	}
+	*x = verbs[slot].x;
+	*y = verbs[slot].y;
+}
+
+//
+// Create or reconfigure a verb.
+//
+// Called from o2_verbOps' default branch. The name follows inline in the
+// script and has to be consumed whether or not it is stored, or the
+// instruction stream desynchronises.
+//
+void mm_new_verb(int slot, int verbid, int x, int y, int prep)
+{
+	struct mm_verb *vs;
+
+	if (slot <= 0 || slot >= MM_NUM_VERBS) {
+		mm_debug("verb slot %d out of range", slot);
+		return;
+	}
+
+	vs = &verbs[slot];
+	vs->verbid = (uint8_t) verbid;
+	vs->curmode = 1;
+	vs->prep = (uint8_t) prep;
+	vs->saveid = 0;
+	vs->x = (int16_t) x;
+	vs->y = (int16_t) y;
+	vs->key = (slot >= 1 && slot <= 12) ? (uint8_t) nes_verb_keys[slot - 1] : 0;
+	vs->name[0] = 0;
+}
+
+void mm_set_verb_name(int slot, const uint8_t *name, int len)
+{
+	int i;
+
+	if (slot <= 0 || slot >= MM_NUM_VERBS)
+		return;
+
+	if (len > MM_VERB_NAME_MAX - 1)
+		len = MM_VERB_NAME_MAX - 1;
+
+	for (i = 0; i < len; i++)
+		verbs[slot].name[i] = (char) name[i];
+	verbs[slot].name[len] = 0;
+}
+
+void mm_set_verb_mode(int slot, int mode)
+{
+	if (slot <= 0 || slot >= MM_NUM_VERBS)
+		return;
+	verbs[slot].curmode = (uint8_t) mode;
+}
+
+//
+// Draw the verb grid.
+//
+// The verb area sits below the room. Verbs place themselves through
+// o2_verbOps, so this walks the table rather than laying anything out itself.
+//
+// The stored position is an absolute screen coordinate, not an offset into the
+// verb area: o2_verbOps multiplies the script's byte by 8 and stores it as-is,
+// and ScummVM's drawVerb passes curRect.top straight to the charset, which
+// then picks whichever virtual screen contains that line. Adding MM_VERB_TOP
+// here put every verb at y >= 336 and drew nothing at all.
+//
+static void draw_verb_grid(uint8_t *framebuffer, int pitch)
+{
+	int slot;
+
+	// The interface can be switched off entirely -- cutscenes do exactly
+	// that through o2_cursorCommand.
+	if (!(mm.user_state & MM_USERSTATE_IFACE_VERBS))
+		return;
+
+	for (slot = 1; slot < MM_NUM_VERBS; slot++) {
+		if (!mm_verb_active(slot) || !verbs[slot].name[0])
+			continue;
+
+		mm_draw_string(framebuffer, pitch, verbs[slot].x,
+		               verbs[slot].y,
+		               (const uint8_t *) verbs[slot].name, 0);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// The sentence line and the inventory
+//
+// Geometry from ScummEngine_v2::initNESMouseOver, which is a *separate*
+// function from initV2MouseOver and lays the NES interface out differently:
+// two columns of two items starting 48 pixels into the verb area rather than
+// a single list starting at 32, and both scroll arrows side by side between
+// the columns rather than stacked. Everything here is an absolute screen
+// coordinate; ScummVM's are relative to the verb virtual screen, whose top
+// line is MM_VERB_TOP.
+// ---------------------------------------------------------------------------
+
+#define MM_SENTENCE_LEFT  16
+#define MM_SENTENCE_TOP   MM_VERB_TOP
+
+// Where the item list starts within the verb area, and how tall a row is.
+#define MM_INV_AREA_TOP   48
+#define MM_INV_ROW_H      8
+
+#define MM_INV_LEFT_COL_X   16
+#define MM_INV_RIGHT_COL_X  152
+#define MM_INV_ARROW_UP_X   128
+#define MM_INV_ARROW_DOWN_X 136
+
+// Four items visible at once, and thirteen characters each -- the left column
+// runs from x=16 to x=120, which is exactly thirteen glyphs.
+#define MM_INV_VISIBLE  4
+#define MM_INV_MAX_CHARS 13
+
+// The NES charset's scroll arrows.
+#define MM_INV_ARROW_UP   0x7E
+#define MM_INV_ARROW_DOWN 0x7F
+
+// Costume resource 78 is the preposition list: five NUL-terminated strings in
+// eight-byte slots -- "", " in", " with", " on", " to". Every other platform
+// has these hardcoded in the interpreter; on NES they are data.
+#define MM_PREPOSITION_RESOURCE 78
+#define MM_PREPOSITION_STRIDE   8
+
+// ScummVM inserts a newline at the thirtieth printable character and stops at
+// the sixtieth. The sentence line is two rows tall, and this is the only thing
+// that wraps it -- nothing measures the text.
+#define MM_SENTENCE_WRAP  30
+#define MM_SENTENCE_CHARS 60
+
+static int append_str(int at, const uint8_t *src)
+{
+	if (!src)
+		return at;
+
+	while (*src && at < (int) sizeof mm.sentence_text - 1)
+		mm.sentence_text[at++] = *src++;
+
+	return at;
+}
+
+//
+// Compose the sentence line, from ScummEngine_v2::drawSentence.
+//
+// Called by o2_drawSentence and by script 4 whenever the sentence changes;
+// the result is held in mm.sentence_text and painted every frame.
+//
+// The early return when the verb has no name is ScummVM's and is deliberate:
+// the previous sentence stays on screen rather than being blanked, which is
+// what happens between a verb being chosen and an object being pointed at.
+//
+void mm_draw_sentence(void)
+{
+	int slot = mm_get_verb_slot(mm_read_var(MM_VAR_SENTENCE_VERB), 0);
+	const char *name = mm_verb_name(slot);
+	uint8_t buf[sizeof mm.sentence_text];
+	int prep, obj, at = 0, out = 0, len = 0;
+
+	// ScummVM tests IFACE_SENTENCE or, on NES, any of IFACE_ALL. The
+	// sentence bit is one of the three, so the NES condition subsumes it.
+	if (!(mm.user_state & MM_USERSTATE_IFACE_ALL))
+		return;
+
+	if (!name[0])
+		return;
+
+	at = append_str(0, (const uint8_t *) name);
+
+	obj = mm_read_var(MM_VAR_SENTENCE_OBJECT1);
+	if (obj > 0) {
+		const uint8_t *text = mm_object_or_actor_name(obj);
+
+		if (text) {
+			at = append_str(at, (const uint8_t *) " ");
+			at = append_str(at, text);
+		}
+		// The preposition ScummVM computes here is for non-NES v1;
+		// on NES the sentence script sets VAR_SENTENCE_PREPOSITION.
+	}
+
+	prep = mm_read_var(MM_VAR_SENTENCE_PREPOSITION);
+	if (prep > 0 && prep <= 4) {
+		const uint8_t *table = LP_ResCostume(MM_PREPOSITION_RESOURCE);
+
+		if (table)
+			at = append_str(at, table + 2 +
+			                    prep * MM_PREPOSITION_STRIDE);
+	}
+
+	obj = mm_read_var(MM_VAR_SENTENCE_OBJECT2);
+	if (obj > 0) {
+		const uint8_t *text = mm_object_or_actor_name(obj);
+
+		if (text) {
+			at = append_str(at, (const uint8_t *) " ");
+			at = append_str(at, text);
+		}
+	}
+
+	mm.sentence_text[at] = 0;
+
+	// Truncate and wrap. '@' is the verb names' padding and renders blank,
+	// so it does not count towards either limit -- which is why a verb like
+	// "Turn Off@" leaves room for a long object name after it.
+	{
+		const uint8_t *ptr = mm.sentence_text;
+
+		while (*ptr && out < (int) sizeof buf - 3) {
+			if (*ptr != '@')
+				len++;
+			if (len > MM_SENTENCE_CHARS)
+				break;
+
+			buf[out++] = *ptr++;
+
+			if (len == MM_SENTENCE_WRAP) {
+				buf[out++] = 0xFF;
+				buf[out++] = 8;   // newline
+			}
+		}
+		buf[out] = 0;
+	}
+
+	memcpy(mm.sentence_text, buf, (size_t) out + 1);
+}
+
+//
+// Paint the inventory, from ScummEngine_v2::redrawV2Inventory.
+//
+// The NES walks the list backwards -- item `count - offset - i` rather than
+// `i + 1 + offset` -- which is the difference between the player picking up
+// the object they clicked on and the one on the opposite row.
+//
+static void draw_inventory(uint8_t *framebuffer, int pitch)
+{
+	int ego, count, visible, i;
+
+	if (!(mm.user_state & MM_USERSTATE_IFACE_INVENTORY))
+		return;
+
+	ego = mm_read_var(MM_VAR_EGO);
+	count = mm_inventory_count(ego);
+
+	visible = count - mm.inventory_offset;
+	if (visible > MM_INV_VISIBLE)
+		visible = MM_INV_VISIBLE;
+
+	for (i = 0; i < visible; i++) {
+		int obj = mm_find_inventory(ego, count - mm.inventory_offset - i);
+		const uint8_t *text;
+		uint8_t line[MM_INV_MAX_CHARS + 1];
+		int n = 0;
+
+		if (!obj)
+			break;
+
+		text = mm_object_or_actor_name(obj);
+		if (!text)
+			continue;
+
+		while (text[n] && n < MM_INV_MAX_CHARS) {
+			line[n] = text[n];
+			n++;
+		}
+		line[n] = 0;
+
+		mm_draw_string(framebuffer, pitch,
+		               (i & 1) ? MM_INV_RIGHT_COL_X : MM_INV_LEFT_COL_X,
+		               MM_VERB_TOP + MM_INV_AREA_TOP +
+		               (i >> 1) * MM_INV_ROW_H,
+		               line, 0);
+	}
+
+	// The arrows are side by side on NES, not stacked, and both sit on the
+	// first row between the two columns.
+	if (mm.inventory_offset > 0) {
+		uint8_t up[2] = { MM_INV_ARROW_UP, 0 };
+
+		mm_draw_string(framebuffer, pitch, MM_INV_ARROW_UP_X,
+		               MM_VERB_TOP + MM_INV_AREA_TOP, up, 0);
+	}
+	if (mm.inventory_offset + 2 < count) {
+		uint8_t down[2] = { MM_INV_ARROW_DOWN, 0 };
+
+		mm_draw_string(framebuffer, pitch, MM_INV_ARROW_DOWN_X,
+		               MM_VERB_TOP + MM_INV_AREA_TOP, down, 0);
+	}
+}
+
+//
+// The whole interface band below the room: sentence line, verb grid,
+// inventory.
+//
+// One function owns the band because one function clears it. ScummVM redraws
+// each piece on demand against a retained buffer; this engine composites every
+// frame, so the three are painted together over a fresh black strip.
+//
+void mm_draw_verbs(uint8_t *framebuffer, int pitch)
+{
+	int y;
+
+	for (y = 0; y < MM_VERB_H; y++)
+		memset(framebuffer + (MM_VERB_TOP + y) * pitch,
+		       MM_SLOT_NES_BASE + MM_NES_BLACK, MM_SCREEN_W);
+
+	if (mm.user_state & MM_USERSTATE_IFACE_ALL)
+		mm_draw_string(framebuffer, pitch, MM_SENTENCE_LEFT,
+		               MM_SENTENCE_TOP, mm.sentence_text, 0);
+
+	draw_verb_grid(framebuffer, pitch);
+	draw_inventory(framebuffer, pitch);
+}
+//
+// Serialize the verb table.
+//
+// Field by field rather than a memcpy of the array: struct padding is not
+// part of the ABI contract between a host build and an SH-1 build, and a save
+// written by the desktop harness must be readable by the cartridge for the
+// round-trip test to mean anything.
+//
+unsigned mm_verbs_state_size(void)
+{
+	return MM_NUM_VERBS * (8 + MM_VERB_NAME_MAX);
+}
+
+void mm_verbs_state_save(uint8_t *p)
+{
+	int i, j;
+
+	for (i = 0; i < MM_NUM_VERBS; i++) {
+		const struct mm_verb *v = &verbs[i];
+
+		*p++ = v->verbid;
+		*p++ = v->curmode;
+		*p++ = v->prep;
+		*p++ = v->key;
+		*p++ = (uint8_t) (v->x >> 8);
+		*p++ = (uint8_t) v->x;
+		*p++ = (uint8_t) (v->y >> 8);
+		*p++ = (uint8_t) v->y;
+		for (j = 0; j < MM_VERB_NAME_MAX; j++)
+			*p++ = (uint8_t) v->name[j];
+	}
+}
+
+void mm_verbs_state_load(const uint8_t *p)
+{
+	int i, j;
+
+	for (i = 0; i < MM_NUM_VERBS; i++) {
+		struct mm_verb *v = &verbs[i];
+
+		v->verbid = *p++;
+		v->curmode = *p++;
+		v->prep = *p++;
+		v->key = *p++;
+		v->x = (int16_t) ((p[0] << 8) | p[1]); p += 2;
+		v->y = (int16_t) ((p[0] << 8) | p[1]); p += 2;
+		for (j = 0; j < MM_VERB_NAME_MAX; j++)
+			v->name[j] = (char) *p++;
+		v->name[MM_VERB_NAME_MAX - 1] = 0;
+	}
+}

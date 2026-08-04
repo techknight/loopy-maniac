@@ -1,0 +1,244 @@
+# The three rooms behind the steel security door.
+#
+# Written for coverage rather than for a puzzle, and it is the cheapest
+# coverage left in the game: rooms 18, 22 and 23 are behind ordinary doors with
+# nothing guarding them, one screen apart, and no replay had opened any of them
+# because every route that passes room 13 was on its way somewhere else.
+#
+# `tentacle.txt` and `telephone.txt` both cross room 13 and both turn right at
+# it, up the stairs to the Green Tentacle. This turns left instead, and then
+# takes the one door off room 12 that is not the tentacle's staircase. All four
+# doors are Open then Go To and nothing more -- which is worth having recorded,
+# because the interesting thing about this corner of the map turns out to be
+# that there is nothing interesting about it, and that is not obvious from
+# `--map`.
+#
+# One kid, no puzzles, no timing. If this ever fails, the cause is in the door
+# machinery or the walk model rather than in anything specific to these rooms.
+#
+# Verb ids: 1 Open, 2 Close, 3 Give, 4 Turn On, 5 Turn Off, 7 New Kid, 9 Push,
+# 10 Pull, 11 Use, 12 Read, 13 Go To, 14 Get.
+
+log waiting for the attract sequence
+wait room 45
+wait frames 60
+
+log choosing Razor
+move 66,148
+wait frames 4
+click
+wait frames 40
+
+log choosing Bernard
+move 98,148
+wait frames 4
+click
+wait frames 40
+
+log choosing Syd, which is the click the game refuses
+move 130,148
+wait frames 4
+click
+wait frames 40
+
+log pressing START
+move 225,105
+wait frames 4
+click
+
+log waiting out the intro cutscene
+wait room 44
+wait iface
+wait still 3
+expect room 44
+
+log through the gate
+point 258
+wait frames 4
+click
+wait room 1
+wait iface
+wait still 3
+expect room 1
+
+log walking to the porch
+move 16,120
+wait frames 4
+click
+wait walk 3
+
+log pulling up the door mat
+verb 10
+point 54
+wait frames 4
+click
+wait frames 300
+
+log taking the key
+verb 14
+point 55
+wait frames 4
+click
+wait frames 300
+expect owner 55 3
+
+log unlocking the front door with the key
+verb 11
+wait frames 4
+item 55
+wait frames 8
+click
+wait frames 20
+point 61
+wait frames 8
+click
+wait frames 400
+
+log opening the front door
+verb 1
+point 61
+wait frames 8
+click
+wait frames 400
+
+log going inside
+verb 13
+point 61
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 3
+expect room 10
+
+log going upstairs
+verb 13
+point 230
+wait frames 8
+click
+wait room 11
+wait iface
+wait still 3
+expect room 11
+
+# The steel security door has no lock and no puzzle: it is the widest gap
+# between how a door looks and what it costs to open in the whole game.
+log through the steel security door
+verb 1
+point 182
+wait frames 8
+click
+wait frames 400
+expect state 182 8
+verb 13
+point 182
+wait frames 8
+click
+wait room 13
+wait iface
+wait still 3
+expect room 13
+hash in-the-hallway
+
+# Room 13 is three screens wide and both doors are past the first one, so the
+# walk comes before the point -- `point` refuses on an object off the side of
+# the screen rather than guessing where it would be.
+log along the hallway
+move 250,150
+wait frames 4
+click
+wait walk 3
+
+log into room 22
+verb 1
+point 195
+wait frames 8
+click
+wait frames 400
+expect state 195 8
+verb 13
+point 195
+wait frames 8
+click
+wait room 22
+wait iface
+wait still 3
+expect room 22
+hash room-22
+
+log and back out
+verb 1
+point 208
+wait frames 8
+click
+wait frames 400
+verb 13
+point 208
+wait frames 8
+click
+wait room 13
+wait iface
+wait still 3
+expect room 13
+
+log along to the other door
+move 250,150
+wait frames 4
+click
+wait walk 3
+
+log into room 18
+verb 1
+point 196
+wait frames 8
+click
+wait frames 400
+expect state 196 8
+verb 13
+point 196
+wait frames 8
+click
+wait room 18
+wait iface
+wait still 3
+expect room 18
+hash room-18
+
+log and back out
+verb 1
+point 201
+wait frames 8
+click
+wait frames 400
+verb 13
+point 201
+wait frames 8
+click
+wait room 13
+wait iface
+wait still 3
+expect room 13
+
+
+# The stairs to room 12 are the third door off this hallway, and they are the
+# one that is not free. Room 12 sets VAR[105] to 1 through script 51 the moment
+# anyone walks in, which is the Green Tentacle announcing itself -- and until it
+# is fed it stands at the west end of that room, so the walk to the far door
+# never finishes and the Open sentence at the end of it never runs. There is no
+# refusal message, because nothing refused: the actor simply never arrived.
+#
+# So room 23 is behind the tentacle exactly as room 38 is. `--map` cannot say
+# that and does not: an actor standing in a walkbox is not an exit condition,
+# and the only way to find out is to walk into it. Room 23 is in
+# `tentacle.txt` instead, three steps after the feeding.
+log up the stairs, which is as far as this goes
+verb 13
+point 194
+wait frames 8
+click
+wait room 12
+wait iface
+wait still 3
+expect room 12
+expect var 105 1
+hash at-the-tentacle

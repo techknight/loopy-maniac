@@ -1,0 +1,169 @@
+//
+// Copyright (C) 2026 Derek Quenneville
+//
+// This program is free software: you can redistribute it and/or modify it
+// under the terms of the GNU General Public License as published by the Free
+// Software Foundation, either version 2 of the License, or (at your option)
+// any later version. This program is distributed WITHOUT ANY WARRANTY.
+//
+//
+// NES text rendering.
+//
+// A C port of ScummVM's CharsetRendererNES. There is no font in the usual
+// sense: glyphs are ordinary background tiles, and costume resource 77 is a
+// translation table mapping ASCII to tile numbers. So the same pattern table
+// that draws the room draws the dialogue.
+//
+// Text uses the *background* palette, not the sprite one -- sub-palette 2 for
+// unhighlighted text and 3 for highlighted. That is easy to get wrong, because
+// everything else about text feels sprite-like.
+//
+
+#include <string.h>
+
+#include "gfx.h"
+#include "lp_res.h"
+#include "mm.h"
+
+// Costume resource 77 holds the ASCII-to-tile table; the payload starts after
+// the usual 2-byte resource length.
+#define CHARSET_TRANSLATION_RESOURCE 77
+
+#define CHAR_W 8
+#define CHAR_H 8
+
+// Sub-palette selectors, as CharsetRendererNES::drawBits1 uses them.
+#define TEXT_SUBPAL_NORMAL 8
+#define TEXT_SUBPAL_HIGHLIGHT 12
+
+static const uint8_t *tr_table;
+
+static const uint8_t *translation_table(void)
+{
+	if (!tr_table) {
+		const uint8_t *res = LP_ResCostume(CHARSET_TRANSLATION_RESOURCE);
+
+		if (res)
+			tr_table = res + 2;
+	}
+	return tr_table;
+}
+
+//
+// Draw one character. Returns its width so callers can advance.
+//
+// Characters below 32 are control codes and never reach here; the caller
+// filters them out while walking the message.
+//
+int mm_draw_char(uint8_t *framebuffer, int pitch, int x, int y, int chr,
+                 int highlight)
+{
+	const uint8_t *table = translation_table();
+	const uint8_t *glyph;
+	uint8_t base;
+	int i;
+
+	if (!table || !mm_gfx.pat)
+		return CHAR_W;
+	if (chr < 32)
+		return 0;
+
+	glyph = mm_gfx.pat + table[chr - 32] * 16;
+	base = (uint8_t) (highlight ? TEXT_SUBPAL_HIGHLIGHT : TEXT_SUBPAL_NORMAL);
+
+	if (x < 0 || x + CHAR_W > MM_SCREEN_W)
+		return CHAR_W;
+	if (y < 0 || y + CHAR_H > MM_SCREEN_H)
+		return CHAR_W;
+
+	for (i = 0; i < CHAR_H; i++) {
+		uint8_t c0 = glyph[i];
+		uint8_t c1 = glyph[i + 8];
+		uint8_t *dst = framebuffer + (y + i) * pitch + x;
+		int j;
+
+		for (j = 0; j < CHAR_W; j++) {
+			int pix = ((c0 >> (7 - j)) & 1) |
+			          (((c1 >> (7 - j)) & 1) << 1);
+
+			dst[j] = (uint8_t) (base + pix);
+		}
+	}
+
+	return CHAR_W;
+}
+
+//
+// Draw a NUL-terminated string, stopping at the right edge.
+//
+// Escape sequences introduced by 0xFF mostly select colours or insert variable
+// values, neither of which this renderer does; they are consumed and dropped.
+// Consuming the right number of bytes matters even so, or the rest of the line
+// renders as garbage.
+//
+// Codes 1 and 8 are the exception: both mean newline, in ScummVM's drawString
+// and here. Dropping them ran every two-line message together on one line --
+// the intro's "Designed and written by / Ron Gilbert and Gary Winnick" is one
+// string with a 0xFF 01 in the middle -- and the sentence line depends on the
+// same mechanism, because it wraps by having 0xFF 08 inserted at its thirtieth
+// character rather than by measuring anything.
+//
+void mm_draw_string(uint8_t *framebuffer, int pitch, int x, int y,
+                    const uint8_t *text, int highlight)
+{
+	int left = x;
+
+	while (*text) {
+		uint8_t c = *text++;
+
+		if (c == 0xFF) {
+			uint8_t code = *text++;
+
+			if (code == 1 || code == 8) {
+				x = left;
+				y += CHAR_H;
+				continue;
+			}
+
+			// Codes above 3 carry a parameter byte, mirroring the
+			// encoding decode_parse_string() produces. Nothing
+			// emits a code above 8, so the two rules cannot
+			// collide.
+			if (code > 3) {
+				text++;   // parameter
+				text++;   // its terminator
+			}
+			continue;
+		}
+
+		// No right-edge test here: mm_draw_char clips and still
+		// reports the width, so x keeps advancing and a newline later
+		// in the string lands where it should.
+		x += mm_draw_char(framebuffer, pitch, x, y, c, highlight);
+	}
+}
+
+//
+// Paint the sentence/message line.
+//
+// The NES layout puts messages in the text band above the room, indented by
+// two characters to clear the border.
+//
+#define MM_TEXT_LEFT 16
+
+void mm_draw_message(uint8_t *framebuffer, int pitch)
+{
+	int y;
+
+	// Clear the band first: text is drawn over background tiles elsewhere,
+	// but this strip belongs to it alone.
+	for (y = 0; y < MM_TEXT_H; y++)
+		memset(framebuffer + (MM_TEXT_TOP + y) * pitch,
+		       MM_SLOT_NES_BASE + MM_NES_BLACK, MM_SCREEN_W);
+
+	if (!mm.message_length || !mm_read_var(3 /* VAR_HAVE_MSG */))
+		return;
+
+	mm_draw_string(framebuffer, pitch, MM_TEXT_LEFT, MM_TEXT_TOP,
+	               mm.message, 0);
+}

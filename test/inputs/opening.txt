@@ -1,0 +1,54 @@
+# The opening: attract sequence, character select, and the walk to the porch.
+#
+# Everything here was found by probing rather than guessed. The kid portraits
+# are objects 260-265 and 395 at 32-pixel intervals; START is object 403. The
+# harness prints "virt mouse X,Y -> object N" for a click, which is how a
+# coordinate in this file gets chosen.
+
+log waiting for the attract sequence
+wait room 45
+wait frames 60
+expect room 45
+
+# Dave is fixed; the game asks for two more. Each pick needs the cursor to
+# rest on the portrait for a frame before the click, because script 7 issues
+# its sentence when the object under the cursor *changes*.
+log choosing Razor
+move 66,148
+wait frames 4
+click
+wait frames 40
+
+log choosing Bernard
+move 98,148
+wait frames 4
+click
+wait frames 40
+
+log choosing Syd, which is the click the game refuses
+move 130,148
+wait frames 4
+click
+wait frames 40
+
+hash kids-chosen
+
+log pressing START
+move 225,105
+wait frames 4
+click
+
+# The intro cutscene runs from here: the kids get out of the car, talk, and
+# script 131 ends with actorFollowCamera(VAR_EGO), which is what actually
+# enters room 44. Nothing else in the game moves the player on at this point.
+log waiting for the mansion path
+wait room 44
+expect room 44
+
+# The three chosen kids are here and nobody else is.
+expect var 4 44
+wait frames 200
+wait still 3
+
+hash on-the-path
+log reached the mansion path

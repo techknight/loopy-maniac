@@ -1,0 +1,792 @@
+# The mutant plant, the hatch above it, and room 28.
+#
+# The last room on the map that a player walks into. `tentacle.txt` has asserted
+# the hatch's refusal since it was written -- "there's nothing to climb on." --
+# and `test/inputs/README.md` has recorded that it wants VAR[174], the lovely
+# plant, without anything ever growing one. This grows one.
+#
+# Room 28 is also where both of the two walkthroughs that are *not* driven yet
+# have to start. Wendy's ending needs a publishing contract; the contract needs
+# a manuscript posted in a stamped envelope; the envelope is in the wall safe in
+# room 9; and the safe's combination is read through the telescope in this room.
+# Syd/Razor's route is the same chain with a demo tape in place of the
+# manuscript. So this is the prerequisite both of them share, driven on its own
+# rather than buried four hundred steps into either.
+#
+# What it costs is one reordering of a file that has been copied five times.
+# Every replay before this one fed the Green Tentacle the can of Pepsi, because
+# the Pepsi is two rooms from the front door. The plant wants that Pepsi -- it is
+# actor 19, and object 93's Give tests the recipient against 19 by number and
+# writes VAR[193], which nothing else in the game does. So the tentacle has to
+# be given something else, and what it will take is object 130, the fruit
+# drinks, which are in the pantry behind the silver key. Script 104 and script
+# 103 reach the same `VAR[99] = 1` from different branches; the tentacle cannot
+# tell the difference and the plant can.
+#
+# The other half is water, and the two taps in this game are not
+# interchangeable. Object 304's Use adds two to VAR[174] only when VAR[166] is
+# exactly 2, and 2 is what the *swimming pool* writes. The kitchen faucet writes
+# 1. Both rename object 132 to "jar of water" and both print "OK, the jar is
+# full.", so from the player's chair they are the same action -- `microwave.txt`
+# fills this jar at the faucet, and that jar would have grown nothing. The
+# detour out through the pantry to the poolside is the whole difference.
+#
+# And the detour has a price. It puts the walk back through the kitchen an
+# hour later than `poolside.txt` makes it, which is exactly when script 87 says
+# "Gee, I'm hungry!" and sends Weird Ed to the refrigerator -- and until he has
+# been handed his commando package, script 91 answers finding a kid by chaining
+# to "Intruder, halt!" and the dungeon. The FAQ's advice is to duck into a room
+# and not the kitchen. Room 6 is outdoors and he never goes there, so this waits
+# him out at the poolside, which is the one `wait frames` in this file that is
+# not a message timer.
+#
+# The hatch's four tests are worth having written down, because three of them
+# print and the fourth does not:
+#
+#   VAR[174] == 0    "there's nothing to climb on."
+#   VAR[174] == 1    "it's not big enough to climb yet."
+#   VAR[174] == 255  "there's nothing to climb on."   (developer instead of water)
+#   VAR[174] == 2    and then VAR[193], the Pepsi, with no message of its own --
+#                    get that one wrong and the answer is "OUCH! It bit me!!!"
+#
+# The telescope inside is a coin-operated close-up and this file cannot pay for
+# it: the dimes are in Weird Ed's piggy bank, and breaking that open while he is
+# standing there is script 116's angry branch. So the two buttons record their
+# refusal instead, and script 23 is driven at VAR[164] == 1 -- the value script 1
+# rolls it to at boot, alongside the telephone number and the safe combination.
+#
+# Verb ids: 1 Open, 2 Close, 3 Give, 4 Turn On, 5 Turn Off, 7 New Kid, 9 Push,
+# 10 Pull, 11 Use, 12 Read, 13 Go To, 14 Get.
+# New Kid verbs: 20 Dave, 21 Razor, 22 Bernard. Actors: 3 Dave, 2 Razor,
+# 5 Bernard. The Green Tentacle is actor 14, Edna 10, Weird Ed 11, and the
+# mutant plant in room 27 is actor 19.
+
+log waiting for the attract sequence
+wait room 45
+wait frames 60
+
+log choosing Razor
+move 66,148
+wait frames 4
+click
+wait frames 40
+
+log choosing Bernard
+move 98,148
+wait frames 4
+click
+wait frames 40
+
+log a third pick, which the count refuses
+move 130,148
+wait frames 4
+click
+wait frames 40
+
+log pressing START
+move 225,105
+wait frames 4
+click
+
+log waiting out the intro cutscene
+wait room 44
+wait iface
+wait still 3
+expect room 44
+
+# 2275 to reach Edna's cousin Ted, 1230 to open the wall safe. Both are read
+# out of the game rather than guessed: `MM_WATCH_VAR=51 ./mmhost ...` on the
+# first ninety steps of this file prints the branch of script 1 that chose
+# them. Assert them here, where the failure says what went wrong, rather than
+# at the keypad, where it would only say the number was refused.
+
+log through the gate
+point 258
+wait frames 4
+click
+wait room 1
+wait iface
+wait still 3
+expect room 1
+
+log walking to the porch
+move 16,120
+wait frames 4
+click
+wait walk 3
+
+log pulling up the door mat
+verb 10
+point 54
+wait frames 4
+click
+wait frames 300
+
+log taking the key
+verb 14
+point 55
+wait frames 4
+click
+wait frames 300
+expect owner 55 3
+
+log unlocking the front door with the key
+verb 11
+wait frames 4
+item 55
+wait frames 8
+click
+wait frames 20
+point 61
+wait frames 8
+click
+wait frames 400
+
+log opening the front door
+verb 1
+point 61
+wait frames 8
+click
+wait frames 400
+
+log going inside
+verb 13
+point 61
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 3
+expect room 10
+
+log opening the kitchen door
+verb 1
+point 68
+wait frames 8
+click
+wait frames 400
+expect state 68 8
+
+log going in
+verb 13
+point 68
+wait frames 8
+click
+wait room 7
+wait iface
+wait still 3
+expect room 7
+
+# Dave is spent here, and spending him is the point. Script 37 throws him in
+# the dungeon and script 38 sends Edna to room 38, which is what opens the far
+# end of the kitchen -- and script 40, once nobody is standing near her, moves
+# her on again into room 19, where the phone will find her three hundred steps
+# from now. Nothing in this replay puts her there; she goes on her own, and
+# the whole plan depends on it.
+log Dave walks into Edna
+move 250,150
+wait frames 4
+click
+wait walk 3
+move 250,150
+wait frames 4
+click
+wait room 4
+wait iface
+wait still 3
+expect room 4
+expect var 0 3
+hash dave-in-the-dungeon
+
+log switching to Razor
+verb 7
+wait frames 30
+verb 21
+wait var 0 == 2
+wait iface
+wait still 2
+expect room 44
+
+log Razor to the entry hall
+point 258
+wait frames 4
+click
+wait room 1
+wait iface
+wait still 2
+move 16,120
+wait frames 4
+click
+wait walk 2
+verb 13
+point 61
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 2
+expect room 10
+
+log Razor waits by the middle door
+move 250,150
+wait frames 4
+click
+wait walk 2
+hash razor-in-the-hall
+
+log switching to Bernard
+verb 7
+wait frames 30
+verb 22
+wait var 0 == 5
+wait iface
+wait still 5
+expect room 44
+
+log Bernard to the entry hall
+point 258
+wait frames 4
+click
+wait room 1
+wait iface
+wait still 5
+move 16,120
+wait frames 4
+click
+wait walk 5
+verb 13
+point 61
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 5
+expect room 10
+
+log Bernard walks up to the gargoyle
+move 250,150
+wait frames 4
+click
+wait walk 5
+
+# Script 149 sets object 69's intrinsic bit and then loops on the pusher's own
+# x and y, closing the door again the moment either changes. Bernard stands
+# here for the next four hundred steps, and switching the ego does not move
+# him.
+log Bernard pushes the gargoyle
+verb 9
+point 351
+wait frames 8
+click
+wait frames 200
+expect state 69 8
+hash gargoyle-held
+
+log Razor goes down while Bernard holds it
+verb 7
+wait frames 30
+verb 21
+wait var 0 == 2
+wait frames 10
+verb 13
+point 69
+wait frames 8
+click
+wait room 8
+wait iface
+wait still 2
+expect room 8
+
+# The silver key is at the dungeon end of the basement, which is the far left.
+# It unlocks one door in the whole game -- the pantry's back door, object 125
+# -- and that door is the only way out of the house that is not the front one.
+log Razor crosses the basement for the silver key
+move 8,150
+wait frames 4
+click
+wait walk 2
+move 8,150
+wait frames 4
+click
+wait walk 2
+verb 14
+point 158
+wait frames 8
+click
+wait frames 400
+expect owner 158 2
+hash silver-key-taken
+
+log and back up to the entry hall
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+verb 13
+point 154
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 2
+expect room 10
+
+log Razor into the kitchen for the can of Pepsi
+move 8,150
+wait frames 4
+click
+wait walk 2
+verb 13
+point 68
+wait frames 8
+click
+wait room 7
+wait iface
+wait still 2
+expect room 7
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+verb 1
+point 89
+wait frames 8
+click
+wait frames 400
+expect state 89 8
+verb 14
+point 93
+wait frames 8
+click
+wait frames 400
+expect owner 93 2
+
+# The pantry, before the tentacle rather than after it, and that reordering is
+# the whole reason this file exists. Every replay before it fed the Green
+# Tentacle the can of Pepsi, because the Pepsi is two rooms from the front door
+# and the fruit drinks are behind the silver key. Script 104 accepts either --
+# object 130's Give and object 93's Give both end at VAR[99] = 1 -- and the
+# mutant plant in room 27 accepts only the Pepsi. So the drink the tentacle gets
+# has to be the one from the pantry, and this is where the pantry gets visited
+# first.
+log through the dining room to the pantry
+verb 1
+point 82
+wait frames 8
+click
+wait frames 200
+verb 13
+point 82
+wait frames 8
+click
+wait room 37
+wait iface
+wait still 2
+expect room 37
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+verb 1
+point 98
+wait frames 8
+click
+wait frames 200
+verb 13
+point 98
+wait frames 8
+click
+wait room 36
+wait iface
+wait still 2
+expect room 36
+
+log taking the fruit drinks and the glass jar
+verb 14
+point 130
+wait frames 8
+click
+wait frames 400
+expect owner 130 2
+verb 14
+point 132
+wait frames 8
+click
+wait frames 400
+expect owner 132 2
+expect name 132 glass jar
+hash pantry-raided
+
+# Out through the back door, which is what the silver key is for, and straight
+# to the swimming pool -- because the plant wants VAR[166] at 2 and the kitchen
+# faucet only ever writes 1. Both rename object 132 to "jar of water" and both
+# print "OK, the jar is full.", so the two are indistinguishable from the
+# outside; object 304's Use tests the number and nothing else. `microwave.txt`
+# fills this jar at the faucet and would have poisoned nothing and grown
+# nothing.
+log out to the swimming pool for water
+verb 11
+wait frames 4
+item 158
+wait frames 8
+click
+wait frames 20
+point 125
+wait frames 8
+click
+wait frames 300
+verb 1
+point 125
+wait frames 8
+click
+wait frames 300
+verb 13
+point 125
+wait frames 8
+click
+wait room 6
+wait iface
+wait still 2
+expect room 6
+
+log filling the jar from the pool rather than the tap
+verb 11
+wait frames 4
+item 132
+wait frames 8
+click
+wait frames 20
+point 139
+wait frames 8
+click
+wait frames 400
+expect var 166 2
+expect name 132 jar of water
+hash jar-of-pool-water
+
+# Which is worth the detour and costs the one thing a replay cannot buy back:
+# time. Script 87's other branch is "Gee, I'm hungry!", and what Weird Ed is
+# hungry for is in the kitchen -- so the walk back in through it arrives during
+# his visit, and script 88 is "Intruder, halt!" and then the dungeon. The FAQ
+# says to duck into a room and not the kitchen; room 6 is outdoors and he never
+# comes here, so this waits him out where he cannot arrive.
+log waiting outdoors for Weird Ed to finish his snack
+wait frames 5000
+wait iface
+
+log and back in through the kitchen
+verb 13
+point 137
+wait frames 8
+click
+wait room 36
+wait iface
+wait still 2
+expect room 36
+move 8,150
+wait frames 4
+click
+wait walk 2
+verb 13
+point 124
+wait frames 8
+click
+wait room 37
+wait iface
+wait still 2
+expect room 37
+move 8,150
+wait frames 4
+click
+wait walk 2
+move 8,150
+wait frames 4
+click
+wait walk 2
+verb 13
+point 95
+wait frames 8
+click
+wait room 7
+wait iface
+wait still 2
+expect room 7
+log back out and upstairs
+move 8,150
+wait frames 4
+click
+wait walk 2
+move 8,150
+wait frames 4
+click
+wait walk 2
+verb 13
+point 81
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 2
+expect room 10
+verb 13
+point 230
+wait frames 8
+click
+wait room 11
+wait iface
+wait still 2
+expect room 11
+
+log into the art studio for the bowl of wax fruit
+verb 1
+point 180
+wait frames 8
+click
+wait frames 400
+verb 13
+point 180
+wait frames 8
+click
+wait room 14
+wait iface
+wait still 2
+expect room 14
+verb 14
+point 198
+wait frames 8
+click
+wait frames 400
+expect owner 198 2
+verb 13
+point 197
+wait frames 8
+click
+wait room 11
+wait iface
+wait still 2
+expect room 11
+hash provisions-taken
+log through the steel security door and up to the tentacle
+verb 1
+point 182
+wait frames 8
+click
+wait frames 400
+expect state 182 8
+verb 13
+point 182
+wait frames 8
+click
+wait room 13
+wait iface
+wait still 2
+expect room 13
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+verb 13
+point 194
+wait frames 8
+click
+wait room 12
+wait iface
+wait still 2
+expect room 12
+
+
+# The wax fruit as usual -- script 103 short-circuits VAR[98] to seven for
+# object 198 alone -- and then the fruit drinks instead of the Pepsi. Object
+# 130's Give is script 104, which reaches the same `VAR[99] = 1` from a
+# different branch, and the can of Pepsi stays in Razor's pocket for the plant.
+log feeding the Green Tentacle without spending the Pepsi
+verb 3
+wait frames 4
+item 198
+wait frames 8
+click
+wait frames 20
+point actor 14
+wait frames 8
+click
+wait frames 400
+expect var 98 7
+verb 3
+wait frames 4
+item 130
+wait frames 8
+click
+wait frames 20
+point actor 14
+wait frames 8
+click
+wait frames 400
+expect var 99 1
+expect owner 93 2
+hash tentacle-satisfied-on-fruit-drinks
+
+log up the stairs and along to the far end of the landing
+verb 13
+point 457
+wait frames 8
+click
+wait room 38
+wait iface
+wait still 2
+expect room 38
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+verb 1
+point 464
+wait frames 8
+click
+wait frames 400
+verb 13
+point 464
+wait frames 8
+click
+wait room 27
+wait iface
+wait still 2
+expect room 27
+hash room-27
+
+# The hatch's three refusals, which name the missing thing without saying where
+# it is. VAR[174] is the plant's height and it starts at 0: "there's nothing to
+# climb on."
+log the hatch, before anything has been fed to the plant
+verb 13
+point 232
+wait frames 8
+click
+wait frames 400
+expect room 27
+expect var 174 0
+
+# The plant is actor 19, not an object, so both of these are Give and both need
+# `point actor`. Object 93's Give tests the recipient against 19 and writes
+# VAR[193]; object 132's Give reissues itself as `doSentence 11 304 132`, which
+# is Use on the pot, and *that* is what reads VAR[166] and adds two to VAR[174].
+# Two different mechanisms behind one verb.
+log giving the plant the can of Pepsi
+verb 3
+wait frames 4
+item 93
+wait frames 8
+click
+wait frames 20
+point actor 19
+wait frames 8
+click
+wait frames 400
+expect var 193 1
+expect owner 93 0
+
+log and the jar of pool water
+verb 3
+wait frames 4
+item 132
+wait frames 8
+click
+wait frames 20
+point actor 19
+wait frames 8
+click
+wait frames 400
+expect var 174 2
+expect var 166 0
+expect name 132 glass jar
+hash the-plant-is-grown
+
+# And the last room on the map that a player walks into. Object 232's Go To
+# tests VAR[174] against 0, 1 and 255 in turn, each with its own refusal, then
+# against 2 -- and then against VAR[193], the can of Pepsi, which no message
+# anywhere names. Feed it only water and the hatch answers "OUCH! It bit me!!!"
+# with the plant tall enough and nothing else wrong.
+log up through the hatch into room 28
+verb 13
+point 232
+wait frames 8
+click
+wait room 28
+wait iface
+wait still 2
+expect room 28
+hash room-28
+
+log the astronomy chart
+verb 12
+point 409
+wait frames 8
+click
+wait frames 400
+
+# The telescope is a coin-operated close-up: object 414 takes a dime into
+# VAR[170], and each press of a button spends one and moves VAR[164] round the
+# four things there are to look at. With no dime in it both buttons answer "It's
+# not rotating." -- which is the refusal this file records, because the dimes
+# are in Weird Ed's piggy bank and breaking it open with him in the room is the
+# dungeon.
+log the buttons, with nothing in the slot
+expect var 170 0
+verb 9
+point 412
+wait frames 8
+click
+wait frames 400
+expect var 164 1
+verb 9
+point 411
+wait frames 8
+click
+wait frames 400
+expect var 164 1
+hash telescope-refuses
+
+# Script 23 reads VAR[164] and loads one of four close-up rooms into the
+# eyepiece: 35, 34, 54, and then 34 again with object 555 hidden -- which is the
+# one that shows the wall safe's combination, and only once object 218, the
+# painting in room 9, has been pulled aside. VAR[164] is 1 at boot, written by
+# script 1 along with the telephone number and the safe combination, so the
+# telescope starts pointed at the second of the four and a replay that has paid
+# for nothing sees room 34.
+log looking through it anyway
+verb 11
+point 413
+wait frames 8
+click
+wait room 34
+wait iface
+wait frames 200
+expect room 28
+hash telescope-used
