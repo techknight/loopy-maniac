@@ -528,8 +528,11 @@ int main(int argc, char **argv)
 			mm_load_costume_set(0);
 
 			// This bypasses mm_start_scene, so the room-change
-			// housekeeping it normally does has to happen here.
+			// housekeeping it normally does has to happen here --
+			// including the wipe, which is skipped rather than run:
+			// this is one staged frame, not an entrance.
 			mm.objects_dirty = 1;
+			mm.room_reveal = MM_NUM_STRIPS;
 
 			for (n = 0; n < 3; n++) {
 				struct mm_actor *a = &mm.actors[1 + n];

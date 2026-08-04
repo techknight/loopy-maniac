@@ -1108,11 +1108,34 @@ cannot see.
   is outstanding. A message that *ends* with a page break also no longer reports
   a page after it, which had been putting an empty band on screen for a second.
 
-  This one moves state, and so moved the goldens: `VAR_HAVE_MSG` now clears
+  This one moves state, and so moved the goldens:
+ `VAR_HAVE_MSG` now clears
   immediately for a kept message instead of after a reading pause, which shifts
   every script waiting behind it. Eleven golden files and forty-three
   checkpoints changed; all twenty-nine replays still run to their ends, and the
   arcade machine's combination did not move this time.
+
+And one report that turned out not to be a defect at all: **the room-entry
+screen wipe**. There is no transition opcode anywhere in SCUMM v2 --
+`_switchRoomEffect` is only ever written by v4-and-later opcodes, and ScummVM
+plays this game with no room transition whatsoever -- so there was nothing to
+have dropped. The wipe is the NES engine's VRAM budget showing through. Every
+video update there goes through a sixteen-entry job queue drained one job per
+frame, and callers enqueue a job and then block until it completes, so the
+full-screen redraw a room change triggers walks the room two columns at a time,
+waiting a frame for each: about a quarter of a second, over a screen blanked to
+`$1D` first. The 6502 is quoted in `src/gfx.h`.
+
+It is implemented, stall included -- the interpreter really does stop, because
+on the original it really does -- and then switched **off**, behind `WIPE=1` on
+either target. Faithful is not the same as wanted: it costs a quarter-second of
+frozen game on every room change for something that tells the player nothing,
+and it is not obvious that a port which is not otherwise pretending to be an
+NES should pay it. Enabling it moves every checkpoint, and it also breaks the
+replays in a subtler way worth knowing about -- `wait iface` was being
+satisfied *during* a freeze, so the replay clicked into a stopped game and the
+click was lost. `wait iface` now waits for the sweep too, under the same
+`#ifdef`, which is enough to drive a wipe build end to end.
 
 ### The first hardware report, and what it found
 

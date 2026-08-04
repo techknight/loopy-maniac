@@ -405,9 +405,14 @@ MM_HOT void mm_draw_room(uint8_t *framebuffer, int pitch)
 		uint8_t *dst = framebuffer + MM_ROOM_TOP * pitch +
 		               strip * MM_STRIP_W;
 
-		if (src_strip < 0 || src_strip >= mm_gfx.width) {
-			// Outside a narrow room. The original leaves whatever
-			// was there; black is the honest choice here.
+		if (src_strip < 0 || src_strip >= mm_gfx.width
+#ifdef MM_ROOM_WIPE
+		    || strip >= mm.room_reveal
+#endif
+		   ) {
+			// Outside a narrow room, or not yet swept in. The
+			// original leaves whatever was there; black is the
+			// honest choice here.
 			int y;
 
 			for (y = 0; y < MM_ROOM_H; y++)

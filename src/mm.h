@@ -312,6 +312,11 @@ struct mm_state {
 	// composed from two prints and only looks like one.
 	//
 	uint8_t keep_text;
+	//
+	// How much of the room has been revealed since it was entered, in
+	// eight-pixel strips. The screen wipe; see mm_draw_room().
+	//
+	uint8_t room_reveal;
 	uint8_t current_sound;
 	uint8_t current_music;
 	uint8_t camera_follows;

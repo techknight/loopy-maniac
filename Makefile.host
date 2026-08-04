@@ -30,6 +30,14 @@ CFLAGS += -fsanitize=address,undefined -fno-omit-frame-pointer
 CFLAGS += -Iinclude -Iplatform -Isrc -Ihost
 CFLAGS += -DMM_HOST -DMM_TRACE
 
+# The NES room-entry screen wipe, off by default and matching the cartridge
+# build's WIPE=1. It stalls the interpreter exactly as the original does, so a
+# host build with it on will not match test/golden.
+WIPE ?= 0
+ifeq ($(WIPE),1)
+CFLAGS += -DMM_ROOM_WIPE
+endif
+
 LDFLAGS = -fsanitize=address,undefined
 # zlib for the PNG writer in host/hp_video.c.
 LDLIBS  = -lz

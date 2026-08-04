@@ -937,6 +937,9 @@ void mm_start_scene(int room)
 	// its other half would sit above the next room indefinitely.
 	mm.keep_text = 0;
 
+	// And the new room sweeps in rather than appearing. See mm_draw_room().
+	mm.room_reveal = 0;
+
 	// v1 and v2 clear the pending sentence on every room change. It is four
 	// variable writes, so leaving it out shows up immediately in the trace's
 	// state hash.

@@ -88,6 +88,52 @@ int mm_is_light_on(void);
 int mm_is_flashlight_on(void);
 
 void mm_gfx_room_changed(const uint8_t *room);
+//
+// The screen wipe, in strips per frame. OFF unless MM_ROOM_WIPE is defined --
+// `make WIPE=1`, on either target.
+//
+// It is off because it is faithful. Reproducing it properly means reproducing
+// the *stall*, not just the sweep: the interpreter stops dead for the whole
+// quarter-second, because that is what the original does. That is a real cost
+// paid on every room change for something the player is told nothing by, and
+// whether it belongs in a port that is not otherwise pretending to be an NES
+// is a judgement call rather than a correctness one. The flag is here so the
+// answer can be changed without any of it having to be worked out again.
+//
+// It also moves the goldens when enabled, for the same reason -- every script
+// waiting behind a room change resumes a dozen frames later -- so the recorded
+// checkpoints belong to the default build.
+//
+// Not an effect the game asks for -- there is no transition opcode anywhere in
+// SCUMM v2, and ScummVM plays this game with no room transition at all. It is
+// the NES engine's VRAM budget showing through. Every video update on that
+// machine goes through a sixteen-entry job queue drained one job per frame
+// ($6EBE, dispatched from $8352), and the callers enqueue a job and then block
+// until it completes ($E410 then $E449). The full-screen redraw a room change
+// triggers is a loop -- $810A -- that walks the room two columns at a time,
+// waiting a frame for each:
+//
+//     LDA $72BB : STA $17          ; first column
+//     LDA $72B9 : STA $6D3F        ; room width, in columns
+//   loop:
+//     INC $17 : INC $17            ; two columns on
+//     LDX $17 : LDA #$08
+//     JSR $E410 : JSR $E449        ; enqueue, then wait a frame for it
+//     DEC $6D3F : DEC $6D3F
+//     BNE loop
+//
+// so the room sweeps in from the left over half as many frames as it is
+// columns wide -- fourteen for a twenty-eight-column room, about a quarter of
+// a second. The room is blanked to $1D, the NES palette's black, immediately
+// before ($DF44), which is what makes it a wipe rather than a redraw over the
+// old picture.
+//
+// A cartridge that composes the whole framebuffer in RAM and DMAs it has no
+// such budget and so no such wipe, which is why this has to be put back
+// deliberately.
+//
+#define MM_ROOM_REVEAL_STEP 2
+
 void mm_gfx_reset_objects(void);
 void mm_gfx_decode_object(const uint8_t *ptr, int xpos, int ypos,
                           int width, int height);

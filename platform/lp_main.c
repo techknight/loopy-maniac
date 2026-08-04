@@ -217,6 +217,7 @@ static void ShowRoom(int room)
 
 	mm_load_costume_set(0);
 	mm.objects_dirty = 1;
+	mm.room_reveal = MM_NUM_STRIPS;
 
 	// Stage a few actors so the costume path is exercised on hardware. The
 	// scripts place them properly once the verb interface exists (M4); until

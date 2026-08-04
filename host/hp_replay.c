@@ -631,6 +631,16 @@ void mm_replay_frame(long frame)
 			// having to know which cutscene.
 			done = mm.user_put &&
 			       (mm.user_state & MM_USERSTATE_IFACE_ALL);
+#ifdef MM_ROOM_WIPE
+			// A room sweeping in stops the interpreter, so the
+			// interface being *up* is not the same as the player
+			// having control: a click delivered now lands in a
+			// game that is not running and is simply lost. That is
+			// true of a real player too -- it is just that a
+			// replay, unlike a player, cannot see that nothing is
+			// moving.
+			done = done && mm.room_reveal >= MM_NUM_STRIPS;
+#endif
 			break;
 		default:
 			break;

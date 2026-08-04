@@ -120,6 +120,15 @@ endif
 SNDDEFS ?=
 CFLAGS  += $(SNDDEFS)
 
+# The NES room-entry screen wipe, off by default. See MM_ROOM_REVEAL_STEP in
+# src/gfx.h: it is transcribed from the original's redraw loop, stall included,
+# so enabling it stops the interpreter for a quarter-second on every room
+# change and moves every recorded checkpoint.
+WIPE ?= 0
+ifeq ($(WIPE),1)
+CFLAGS += -DMM_ROOM_WIPE
+endif
+
 # Scripted play, for driving LoopyMSE. See the note in platform/lp_main.c.
 #
 #   make AUTOPILOT=test/emu/to-the-dungeon.txt

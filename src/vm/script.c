@@ -649,6 +649,28 @@ void mm_step_frame(void)
 		}
 	}
 
+#ifdef MM_ROOM_WIPE
+	//
+	// Two more strips of the new room arrive, and nothing else happens at
+	// all. See MM_ROOM_REVEAL_STEP in gfx.h for where this comes from.
+	//
+	// The return is the point of it. On the NES this is not an effect being
+	// played over a running game -- the redraw loop at $810A enqueues a pair
+	// of columns and then spins in $E449 until the frame handler has taken
+	// it, so the interpreter is stopped for the whole sweep. Scripts do not
+	// run, actors do not move, sound does not advance and messages do not
+	// time out. Only the sprites keep being displayed, because OAM is the
+	// NMI's business rather than the main loop's, which is why an actor is
+	// visible over a half-drawn room.
+	//
+	// Skipping the rest of this function is that, exactly.
+	//
+	if (mm.room_reveal < MM_NUM_STRIPS) {
+		mm.room_reveal = (uint8_t) (mm.room_reveal + MM_ROOM_REVEAL_STEP);
+		return;
+	}
+#endif
+
 	mm_sound_frame();
 
 	// The order is ScummVM's scummLoop, and it is not interchangeable.
