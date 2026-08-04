@@ -53,7 +53,8 @@
 
 //   hash <name>          record a state hash under this name
 //   log <text>           narrate, so a failing run reads as a walkthrough
-//   dump                 print room, ego, cursor target and sentence
+//   dump                 print room, ego, camera, cursor target, sentence,
+//                        inventory and everyone else in the room
 //
 // `dump` is what makes a new stretch of walkthrough writable at all. Aiming a
 // click means knowing which object is under a coordinate and what the game did
@@ -780,6 +781,21 @@ void mm_replay_frame(long frame)
 		printf("        cursor %d,%d -> virt %d,%d -> object %d "
 		       "\"%s\"\n", mm_cursor_x(), mm_cursor_y(), vx, vy,
 		       obj, name ? (const char *) name : "");
+		// Where the camera is, what it is chasing, and whether that
+		// actor is even in the room being shown -- which is the whole
+		// question when the view moves and nothing on screen did.
+		{
+			int f = mm.camera_follows;
+			int here = f > 0 && f < MM_NUM_ACTORS &&
+			           mm_actor_in_current_room(&mm.actors[f]);
+
+			printf("        camera %d dest %d mode %d follows %d "
+			       "(room %d, %s)\n", mm.camera_cur_x,
+			       mm.camera_dest_x, mm.camera_mode, f,
+			       (f > 0 && f < MM_NUM_ACTORS) ? mm.actors[f].room
+			                                    : -1,
+			       here ? "on screen" : "NOT in this room");
+		}
 		printf("        sentence \"%s\"  verb %d obj1 %d prep %d "
 		       "obj2 %d\n", mm.sentence_text,
 		       (int) mm_read_var(MM_VAR_SENTENCE_VERB),
