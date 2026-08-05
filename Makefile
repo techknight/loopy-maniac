@@ -192,9 +192,22 @@ ifneq ($(AUTOPILOT),)
 # The desktop harness is the replay compiler. `make -f Makefile.host` builds it;
 # it is not built from here, because that would mean this Makefile knowing how
 # to build a native binary as well as a cartridge.
-$(APSTEPS): $(AUTOPILOT) ./mmhost
+#
+# FORCE, because the prerequisite that matters is *which* script was asked for,
+# and make can only see timestamps. Pointing AUTOPILOT at a different replay
+# leaves the generated table newer than the new script, so make would keep the
+# old one and build a cartridge that plays the previous route while reporting
+# the new one. Regenerating always costs a fraction of a second, and the
+# compare keeps the timestamp still when the output has not changed, so this
+# does not drag the whole build along with it.
+.PHONY: FORCE
+FORCE:
+
+$(APSTEPS): $(AUTOPILOT) ./mmhost FORCE
 	@mkdir -p $(BUILD)
-	./mmhost --replay $(AUTOPILOT) --emit-steps $@
+	@./mmhost --replay $(AUTOPILOT) --emit-steps $@.tmp
+	@if cmp -s $@.tmp $@; then rm -f $@.tmp; else mv $@.tmp $@; \
+	    echo "autopilot: $(AUTOPILOT)"; fi
 
 ./mmhost:
 	@echo "ERROR: AUTOPILOT needs the desktop harness. Run: make -f Makefile.host"
