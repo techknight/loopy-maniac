@@ -204,9 +204,13 @@ static void draw_verb_grid(uint8_t *framebuffer, int pitch)
 		if (!mm_verb_active(slot) || !verbs[slot].name[0])
 			continue;
 
+		// The verb grid takes the highlight sub-palette; the sentence
+		// line and the inventory keep the normal one. Two colours, as
+		// the cartridge has: its verbs are white against a yellow
+		// sentence and inventory.
 		mm_draw_string(framebuffer, pitch, verbs[slot].x,
 		               verbs[slot].y,
-		               (const uint8_t *) verbs[slot].name, 0);
+		               (const uint8_t *) verbs[slot].name, 1);
 	}
 }
 
