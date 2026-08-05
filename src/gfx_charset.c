@@ -146,6 +146,25 @@ void mm_draw_string(uint8_t *framebuffer, int pitch, int x, int y,
 			continue;
 		}
 
+		//
+		// '@' is padding and occupies nothing at all.
+		//
+		// The verb names carry it so the grid's columns line up, and
+		// object names carry it too -- "jar of water@@@@@@@@@@@@". It
+		// is not a space: ScummVM's CharsetRendererNES::printChar
+		// returns on it *before* drawing and before advancing the pen,
+		// so it takes no width. Rendering it as the blank glyph the
+		// charset table maps it to, which is what this did, spaces a
+		// sentence out to "GET    KEY" where the cartridge reads
+		// "GET KEY".
+		//
+		// Skipped here rather than inside mm_draw_char() so that it
+		// cannot trip the right-edge wrap below either -- a character
+		// that takes no space cannot be what pushes a line over.
+		//
+		if (c == '@')
+			continue;
+
 		// Wrap at the right edge rather than clipping. ScummVM's
 		// CHARSET_1() does the same for v1-v2 -- there is no word wrap
 		// and no measuring pass at this version, just a pen that starts

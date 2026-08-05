@@ -359,36 +359,43 @@ void mm_draw_sentence(void)
 	// word wrap either. What fits both is a field wrap -- a field moves to
 	// the next row whole when it will not fit on this one.
 	//
-	// The '@' padding counts here where it did not before. It renders as a
-	// blank glyph and still advances the pen, so what decides whether a field
-	// fits is cells occupied, not characters a reader can see.
+	// The '@' padding is not measured, because it is not drawn: the charset
+	// skips it without advancing the pen, so a verb stored as "Get@@@@" is
+	// three cells wide and not seven. Which is also why ScummVM counts the
+	// same way -- its rule is wrong about *where* to break, not about what
+	// occupies space.
 	//
 	{
 		int start = 0, row = 0, rows = 1, i;
 
 		for (i = 0; i <= nbrk; i++) {
 			int end = (i < nbrk) ? brk[i] : at;
-			int seg = end - start;
+			int cells = 0, k;
+
+			for (k = start; k < end; k++)
+				if (mm.sentence_text[k] != '@')
+					cells++;
 
 			// A field that will not fit on the row in progress
 			// starts the next one, and its leading space goes with
 			// the break rather than indenting the new row.
-			if (row && row + seg > MM_SENTENCE_COLS) {
+			if (row && row + cells > MM_SENTENCE_COLS) {
 				if (rows >= MM_SENTENCE_ROWS)
 					break;
 				buf[out++] = 0xFF;
 				buf[out++] = 8;   // newline
 				rows++;
 				row = 0;
-				if (start < end && mm.sentence_text[start] == ' ') {
+				if (start < end && mm.sentence_text[start] == ' ')
 					start++;
-					seg--;
-				}
 			}
 
-			while (seg-- > 0 && out < (int) sizeof buf - 3) {
-				buf[out++] = mm.sentence_text[start++];
-				row++;
+			while (start < end && out < (int) sizeof buf - 3) {
+				uint8_t ch = mm.sentence_text[start++];
+
+				buf[out++] = ch;
+				if (ch != '@')
+					row++;
 			}
 			start = end;
 		}
