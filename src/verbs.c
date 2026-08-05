@@ -249,11 +249,17 @@ static void draw_verb_grid(uint8_t *framebuffer, int pitch)
 #define MM_PREPOSITION_RESOURCE 78
 #define MM_PREPOSITION_STRIDE   8
 
-// ScummVM inserts a newline at the thirtieth printable character and stops at
-// the sixtieth. The sentence line is two rows tall, and this is the only thing
-// that wraps it -- nothing measures the text.
-#define MM_SENTENCE_WRAP  30
-#define MM_SENTENCE_CHARS 60
+//
+// The sentence line is two rows of the text band, indented to clear the
+// border, so a row holds this many glyphs.
+//
+// ScummVM instead counts thirty *printable* characters and breaks there, and
+// sixty before it truncates. Those numbers are not the geometry -- the '@'
+// padding a verb name carries renders blank but still advances the pen, so a
+// count that skips it wraps in the wrong place. See mm_draw_sentence().
+//
+#define MM_SENTENCE_COLS ((MM_SCREEN_W - MM_SENTENCE_LEFT) / 8)
+#define MM_SENTENCE_ROWS 2
 
 static int append_str(int at, const uint8_t *src)
 {
@@ -281,7 +287,11 @@ void mm_draw_sentence(void)
 	int slot = mm_get_verb_slot(mm_read_var(MM_VAR_SENTENCE_VERB), 0);
 	const char *name = mm_verb_name(slot);
 	uint8_t buf[sizeof mm.sentence_text];
-	int prep, obj, at = 0, out = 0, len = 0;
+	int prep, obj, at = 0, out = 0;
+	// Where the sentence may be broken: before the object, and before the
+	// preposition that introduces the second one. See the wrap below.
+	int brk[2];
+	int nbrk = 0;
 
 	// ScummVM tests IFACE_SENTENCE or, on NES, any of IFACE_ALL. The
 	// sentence bit is one of the three, so the NES condition subsumes it.
@@ -298,6 +308,7 @@ void mm_draw_sentence(void)
 		const uint8_t *text = mm_object_or_actor_name(obj);
 
 		if (text) {
+			brk[nbrk++] = at;
 			at = append_str(at, (const uint8_t *) " ");
 			at = append_str(at, text);
 		}
@@ -309,9 +320,11 @@ void mm_draw_sentence(void)
 	if (prep > 0 && prep <= 4) {
 		const uint8_t *table = LP_ResCostume(MM_PREPOSITION_RESOURCE);
 
-		if (table)
+		if (table) {
+			brk[nbrk++] = at;
 			at = append_str(at, table + 2 +
 			                    prep * MM_PREPOSITION_STRIDE);
+		}
 	}
 
 	obj = mm_read_var(MM_VAR_SENTENCE_OBJECT2);
@@ -326,24 +339,58 @@ void mm_draw_sentence(void)
 
 	mm.sentence_text[at] = 0;
 
-	// Truncate and wrap. '@' is the verb names' padding and renders blank,
-	// so it does not count towards either limit -- which is why a verb like
-	// "Turn Off@" leaves room for a long object name after it.
+	//
+	// Wrap between fields, not in the middle of a word.
+	//
+	// ScummVM breaks the sentence after the thirtieth *printable* character
+	// wherever that happens to land, and truncates at sixty. The cartridge
+	// does not, and the difference is plain: hovering the ketchup in the
+	// kitchen with Go To, a real NES reads
+	//
+	//     GO TO
+	//     BROKEN BOTTLES OF KETCHUP
+	//
+	// while the character rule gives "GO TO   BROKEN BOTTLES OF KETC" and
+	// then "HU" -- and the final "p" lands on a third row that the verb grid
+	// paints over, so it is lost outright. Two screenshots fix the rule
+	// between them: "GET PAINT REMOVER" is seventeen cells and shares one
+	// row, so it is not "the verb always gets its own line"; and the ketchup
+	// breaks before the object rather than after "OF", so it is not a greedy
+	// word wrap either. What fits both is a field wrap -- a field moves to
+	// the next row whole when it will not fit on this one.
+	//
+	// The '@' padding counts here where it did not before. It renders as a
+	// blank glyph and still advances the pen, so what decides whether a field
+	// fits is cells occupied, not characters a reader can see.
+	//
 	{
-		const uint8_t *ptr = mm.sentence_text;
+		int start = 0, row = 0, rows = 1, i;
 
-		while (*ptr && out < (int) sizeof buf - 3) {
-			if (*ptr != '@')
-				len++;
-			if (len > MM_SENTENCE_CHARS)
-				break;
+		for (i = 0; i <= nbrk; i++) {
+			int end = (i < nbrk) ? brk[i] : at;
+			int seg = end - start;
 
-			buf[out++] = *ptr++;
-
-			if (len == MM_SENTENCE_WRAP) {
+			// A field that will not fit on the row in progress
+			// starts the next one, and its leading space goes with
+			// the break rather than indenting the new row.
+			if (row && row + seg > MM_SENTENCE_COLS) {
+				if (rows >= MM_SENTENCE_ROWS)
+					break;
 				buf[out++] = 0xFF;
 				buf[out++] = 8;   // newline
+				rows++;
+				row = 0;
+				if (start < end && mm.sentence_text[start] == ' ') {
+					start++;
+					seg--;
+				}
 			}
+
+			while (seg-- > 0 && out < (int) sizeof buf - 3) {
+				buf[out++] = mm.sentence_text[start++];
+				row++;
+			}
+			start = end;
 		}
 		buf[out] = 0;
 	}
