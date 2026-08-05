@@ -182,65 +182,6 @@ void mm_draw_string(uint8_t *framebuffer, int pitch, int x, int y,
 }
 
 //
-// Draw a line of the engine's own text in one absolute NES colour.
-//
-// Everything the *game* prints takes a background sub-palette, which belongs
-// to the room and is not ours to pick -- that is what the highlight flag on
-// mm_draw_char() chooses between. A status line the engine invents is not the
-// game's text and should not pretend to be, so it names a colour out of the
-// slots that mirror the NES palette one for one and paints its own background
-// black rather than borrowing colour 0 of somebody else's sub-palette.
-//
-// Two colours rather than the charset's four: these glyphs are the game's, but
-// the ink is ours, and a status message has no use for shading.
-//
-void mm_draw_status_string(uint8_t *framebuffer, int pitch, int x, int y,
-                           const uint8_t *text, uint8_t nes_colour)
-{
-	const uint8_t *table = translation_table();
-	uint8_t on = (uint8_t) (MM_SLOT_NES_BASE + nes_colour);
-	uint8_t off = (uint8_t) (MM_SLOT_NES_BASE + MM_NES_BLACK);
-
-	if (!table || !mm_gfx.pat)
-		return;
-
-	while (*text) {
-		uint8_t c = *text++;
-		const uint8_t *glyph;
-		int i, j;
-
-		if (c < 32 || x < 0 || x + CHAR_W > MM_SCREEN_W)
-			break;
-		if (y < 0 || y + CHAR_H > MM_SCREEN_H)
-			break;
-
-		glyph = mm_gfx.pat + table[c - 32] * 16;
-		for (i = 0; i < CHAR_H; i++) {
-			uint8_t c0 = glyph[i];
-			uint8_t c1 = glyph[i + 8];
-			uint8_t *dst = framebuffer + (y + i) * pitch + x;
-
-			// The ink is the *high* bitplane, not "any bit set".
-			// Every charset tile carries its low plane all ones --
-			// glyph[0] reads FF for every letter -- so a pixel is 1
-			// where the cell is blank and 3 where the letter is, and
-			// never 0. mm_draw_char() does not care, because it maps
-			// all four values into a sub-palette whose entry 1 is the
-			// background colour; picking two colours out of it means
-			// knowing which plane is the glyph. Testing for non-zero
-			// paints every cell solid.
-			for (j = 0; j < CHAR_W; j++) {
-				int pix = ((c0 >> (7 - j)) & 1) |
-				          (((c1 >> (7 - j)) & 1) << 1);
-
-				dst[j] = (pix & 2) ? on : off;
-			}
-		}
-		x += CHAR_W;
-	}
-}
-
-//
 // Paint the sentence/message line.
 //
 // The NES layout puts messages in the text band above the room, indented by

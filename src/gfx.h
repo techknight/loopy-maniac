@@ -42,17 +42,17 @@
 //
 // Emitting a pixel then costs an OR against a constant, and changing the room
 // palette is 32 register writes rather than a repaint.
-// Every glyph is one tile wide; the charset has no proportional widths.
-// Named here because the interface has to lay text out without reaching into
-// the renderer for it.
-#define MM_GLYPH_W 8
-
 #define MM_SLOT_BG_BASE   0
 #define MM_SLOT_SPR_BASE  16
 #define MM_SLOT_NES_BASE  64
 
 // NES black is palette index 0x1D, not 0.
 #define MM_NES_BLACK 0x1D
+
+// Every glyph is one tile wide; the charset has no proportional widths. Named
+// here because the interface has to lay text out -- centring a line, sizing a
+// column -- without reaching into the renderer for it.
+#define MM_GLYPH_W 8
 
 //
 // Write four pixels at once into the framebuffer.
@@ -138,9 +138,6 @@ void mm_gfx_room_changed(const uint8_t *room);
 // deliberately.
 //
 #define MM_ROOM_REVEAL_STEP 2
-
-void mm_draw_status_string(uint8_t *framebuffer, int pitch, int x, int y,
-                           const uint8_t *text, uint8_t nes_colour);
 
 void mm_gfx_reset_objects(void);
 void mm_gfx_decode_object(const uint8_t *ptr, int xpos, int ypos,

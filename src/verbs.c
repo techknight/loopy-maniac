@@ -489,15 +489,22 @@ static void draw_inventory(uint8_t *framebuffer, int pitch)
 // wanted there -- unlike the text band above the room, which is the game's own
 // and busy with dialogue exactly when a player is most likely to be saving.
 //
-// Purple, and deliberately not either of the two colours the interface uses:
-// this is the engine talking, not the game, and it should not be mistaken for
-// a verb or an inventory item. The colour is an absolute NES index rather than
-// a sub-palette slot, so it is the same purple in every room.
+// It takes the inventory's colour -- the unhighlighted text sub-palette, which
+// is what mm_draw_string() picks with highlight clear -- rather than a colour
+// of its own.
+//
+// A colour of its own was tried: NES 0x23, light purple, named absolutely out
+// of the slots that mirror the NES palette, so that it would be the same in
+// every room and could not be mistaken for a verb or an inventory item. The
+// reasoning was sound and the result was not. Light purple is not a colour the
+// mansion leaves spare -- it is the kitchen's stove and tiles, the library
+// floor, half the doors -- so a line in it reads as more scenery rather than
+// as the engine speaking, and picking any absolute colour means picking one
+// the next room may be full of. The interface's own yellow has the opposite
+// property: a player already reads it as the machine talking, because the
+// sentence line and the inventory are the only other things wearing it.
 //
 #define MM_STATUS_TOP    (MM_VERB_TOP + 40)
-// 0x23 in the NES palette: light purple, which stays legible on black where
-// the darker 0x13 does not.
-#define MM_STATUS_COLOUR 0x23
 // About four seconds at the twenty to thirty frames a second a room runs at.
 #define MM_STATUS_FRAMES 100
 
@@ -529,8 +536,8 @@ static void draw_status(uint8_t *framebuffer, int pitch)
 	if (x < 0)
 		x = 0;
 
-	mm_draw_status_string(framebuffer, pitch, x, MM_STATUS_TOP,
-	                      mm.status_text, MM_STATUS_COLOUR);
+	mm_draw_string(framebuffer, pitch, x, MM_STATUS_TOP,
+	               mm.status_text, 0);
 }
 
 void mm_draw_verbs(uint8_t *framebuffer, int pitch)
