@@ -372,10 +372,48 @@ MM_HOT void mm_draw_actor(struct mm_actor *a, uint8_t *framebuffer, int pitch,
 	}
 }
 
+//
+// Draw everyone in the room, back to front, from ScummEngine::processActors.
+//
+// Actor number is not the order. Whoever is further down the screen is nearer
+// the camera and has to be drawn last, so the list is sorted by y first --
+// without which the lower-numbered actor always wins an overlap, whatever the
+// two are actually standing on. Dr Fred is actor 9 and Sandy is 23, so he
+// could never pass in front of her.
+//
+// The sort is ScummVM's, quirks intact, and its comment is worth repeating:
+// this is what the original engine did, several games depend on the exact
+// order it produces for equal keys, and it has caused bugs every time somebody
+// has tidied it. It is a double loop over twenty-five actors once a frame;
+// there is nothing here worth optimising.
+//
+// The `- layer * 2000` term of the original is dropped rather than
+// transcribed: _layer is only ever written by the v6-and-later actor opcodes,
+// so it is zero for every actor in this game and the term is zero with it.
+//
 void mm_draw_actors(uint8_t *framebuffer, int pitch, const uint8_t *zmask)
 {
-	int i;
+	struct mm_actor *sorted[MM_NUM_ACTORS];
+	int n = 0, i, j;
 
-	for (i = 0; i < MM_NUM_ACTORS; i++)
-		mm_draw_actor(&mm.actors[i], framebuffer, pitch, zmask);
+	for (i = 1; i < MM_NUM_ACTORS; i++)
+		if (mm_actor_in_current_room(&mm.actors[i]))
+			sorted[n++] = &mm.actors[i];
+
+	if (!n)
+		return;
+
+	for (j = 0; j < n; j++) {
+		for (i = 0; i < n; i++) {
+			if (sorted[j]->y < sorted[i]->y) {
+				struct mm_actor *t = sorted[i];
+
+				sorted[i] = sorted[j];
+				sorted[j] = t;
+			}
+		}
+	}
+
+	for (i = 0; i < n; i++)
+		mm_draw_actor(sorted[i], framebuffer, pitch, zmask);
 }
