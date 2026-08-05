@@ -93,6 +93,19 @@ void mm_halt(void)
 #define CURSOR_STEP_FAST 3
 #define CURSOR_RAMP_FRAMES 24
 
+//
+// Holding R moves the cursor at this speed from the first frame, ramp and all
+// skipped.
+//
+// The ramp is there so a single tap is worth exactly one pixel, which is what
+// makes a small object reachable at all; the cost is that crossing the screen
+// takes a hundred frames, and at the twenty to thirty frames a second the game
+// actually manages in a room that is three or four seconds. R is the way out of
+// that trade rather than a change to it: precision stays the default and the
+// speed is there when it is wanted.
+//
+#define CURSOR_STEP_TURBO 6
+
 static void PollInput(void)
 {
 	static int held_frames;
@@ -123,10 +136,15 @@ static void PollInput(void)
 	if (pad & (GAMEPAD_BTN_UP | GAMEPAD_BTN_DOWN |
 	           GAMEPAD_BTN_LEFT | GAMEPAD_BTN_RIGHT)) {
 		// Nudge a pixel at a time at first so single taps are precise,
-		// then accelerate once the direction is clearly being held.
+		// then accelerate once the direction is clearly being held --
+		// unless R is down, which asks for the top speed immediately
+		// and does not wait for the ramp.
 		held_frames++;
-		step = (held_frames > CURSOR_RAMP_FRAMES) ? CURSOR_STEP_FAST
-		                                          : CURSOR_STEP_SLOW;
+		if (pad & GAMEPAD_BTN_RTRIG)
+			step = CURSOR_STEP_TURBO;
+		else
+			step = (held_frames > CURSOR_RAMP_FRAMES)
+			               ? CURSOR_STEP_FAST : CURSOR_STEP_SLOW;
 
 		if (pad & GAMEPAD_BTN_LEFT)
 			x -= step;
@@ -156,13 +174,22 @@ static void PollInput(void)
 		mm_handle_click(0);
 	}
 
-	// Inventory scrolling. The list moves two at a time because the NES
-	// layout shows two rows of two.
-	if (edges & GAMEPAD_BTN_LTRIG) {
+	//
+	// Inventory scrolling, on C and D. The list moves two at a time because
+	// the NES layout shows two rows of two.
+	//
+	// These were on L and R until R was given the cursor boost above. The
+	// two uses of R did not conflict outright -- the scroll fires on the
+	// press and the boost lasts as long as the hold -- but they did overlap
+	// in practice: crossing the screen with R held meant pressing it, and
+	// every press walked the inventory down a row. C and D were doing
+	// nothing at all, so the scroll moved rather than the boost.
+	//
+	if (edges & GAMEPAD_BTN_C) {
 		if (mm.inventory_offset >= 2)
 			mm.inventory_offset -= 2;
 	}
-	if (edges & GAMEPAD_BTN_RTRIG) {
+	if (edges & GAMEPAD_BTN_D) {
 		if (mm.inventory_offset + 4 <
 		    mm_inventory_count(mm_read_var(MM_VAR_EGO)))
 			mm.inventory_offset += 2;
