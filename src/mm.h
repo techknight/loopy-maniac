@@ -317,6 +317,13 @@ struct mm_state {
 	// eight-pixel strips. The screen wipe; see mm_draw_room().
 	//
 	uint8_t room_reveal;
+	// The engine's own status line -- quicksave and quickload say so here.
+	// Transient, so neither saved nor hashed.
+	// Long enough for the longest message plus its terminator: "quickload
+	// failed (no data)" is twenty-six characters and was being cut to "no
+	// da" at twenty-four.
+	uint8_t status_text[32];
+	uint16_t status_timer;
 	uint8_t current_sound;
 	uint8_t current_music;
 	uint8_t camera_follows;
@@ -648,6 +655,13 @@ void mm_boxes_state_load(const uint8_t *p);
 
 int mm_save_game(void);
 int mm_load_game(void);
+// The quicksave slot, which the game's own save screen never touches.
+int mm_quick_save(void);
+int mm_quick_load(void);
+// Whether there is anything in it, so a failed load can say which failure.
+int mm_quick_exists(void);
+// Post a line to the status row between the verbs and the inventory.
+void mm_set_status(const char *text);
 
 // Uncompressed size of the serialized state, and (if asked) its compressed
 // size. Exists so the SRAM budget is measured rather than assumed.

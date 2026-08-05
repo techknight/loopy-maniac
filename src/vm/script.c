@@ -671,6 +671,10 @@ void mm_step_frame(void)
 	}
 #endif
 
+	// The engine's own status line ages out on its own; nothing clears it.
+	if (mm.status_timer)
+		mm.status_timer--;
+
 	mm_sound_frame();
 
 	// The order is ScummVM's scummLoop, and it is not interchangeable.

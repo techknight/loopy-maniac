@@ -281,6 +281,48 @@ static int save_round_trip(int mode)
         return 0;
     }
 
+    //
+    // And the quicksave slot, which is only worth having if it is genuinely a
+    // separate one. Saving the regular slot, quicksaving a *different* state,
+    // and then restoring each in turn is the whole claim: if the two ever
+    // shared storage this is where it would show, because the second restore
+    // would bring back the first state.
+    //
+    {
+        uint32_t quick;
+
+        mm.vars[100] = 0x1234;             /* a state that is not `before` */
+        quick = mm_host_state_hash();
+        if (!mm_quick_save()) {
+            printf("FAIL: quicksave rejected\n");
+            return 0;
+        }
+        printf("quicksaved, hash %08X\n", (unsigned) quick);
+
+        for (i = 0; i < MM_NUM_VARIABLES; i++)
+            mm.vars[i] = 0x3C3C;
+        memset(mm.object_state, 0xC3, sizeof mm.object_state);
+
+        if (!mm_load_game()) {
+            printf("FAIL: load rejected after quicksave\n");
+            return 0;
+        }
+        if (mm_host_state_hash() != before) {
+            printf("FAIL: the quicksave overwrote the regular slot\n");
+            return 0;
+        }
+
+        if (!mm_quick_load()) {
+            printf("FAIL: quickload rejected\n");
+            return 0;
+        }
+        if (mm_host_state_hash() != quick) {
+            printf("FAIL: quickload did not bring back the quicksave\n");
+            return 0;
+        }
+        printf("PASS: the two slots are independent\n");
+    }
+
     printf("PASS: save/load round trip is exact\n");
     return 1;
 }

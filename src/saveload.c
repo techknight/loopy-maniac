@@ -583,7 +583,15 @@ unsigned mm_save_measure(unsigned *compressed)
 	return raw;
 }
 
-int mm_save_game(void)
+//
+// Write the current state to one of the two SRAM slots.
+//
+// The game's own save screen reaches the first; the quicksave buttons reach
+// the second. Nothing else differs between them -- same staging, same
+// compression, same header -- so they are one function with the slot passed
+// in rather than two that would drift apart.
+//
+static int save_to(uint32_t off, unsigned cap)
 {
 	unsigned raw, n;
 	uint8_t *body = packed + MM_SAVE_HDR;
@@ -593,8 +601,7 @@ int mm_save_game(void)
 	if (!raw)
 		return 0;
 
-	n = rle_encode(staging, raw, body,
-	               (unsigned) LP_SAVE_GAME_MAX - MM_SAVE_HDR);
+	n = rle_encode(staging, raw, body, cap - MM_SAVE_HDR);
 	if (!n)
 		return 0;
 
@@ -609,11 +616,11 @@ int mm_save_game(void)
 	sl_u16(&hdr, crc16(staging, raw));
 	sl_u16(&hdr, 0);
 
-	LP_SaveWrite(LP_SAVE_OFF_GAME, packed, (uint16_t) (MM_SAVE_HDR + n));
+	LP_SaveWrite(off, packed, (uint16_t) (MM_SAVE_HDR + n));
 	return 1;
 }
 
-int mm_load_game(void)
+static int load_from(uint32_t off)
 {
 	struct sl_reader r;
 	struct sl_reader hdr;
@@ -623,10 +630,10 @@ int mm_load_game(void)
 	uint16_t want_crc;
 	uint8_t boxflags[64];
 
-	len = LP_SaveLength(LP_SAVE_OFF_GAME);
+	len = LP_SaveLength(off);
 	if (len < MM_SAVE_HDR || len > sizeof packed)
 		return 0;
-	if (!LP_SaveRead(LP_SAVE_OFF_GAME, packed, (uint16_t) len))
+	if (!LP_SaveRead(off, packed, (uint16_t) len))
 		return 0;
 
 	hdr.buf = packed;
@@ -698,6 +705,31 @@ int mm_load_game(void)
 
 	mm.full_redraw = 1;
 	return 1;
+}
+
+//
+// The two slots.
+//
+// The game's own save screen writes the first and knows nothing about the
+// second; the quicksave is ours, reached from the shoulder buttons, and the
+// point of it is that using it cannot cost somebody the save they made
+// deliberately. That is the whole reason for a separate slot rather than a
+// second way of writing the same one.
+//
+int mm_save_game(void)  { return save_to(LP_SAVE_OFF_GAME, LP_SAVE_GAME_MAX); }
+int mm_load_game(void)  { return load_from(LP_SAVE_OFF_GAME); }
+int mm_quick_save(void) { return save_to(LP_SAVE_OFF_QUICK, LP_SAVE_QUICK_MAX); }
+int mm_quick_load(void) { return load_from(LP_SAVE_OFF_QUICK); }
+
+//
+// Whether the quick slot holds anything, so a refused load can say which of
+// the two failures it was: nothing saved yet, or something there that could
+// not be read. They mean opposite things to a player -- one is "you have not
+// done it" and the other is "your save is gone".
+//
+int mm_quick_exists(void)
+{
+	return LP_SaveLength(LP_SAVE_OFF_QUICK) >= MM_SAVE_HDR;
 }
 
 // ---------------------------------------------------------------------------

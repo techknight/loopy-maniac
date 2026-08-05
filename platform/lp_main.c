@@ -133,7 +133,36 @@ static void PollInput(void)
 			mm_handle_click(0);
 	}
 
-	if (pad & (GAMEPAD_BTN_UP | GAMEPAD_BTN_DOWN |
+	//
+	// L is a modifier: L+Left quicksaves, L+Right quickloads.
+	//
+	// The quickload was asked for on R+Right, and that cannot work: R+Right
+	// is the cursor boost, so every fast move to the right would load the
+	// game. There is no way to tell the two apart -- they are the same two
+	// buttons in the same order. So both halves live on L, which the
+	// inventory scroll vacated, and the pair stays symmetric.
+	//
+	// The direction is swallowed rather than also nudging the cursor, so
+	// that L behaves like a modifier and not like a button that happens to
+	// coincide with one.
+	//
+	if (pad & GAMEPAD_BTN_LTRIG) {
+		if (edges & GAMEPAD_BTN_LEFT)
+			mm_set_status(mm_quick_save() ? "quicksave"
+			                              : "quicksave failed");
+		if (edges & GAMEPAD_BTN_RIGHT) {
+			// Two different failures, and a player needs to be able
+			// to tell them apart: nothing saved yet is not the same
+			// news as a save that will not read back.
+			if (mm_quick_load())
+				mm_set_status("quickload");
+			else if (!mm_quick_exists())
+				mm_set_status("quickload failed - no data");
+			else
+				mm_set_status("quickload failed");
+		}
+		held_frames = 0;
+	} else if (pad & (GAMEPAD_BTN_UP | GAMEPAD_BTN_DOWN |
 	           GAMEPAD_BTN_LEFT | GAMEPAD_BTN_RIGHT)) {
 		// Nudge a pixel at a time at first so single taps are precise,
 		// then accelerate once the direction is clearly being held --

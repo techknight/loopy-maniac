@@ -480,6 +480,59 @@ static void draw_inventory(uint8_t *framebuffer, int pitch)
 // each piece on demand against a retained buffer; this engine composites every
 // frame, so the three are painted together over a fresh black strip.
 //
+//
+// The engine's own status line, in the blank row between the verb grid and the
+// inventory.
+//
+// That row exists in the layout and the game never writes it, which makes it
+// the one place a message of ours can go without displacing anything the game
+// wanted there -- unlike the text band above the room, which is the game's own
+// and busy with dialogue exactly when a player is most likely to be saving.
+//
+// Purple, and deliberately not either of the two colours the interface uses:
+// this is the engine talking, not the game, and it should not be mistaken for
+// a verb or an inventory item. The colour is an absolute NES index rather than
+// a sub-palette slot, so it is the same purple in every room.
+//
+#define MM_STATUS_TOP    (MM_VERB_TOP + 40)
+// 0x23 in the NES palette: light purple, which stays legible on black where
+// the darker 0x13 does not.
+#define MM_STATUS_COLOUR 0x23
+// About four seconds at the twenty to thirty frames a second a room runs at.
+#define MM_STATUS_FRAMES 100
+
+void mm_set_status(const char *text)
+{
+	unsigned i;
+
+	for (i = 0; i + 1 < sizeof mm.status_text && text[i]; i++)
+		mm.status_text[i] = (uint8_t) text[i];
+	mm.status_text[i] = 0;
+	mm.status_timer = MM_STATUS_FRAMES;
+}
+
+static void draw_status(uint8_t *framebuffer, int pitch)
+{
+	int n = 0, x;
+
+	if (!mm.status_timer || !mm.status_text[0])
+		return;
+
+	while (mm.status_text[n])
+		n++;
+
+	// Centred, unlike everything else in this band. The sentence line starts
+	// at the border indent and the inventory sits in two fixed columns,
+	// because both belong to the game's layout; this line belongs to no
+	// column and centring is what stops it looking like a third one.
+	x = (MM_SCREEN_W - n * MM_GLYPH_W) / 2;
+	if (x < 0)
+		x = 0;
+
+	mm_draw_status_string(framebuffer, pitch, x, MM_STATUS_TOP,
+	                      mm.status_text, MM_STATUS_COLOUR);
+}
+
 void mm_draw_verbs(uint8_t *framebuffer, int pitch)
 {
 	int y;
@@ -494,6 +547,7 @@ void mm_draw_verbs(uint8_t *framebuffer, int pitch)
 
 	draw_verb_grid(framebuffer, pitch);
 	draw_inventory(framebuffer, pitch);
+	draw_status(framebuffer, pitch);
 }
 //
 // Serialize the verb table.
