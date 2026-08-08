@@ -31,12 +31,26 @@ The names are what the importer matches on, so keep them. Anything else you
 add -- a scribble layer, a duplicate you renamed -- is merged into the
 background, which is usually what you want; the report lists what it took.
 
-Three things worth knowing:
+**A layer starts switched on only if the game paints that object when you
+walk into the room**, so the document opens showing the screen rather than
+every object state stacked on top of each other. Most rooms open with some
+object layers on and some off.
 
-- **Hiding a layer means "leave this one alone."** It does not erase
-  anything. Hide the `objNNN` layers to see the background you are painting;
-  hide `background` to work on an object only. A hidden layer keeps its
-  original art in the game.
+The save screen opens with *all* of them off, and that is correct: every
+button, plate and label you see on that screen is background art. Objects
+541-546 are the highlighted versions the game swaps in while the cursor is
+over a button, plus one spare tile in the corner. Switch them all on and you
+get a picture the game never draws -- two buttons lit as though selected,
+and the New Game button blanked out under its own alternate appearance.
+
+Four things follow:
+
+- **To edit an object image, switch its layer on first.** Hidden means
+  "leave this one alone", so an edit to a layer that stays off never reaches
+  the game.
+- **Hiding a layer never erases anything.** Hide the `objNNN` layers to see
+  the background you are painting; hide `background` to work on an object
+  only. A hidden layer keeps its original art.
 - **Objects always draw on top**, whatever order the layers are in. That is
   the hardware: an object image overwrites the background tiles rather than
   blending with them.
@@ -44,6 +58,10 @@ Three things worth knowing:
   still in the game and still shares 16x16 blocks with the background, so
   recolouring the background out from under a hidden object is the one way
   to make the importer fight you. Recolour them together.
+
+One consequence of all this is worth stating plainly: on the save screen,
+restyling the menu means editing the **background** layer. The object layers
+are only the highlight states.
 
 Objects cannot be moved or resized -- position and size come from the room's
 object table, not the image. If a room has art sitting past its right edge

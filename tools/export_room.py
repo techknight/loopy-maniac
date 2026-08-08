@@ -46,6 +46,7 @@ import psd as psdlib
 from dump_rooms import (
     ArchiveSource,
     NESGfx,
+    drawn_objects,
     initial_object_states,
     obim_extent,
     object_code_offsets,
@@ -123,6 +124,7 @@ def export_room_psd(source, num, outdir):
 
     gfx = NESGfx(source)
     gfx.decode_room(room)
+    states = initial_object_states(source)
     os.makedirs(outdir, exist_ok=True)
 
     objs = parse_room_objects(room)
@@ -138,6 +140,19 @@ def export_room_psd(source, num, outdir):
         rgba_from_indices(gfx.pixel_rect(0, 0, canvas_w, 128, composed=False)),
     )]
 
+    # A layer starts switched on only if the game paints that object on
+    # entry, so opening the document shows the screen and not a pile of
+    # every state at once. In the save screen that means all of them start
+    # off: nothing there is an object, and 541-546 are the highlighted
+    # buttons the game swaps in under the cursor. Turning them all on would
+    # blank the New Game button under its own alternate appearance and light
+    # up two buttons as selected -- a picture the game never draws.
+    #
+    # It reads correctly as an editing rule too, because hidden already
+    # means "leave this alone": the layers that start off are exactly the
+    # ones you have to switch on before they are yours to change.
+    visible = {od["obj_nr"] for od in drawn_objects(room, states)}
+
     for od in editable:
         gfx.reset_objects()
         gfx.decode_object(room, od["obim"], od["x"] // 8, od["y"],
@@ -146,7 +161,8 @@ def export_room_psd(source, num, outdir):
                               composed=True)
         layers.append(psdlib.Layer(
             "obj%03d" % od["obj_nr"], od["y"], od["x"],
-            od["y"] + od["h"], od["x"] + od["w"], rgba_from_indices(rows)))
+            od["y"] + od["h"], od["x"] + od["w"], rgba_from_indices(rows),
+            visible=od["obj_nr"] in visible))
 
     positions = set(range(BLOCK, canvas_w, BLOCK))
     positions.add(width_px)

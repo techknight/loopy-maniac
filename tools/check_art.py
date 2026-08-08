@@ -131,10 +131,14 @@ def check_layer_semantics(source, num, failures):
         spared = next((l for l in layers if l.name == "obj541"), None)
         if target is None or spared is None:
             return
+        # Both are edited; only the one switched on may reach the game. This
+        # is the flow the export sets up, since the save screen's objects
+        # all start switched off.
         chosen = []
         for layer in layers:
             if layer.name == target.name:
-                chosen.append(psd_layer(layer, rgba=shuffled(layer)))
+                chosen.append(psd_layer(layer, rgba=shuffled(layer),
+                                        visible=True))
             elif layer.name == spared.name:
                 chosen.append(psd_layer(layer, rgba=shuffled(layer),
                                         visible=False))
@@ -175,9 +179,28 @@ def main():
               for t in range(source.num_pattern_tables())]
     room_nums = [n for n in range(source.num_rooms()) if rooms[n] is not None]
 
+    def unhide_all(tmp):
+        """Switch every layer on before importing.
+
+        Object layers are exported switched off wherever the game does not
+        paint that object on entry, and in a room like the save screen that
+        is all of them -- which would leave the identity pass proving
+        nothing about object images, since a hidden layer is meant to be
+        left alone. Turning them on is both the stronger test and a state
+        the user can produce with one click.
+        """
+        for num in room_nums:
+            path = os.path.join(tmp, "room%02d.psd" % num)
+            width, height, layers, _ = read_psd(path)
+            write_psd(path, width, height,
+                      [psd_layer(layer, visible=True) for layer in layers])
+
     failures = []
     try:
-        for label, export in (("PNG", export_room), ("PSD", export_room_psd)):
+        for label, export, prepare in (
+                ("PNG", export_room, None),
+                ("PSD", export_room_psd, None),
+                ("PSD, every layer switched on", export_room_psd, unhide_all)):
             print("== identity (%s): export -> import must change nothing =="
                   % label)
             tmp = tempfile.mkdtemp(prefix="check-art-")
@@ -185,6 +208,8 @@ def main():
             try:
                 for num in room_nums:
                     export(source, num, tmp)
+                if prepare:
+                    prepare(tmp)
                 new_rooms, new_tables, changed = apply_overrides(
                     tmp, rooms, tables, source.base_tiles,
                     globdata=source.globdata(), log=lambda *a: None)

@@ -311,6 +311,48 @@ def initial_object_states(source):
     return [b >> STATE_SHL for b in data]
 
 
+def drawn_objects(room, states=None):
+    """The objects the game paints on entry, in the order it paints them.
+
+    Mirrors mm_draw_room_objects(): an object is drawn when its intrinsic
+    state bit is set and every ancestor is in the state its child expects,
+    swept from the last object backwards so lower numbers land on top. With
+    no state blob, everything is drawn.
+
+    Worth knowing before assuming a room's objects are its furniture: in the
+    save screen every one of them is switched off. All four buttons, their
+    labels and their plates are background art, and objects 541-546 are the
+    highlighted versions the game swaps in while the cursor is over one.
+    """
+    objs = parse_room_objects(room)
+
+    def state(nr):
+        if states is None:
+            return OBJ_STATE_INTRINSIC
+        return states[nr] if nr < len(states) else 0
+
+    drawn = []
+    for i in range(len(objs), 0, -1):
+        od = objs[i - 1]
+        if od["obj_nr"] < 1:
+            continue
+        if not (state(od["obj_nr"]) & OBJ_STATE_INTRINSIC):
+            continue
+        b = i
+        while True:
+            parentstate = objs[b - 1]["parentstate"]
+            b = objs[b - 1]["parent"]
+            if b == 0:
+                drawn.append(od)
+                break
+            if b > len(objs):
+                break
+            if (state(objs[b - 1]["obj_nr"]) & OBJ_STATE_INTRINSIC) \
+                    != parentstate:
+                break
+    return drawn
+
+
 class NESGfx:
     """Holds the decoded per-room graphics state, mirroring GdiNES::_NES."""
 
@@ -459,41 +501,12 @@ class NESGfx:
         return pos
 
     def compose_initial(self, room, states=None):
-        """Patch in every object the game would draw on room entry.
-
-        Mirrors mm_draw_room_objects(): an object is drawn when its intrinsic
-        state bit is set and every ancestor is in the state its child expects,
-        swept from the last object backwards so lower numbers land on top.
-        With no state blob, everything with an image is drawn.
-        """
-        objs = parse_room_objects(room)
-
-        def state(nr):
-            if states is None:
-                return OBJ_STATE_INTRINSIC
-            return states[nr] << 0 if nr < len(states) else 0
-
+        """Patch in every object the game would draw on room entry."""
         self.reset_objects()
-        for i in range(len(objs), 0, -1):
-            od = objs[i - 1]
-            if od["obj_nr"] < 1:
-                continue
-            if not (state(od["obj_nr"]) & OBJ_STATE_INTRINSIC):
-                continue
-            b = i
-            while True:
-                parentstate = objs[b - 1]["parentstate"]
-                b = objs[b - 1]["parent"]
-                if b == 0:
-                    if od["obim"]:
-                        self.decode_object(room, od["obim"], od["x"] // 8,
-                                           od["y"], od["w"], od["h"])
-                    break
-                if b > len(objs):
-                    break
-                if (state(objs[b - 1]["obj_nr"]) & OBJ_STATE_INTRINSIC) \
-                        != parentstate:
-                    break
+        for od in drawn_objects(room, states):
+            if od["obim"]:
+                self.decode_object(room, od["obim"], od["x"] // 8, od["y"],
+                                   od["w"], od["h"])
 
     def pixel_rows(self, composed=False):
         """Render the room to rows of raw NES palette indices.
