@@ -233,6 +233,78 @@ def parse_room_objects(room):
     return objs
 
 
+def object_code_offsets(room):
+    """The set of offsets at which object code blocks begin."""
+    count = room[ROOM_NUM_OBJECTS]
+    return {le16(room, ROOM_OBJECT_TABLE + 2 * count + 2 * i)
+            for i in range(count)}
+
+
+def obim_extent(room, obim, width, height, has_mask, code_offsets=None):
+    """End offset of an object's image stream, or None if it is not one.
+
+    Many objects carry an obim offset that is not an image at all. Some point
+    straight at an object code block -- room 19 has ten of them, all reading
+    0x02E5, which is exactly where its first code block begins -- and others
+    point into the image area but at a stream whose shape does not match the
+    object's own rectangle, so decoding it walks off into the scripts. Room
+    12's object 389 is the clearest: 56x64 asks for eight rows of seven
+    tiles, and satisfying that consumes 0x02DA through 0x03E2, well past the
+    0x0325 where that room's code starts. It does not crash. It renders
+    script bytes as tile indices.
+
+    The engine has the same exposure and ScummVM before it -- both draw
+    whatever the offset points at -- but a *tool* must not offer those bytes
+    for editing. The picture would be nonsense, and worse, feeding it to the
+    palette solver would spend the room's four sub-palettes on colours no
+    real art uses.
+
+    So a stream counts as an image only if every run is non-empty, it ends
+    inside the resource, and it neither starts on nor runs across an object
+    code block. That last test is what makes this a statement about overlap
+    rather than about position, which matters because import_room.py appends
+    rewritten images to the end of the resource, past all the code -- a rule
+    phrased as "images live below the code" would call every edited object
+    invalid the moment it was read back.
+    """
+    if not obim:
+        return None
+    if code_offsets is None:
+        code_offsets = object_code_offsets(room)
+    if obim in code_offsets:
+        return None
+
+    tiles_w, tiles_h = width // 8, height // 8
+    if tiles_w <= 0 or tiles_h <= 0:
+        return None
+
+    pos = obim
+    for _ in range(tiles_h):
+        x = 0
+        while x < tiles_w:
+            if pos >= len(room):
+                return None
+            data = room[pos]
+            pos += 1
+            run = data & 0x7F
+            if run == 0:
+                return None
+            pos += run if data & 0x80 else 1
+            x += run
+
+    # One attribute byte per four patched quadrants, per quadrant row.
+    pos += (tiles_h // 2) * (-(-(tiles_w >> 1) // 4))
+    if has_mask:
+        if pos + 2 > len(room):
+            return None
+        pos += 4 + tiles_h * room[pos + 1]
+    if pos > len(room):
+        return None
+    if any(obim < offset < pos for offset in code_offsets):
+        return None
+    return pos
+
+
 def initial_object_states(source):
     """Per-global-object state nibble from the global data blob."""
     data = source.globdata()

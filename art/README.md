@@ -1,20 +1,17 @@
-# art/ -- PNG overrides for room graphics
+# art/ -- overrides for room graphics
 
-Drop edited PNGs here and `make` splices them into the game. This is how the
+Drop edited art here and `make` splices it into the game. This is how the
 pause/save screen (room 50) or any other room gets restyled from Photoshop.
 
 ## Workflow
 
 ```sh
-# 1. Get editable PNGs for a room (50 = the pause/save screen):
-python3 tools/export_room.py build/mmres.bin 50 --out art/
+# 1. Export the room as a layered PSD (50 = the pause/save screen):
+python3 tools/export_room.py build/mmres.bin 50 --psd --out art/
 
-# 2. Edit art/room50.png and/or art/room50-objNNN.png in Photoshop.
-#    Save as PNG (RGB is fine -- colours are snapped back automatically).
-#    Delete any exported file you did not change; missing files fall back
-#    to the original art.
+# 2. Edit art/room50.psd in Photoshop and save.
 
-# 3. Rebuild. The overrides are spliced into build/mmres.bin:
+# 3. Rebuild:
 make
 ```
 
@@ -23,33 +20,74 @@ After a build, **look at `build/art-preview/`**: `room-NN.png` (and
 `room-NN.txt` reports everything the importer had to do to your art to make
 it fit the hardware. `make assets` alone is enough to refresh the preview.
 
-## File naming
+## What the layers mean
+
+| Layer | Meaning |
+|---|---|
+| `background` | the room with no objects drawn on it |
+| `obj541`, `obj542`, ... | one object image each, at the position the game draws it |
+
+The names are what the importer matches on, so keep them. Anything else you
+add -- a scribble layer, a duplicate you renamed -- is merged into the
+background, which is usually what you want; the report lists what it took.
+
+Three things worth knowing:
+
+- **Hiding a layer means "leave this one alone."** It does not erase
+  anything. Hide the `objNNN` layers to see the background you are painting;
+  hide `background` to work on an object only. A hidden layer keeps its
+  original art in the game.
+- **Objects always draw on top**, whatever order the layers are in. That is
+  the hardware: an object image overwrites the background tiles rather than
+  blending with them.
+- **A hidden object still constrains the colours.** Its original art is
+  still in the game and still shares 16x16 blocks with the background, so
+  recolouring the background out from under a hidden object is the one way
+  to make the importer fight you. Recolour them together.
+
+Objects cannot be moved or resized -- position and size come from the room's
+object table, not the image. If a room has art sitting past its right edge
+the canvas is widened to fit it, with a guide marking where the room ends.
+
+## PNGs instead
+
+`--psd` is optional. Without it the same pixels come out as separate files,
+which is the way to go if you would rather not work in Photoshop:
 
 | File | Meaning |
 |---|---|
 | `roomNN.png` | room background, width x 128 (224 x 128 for room 50) |
-| `roomNN-objNNN.png` | one object image (e.g. the pause menu's buttons), position and size fixed |
+| `roomNN-objNNN.png` | one object image |
 | `roomNN-composed.png` | exported reference of the full screen; ignored on import |
+
+Delete the files you did not change; missing ones fall back to the original
+art. Don't mix the two forms for one room -- a `roomNN.psd` next to
+`roomNN.png` is an error rather than a guess about which you meant.
 
 ## Hardware constraints (auto-fixed, reported)
 
 - Colours must come from the NES's fixed 64-colour palette; anything else is
   snapped to the nearest entry.
 - Each 16x16-pixel block uses one of four 4-colour sub-palettes, shared by
-  the whole room (background and objects together). The importer solves the
-  assignment; if the art needs more than four 4-colour sets, the nearest
-  colours are merged and the report says which blocks lost what.
+  the whole room (background and objects together). Guides in the PSD show
+  that grid. The importer solves the assignment; if the art needs more than
+  four 4-colour sets, the nearest colours are merged and the report says
+  which blocks lost what.
 - The room is built from 8x8 tiles: at most 256 distinct tiles including the
   98 shared base tiles (text glyphs live there and are never evicted). Art
-  too detailed to fit is a build error with the counts.
-- Objects keep their position and size; only pixels are editable. Objects
-  one tile-row tall (e.g. pause-menu buttons 541/545) cannot carry their own
-  sub-palette, so their colours must fit the background's palette for those
-  blocks -- and taller objects have the same tie on any row or column their
-  attribute patch cannot reach (odd-aligned edges). Practical rule: when
-  recolouring a shared colour, recolour it in the background *and* every
-  object PNG that shows it, or the importer will have to merge colours and
-  the report will say so.
+  too detailed to fit is a build error with the counts. Recolouring is free
+  -- it costs no tiles at all -- while redrawing shapes is what spends them.
+- Objects one tile-row tall (e.g. pause-menu buttons 541/545) cannot carry
+  their own sub-palette, and taller ones cannot on any row or column their
+  attribute patch does not reach. Where that bites, their colours have to
+  fit the background's palette for those blocks.
+
+Photoshop features that live outside the pixels -- layer effects like drop
+shadows, and adjustment layers -- are reported and *not* applied, because
+the file records them as parameters for Photoshop to draw rather than as
+image data. Rasterize or merge them before saving. 16-bit, Indexed and CMYK
+documents are refused by name with the menu command that converts them back.
 
 Everything you do not override round-trips byte-identically --
-`./scripts/check-art.sh` proves that across all 54 rooms.
+`./scripts/check-art.sh` proves that across all 54 rooms, through both the
+PNG and the PSD path.

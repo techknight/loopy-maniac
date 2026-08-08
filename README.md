@@ -823,7 +823,8 @@ python3 tools/dump_rooms.py  <rom> build/rooms                 # render all 54 r
 python3 tools/dump_rooms.py  --archive build/mmres.bin build/rooms   # same, from the archive
 python3 tools/gen_tables.py  <extract_mm_nes.cpp> tools/nesrom_tables.py
 
-python3 tools/export_room.py build/mmres.bin 50 --out art/     # editable PNGs of a room
+python3 tools/export_room.py build/mmres.bin 50 --psd --out art/  # a room as a layered PSD
+python3 tools/export_room.py build/mmres.bin 50 --out art/     # ...or as flat PNGs
 python3 tools/import_room.py build/mmres.bin --art-dir art     # validate + preview edits
 # ...then plain `make` splices art/ overrides in; see art/README.md
 

@@ -60,8 +60,9 @@ from dump_rooms import (
     parse_room_objects,
     write_png,
 )
-from export_room import exportable_objects
+from export_room import canvas_width, exportable_objects
 from nes_palette import NES_BLACK, NES_NTSC_RGB
+from psd import PSDError, read_psd
 
 MAX_TILES = 256
 # Glyph escape tiles: charset codes 0x85/0x88 map into the room-tile region,
@@ -72,6 +73,12 @@ RESERVED_TILES = (126, 127)
 
 class ImportError_(Exception):
     pass
+
+
+def image_key(od):
+    """What makes two objects the same picture: the same bytes, read the
+    same way. Matches the grouping in export_room.exportable_objects."""
+    return (od["obim"], od["w"], od["h"])
 
 
 # ---------------------------------------------------------------------------
@@ -277,6 +284,141 @@ def load_art_png(path):
 
 
 # ---------------------------------------------------------------------------
+# Layered PSD input
+#
+# One document holds the whole room, so which layer is which is decided by
+# name: objNNN is that object's image, and everything else visible is part
+# of the background. Two rules follow from the hardware rather than from
+# taste. Objects are always composited last, whatever the layer order,
+# because on the console an object image overwrites the background tiles
+# rather than blending with them. And a hidden objNNN layer means "leave
+# that object alone" rather than "erase it" -- hiding the highlights to see
+# the plain menu underneath is the obvious way to work, and it must not
+# quietly overwrite four buttons with whatever was behind them.
+# ---------------------------------------------------------------------------
+
+_RE_OBJ_LAYER = re.compile(r"^obj\s*0*(\d{1,3})$", re.I)
+
+
+def _blit(canvas, cw, ch, layer):
+    """Alpha-composite one layer onto a flat RGB canvas, clipped."""
+    if layer.width <= 0 or layer.height <= 0:
+        return
+    for y in range(layer.height):
+        dy = layer.top + y
+        if dy < 0 or dy >= ch:
+            continue
+        x0 = max(0, -layer.left)
+        x1 = min(layer.width, cw - layer.left)
+        if x0 >= x1:
+            continue
+        src = (y * layer.width + x0) * 4
+        alpha = layer.rgba[src + 3:src + (x1 - x0) * 4:4]
+        dst = (dy * cw + layer.left + x0) * 3
+        if alpha.count(255) == len(alpha):
+            row = bytearray()
+            for i in range(x0, x1):
+                s = (y * layer.width + i) * 4
+                row += layer.rgba[s:s + 3]
+            canvas[dst:dst + len(row)] = row
+            continue
+        for i in range(x0, x1):
+            s = (y * layer.width + i) * 4
+            a = layer.rgba[s + 3]
+            if not a:
+                continue
+            d = dst + (i - x0) * 3
+            if a == 255:
+                canvas[d:d + 3] = layer.rgba[s:s + 3]
+            else:
+                for c in range(3):
+                    canvas[d + c] = (layer.rgba[s + c] * a
+                                     + canvas[d + c] * (255 - a) + 127) // 255
+
+
+def _canvas_rect(canvas, cw, x, y, w, h):
+    """Read back a rectangle as rows of NES indices; also counts snapping."""
+    rows = []
+    snapped = 0
+    for row_y in range(y, y + h):
+        row = bytearray(w)
+        base = (row_y * cw + x) * 3
+        for i in range(w):
+            rgb = (canvas[base + i * 3], canvas[base + i * 3 + 1],
+                   canvas[base + i * 3 + 2])
+            if rgb not in _CANON:
+                snapped += 1
+            row[i] = nearest_nes(rgb)
+        rows.append(row)
+    return rows, snapped
+
+
+def load_psd_art(path, gfx, room, editable, width_px):
+    """-> ({"bg": rows, obj_nr: rows}, pixels snapped, warnings)."""
+    try:
+        width, height, layers, warnings = read_psd(path)
+    except PSDError as e:
+        raise ImportError_(str(e))
+
+    canvas_w = canvas_width(width_px, editable)
+    if (width, height) != (canvas_w, 128):
+        raise ImportError_(
+            "%s: the canvas is %d x %d, expected %d x 128. Re-export the "
+            "room rather than resizing -- every object's position and size "
+            "is fixed by the game." % (path, width, height, canvas_w))
+
+    # The base is the room with no objects patched in, which is what the
+    # background layer was exported from and what an erased pixel reveals.
+    canvas = bytearray()
+    for row in gfx.pixel_rect(0, 0, canvas_w, 128, composed=False):
+        for index in row:
+            canvas += bytes(NES_NTSC_RGB[index])
+
+    obj_layers = {}
+    background_layers = []
+    for layer in layers:
+        match = _RE_OBJ_LAYER.match(layer.name.strip())
+        if match:
+            obj_layers[int(match.group(1))] = layer
+        elif layer.visible:
+            background_layers.append(layer)
+            if "obj" in layer.name.lower():
+                warnings.append(
+                    "layer %r is not named objNNN, so it was treated as part "
+                    "of the background -- rename it if it was meant to be an "
+                    "object image" % layer.name)
+
+    for layer in background_layers:
+        _blit(canvas, canvas_w, 128, layer)
+
+    art = {}
+    snapped = 0
+    if background_layers:
+        rows, count = _canvas_rect(canvas, canvas_w, 0, 0, width_px, 128)
+        art["bg"] = rows
+        snapped += count
+
+    for od in editable:
+        layer = obj_layers.get(od["obj_nr"])
+        if layer is None or not layer.visible:
+            continue
+        composed = bytearray(canvas)
+        _blit(composed, canvas_w, 128, layer)
+        rows, count = _canvas_rect(composed, canvas_w, od["x"], od["y"],
+                                   od["w"], od["h"])
+        art[od["obj_nr"]] = rows
+        snapped += count
+
+    unused = sorted(set(obj_layers) - {od["obj_nr"] for od in editable})
+    if unused:
+        warnings.append(
+            "no editable object %s in this room; those layers were ignored"
+            % ", ".join(str(n) for n in unused))
+
+    return art, snapped, warnings
+
+
+# ---------------------------------------------------------------------------
 # RLE encoding (the inverse of rle_expand / decodeNESGfx)
 #
 # Command byte: 0x80|n = n literal bytes follow; n = one byte follows,
@@ -412,7 +554,7 @@ def encode_tile(pixels, palette, subpal):
 
 
 class RoomImport:
-    def __init__(self, source, num, bg_path, obj_paths):
+    def __init__(self, source, num, bg_path, obj_paths, psd_path=None):
         self.source = source
         self.num = num
         self.room = source.room(num)
@@ -432,13 +574,25 @@ class RoomImport:
         self.tileset = self.gfx.tileset
 
         self.objs = parse_room_objects(self.room)
-        self.editable = exportable_objects(self.objs)
+        self.editable = exportable_objects(self.objs, self.room,
+                                           self.gfx.has_mask)
         editable_nrs = {od["obj_nr"] for od in self.editable}
         for nr in obj_paths:
             if nr not in editable_nrs:
                 raise ImportError_(
                     "room %d has no editable object %d (has: %s)"
                     % (num, nr, ", ".join(str(o["obj_nr"]) for o in self.editable)))
+
+        self.psd_art = {}
+        if psd_path:
+            self.psd_art, snapped, warnings = load_psd_art(
+                psd_path, self.gfx, self.room, self.editable, self.width_px)
+            self.snapped += snapped
+            for warning in warnings:
+                self.report.append(warning)
+            if snapped:
+                self.report.append(
+                    "%d pixels snapped to the NES palette" % snapped)
 
         self._load_background(bg_path)
         self._load_objects(obj_paths)
@@ -447,7 +601,9 @@ class RoomImport:
     # -- input -------------------------------------------------------------
 
     def _load_background(self, path):
-        if path:
+        if "bg" in self.psd_art:
+            self.bg = canon_rows(self.psd_art["bg"])
+        elif path:
             w, h, rows, snapped = load_art_png(path)
             if (w, h) != (self.width_px, 128):
                 raise ImportError_(
@@ -469,6 +625,10 @@ class RoomImport:
         self.obj_art = {}
         for od in self.editable:
             path = obj_paths.get(od["obj_nr"])
+            if od["obj_nr"] in self.psd_art:
+                self.obj_art[od["obj_nr"]] = canon_rows(
+                    self.psd_art[od["obj_nr"]])
+                continue
             if path:
                 w, h, rows, snapped = load_art_png(path)
                 if (w, h) != (od["w"], od["h"]):
@@ -911,6 +1071,10 @@ class RoomImport:
                           for t in range(ROOM_TILE_ROWS)))
         attr_changed = not self._attrs_equal()
 
+        # Keyed by the whole image identity, not just the offset. Several
+        # objects can start at the same offset and read different amounts of
+        # it, and rewriting one of those must not repoint the others at a
+        # stream shaped for a rectangle that is not theirs.
         obim_new = {}
         for od in self.editable:
             nr = od["obj_nr"]
@@ -918,7 +1082,7 @@ class RoomImport:
                     all(self.assign[(nr, q)] == v
                         for q, v in self.orig_obj_patch[nr].items())):
                 continue
-            obim_new[od["obim"]] = self._encode_obim(od)
+            obim_new[image_key(od)] = self._encode_obim(od)
 
         self.bg_changed = bg_changed
         self.attr_changed = attr_changed
@@ -943,7 +1107,7 @@ class RoomImport:
         obim_new = dict(self.obim_new)
         if force:
             for od in self.editable:
-                obim_new.setdefault(od["obim"], self._encode_obim(od))
+                obim_new.setdefault(image_key(od), self._encode_obim(od))
         if not (bg_changed or attr_changed or obim_new or tileset_changed):
             return self.room
 
@@ -964,11 +1128,12 @@ class RoomImport:
 
         placed = {}
         for i, od in enumerate(self.objs):
-            if od["obim"] in obim_new:
-                if od["obim"] not in placed:
-                    placed[od["obim"]] = len(out)
-                    out += obim_new[od["obim"]]
-                put16(ROOM_OBJECT_TABLE + 2 * i, placed[od["obim"]])
+            key = image_key(od)
+            if key in obim_new:
+                if key not in placed:
+                    placed[key] = len(out)
+                    out += obim_new[key]
+                put16(ROOM_OBJECT_TABLE + 2 * i, placed[key])
 
         if len(out) > 0xFFFF:
             raise ImportError_("room %d: spliced resource exceeds 64 KB" % self.num)
@@ -987,30 +1152,45 @@ def _colour_name(idx):
 
 _RE_BG = re.compile(r"^room(\d{1,2})\.png$")
 _RE_OBJ = re.compile(r"^room(\d{1,2})-obj(\d{1,3})\.png$")
+_RE_PSD = re.compile(r"^room(\d{1,2})\.psd$", re.I)
 _RE_IGNORE = re.compile(r"^room\d{1,2}-(composed|preview)\.png$|^README")
 
 
 def scan_art_dir(art_dir):
-    """-> ({room: {"bg": path|None, "objs": {nr: path}}}, warnings)"""
+    """-> ({room: {"bg": ..., "objs": {...}, "psd": ...}}, warnings)"""
     overrides = {}
     warnings = []
     if not art_dir or not os.path.isdir(art_dir):
         return overrides, warnings
+
+    def slot(num):
+        return overrides.setdefault(
+            int(num), {"bg": None, "objs": {}, "psd": None})
+
     for name in sorted(os.listdir(art_dir)):
         path = os.path.join(art_dir, name)
-        m = _RE_BG.match(name)
-        if m:
-            overrides.setdefault(int(m.group(1)), {"bg": None, "objs": {}})
-            overrides[int(m.group(1))]["bg"] = path
+        match = _RE_PSD.match(name)
+        if match:
+            slot(match.group(1))["psd"] = path
             continue
-        m = _RE_OBJ.match(name)
-        if m:
-            overrides.setdefault(int(m.group(1)), {"bg": None, "objs": {}})
-            overrides[int(m.group(1))]["objs"][int(m.group(2))] = path
+        match = _RE_BG.match(name)
+        if match:
+            slot(match.group(1))["bg"] = path
+            continue
+        match = _RE_OBJ.match(name)
+        if match:
+            slot(match.group(1))["objs"][int(match.group(2))] = path
             continue
         if not _RE_IGNORE.match(name):
-            warnings.append("ignoring %s (expected roomNN.png or "
-                            "roomNN-objNNN.png)" % name)
+            warnings.append("ignoring %s (expected roomNN.psd, roomNN.png "
+                            "or roomNN-objNNN.png)" % name)
+
+    for num, files in sorted(overrides.items()):
+        if files["psd"] and (files["bg"] or files["objs"]):
+            raise ImportError_(
+                "room %d has both a PSD and PNG overrides. Keep one: the "
+                "PSD holds the same layers the PNGs do, and there is no "
+                "sane order to apply them in." % num)
     return overrides, warnings
 
 
@@ -1080,7 +1260,8 @@ def apply_overrides(art_dir, rooms, bg_tables, base_tiles,
         tileset = room_tileset(rooms[num])
         shared = len(tileset_users.get(tileset, [])) > 1
 
-        ri = RoomImport(source, num, files["bg"], files["objs"])
+        ri = RoomImport(source, num, files["bg"], files["objs"],
+                        files.get("psd"))
         try:
             ri.run()
         except ImportError_:
@@ -1131,7 +1312,7 @@ def write_previews(source, num, files, ri, preview_dir):
               gfx.pixel_rows(), NES_NTSC_RGB)
 
     objs = parse_room_objects(room)
-    for od in exportable_objects(objs):
+    for od in exportable_objects(objs, room, gfx.has_mask):
         gfx.reset_objects()
         gfx.decode_object(room, od["obim"], od["x"] // 8, od["y"],
                           od["w"], od["h"])
