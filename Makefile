@@ -157,9 +157,14 @@ LDFLAGS += $(SIZEDEFS) -Wl,-T $(LDSCRIPT)
 # picolibc -- this toolchain's picolibc printf silently drops %s.
 LIBS = -lc
 
-.PHONY: all clean rom assets dump ramtext-check
+.PHONY: all clean rom assets dump ramtext-check FORCE
 
 all: rom
+
+# An empty target for rules that must run their recipe every time and decide
+# for themselves whether the output really changed. Used by the art stamp
+# below and by the autopilot step table further down.
+FORCE:
 
 rom: $(ROM) $(ROMSWP)
 
@@ -169,12 +174,26 @@ assets: $(MMRES)
 # missing, the wrong size, iNES-headered, or the wrong region.
 #
 # Art overrides in art/ -- a layered roomNN.psd, or PNGs (see art/README.md
-# and tools/import_room.py) -- are spliced in automatically; the wildcard
-# dependencies retrigger extraction when one changes. Note make cannot see a
-# *deleted* override -- run `make assets` by hand after removing one.
+# and tools/import_room.py) -- are spliced in automatically.
+#
+# The wildcards below cover editing and adding. Deleting needs the stamp
+# file, because make cannot see a file that is no longer there: a vanished
+# wildcard entry simply stops being a prerequisite, which leaves the archive
+# newer than everything left and the deleted override still baked into it.
+# Removing your art and rebuilding would then appear to do nothing, which is
+# the worst possible moment for a build system to be clever. So the list of
+# override files is itself a prerequisite, rewritten only when it changes.
+ART_FILES := $(wildcard art/*.png) $(wildcard art/*.psd)
+ART_LIST  := $(BUILD)/art.list
+
+$(ART_LIST): FORCE
+	@mkdir -p $(BUILD)
+	@printf '%s\n' $(ART_FILES) > $@.tmp
+	@if cmp -s $@.tmp $@; then rm -f $@.tmp; else mv $@.tmp $@; fi
+
 $(MMRES): tools/extract_nes.py tools/nesrom_tables.py tools/nes_palette.py \
           tools/import_room.py tools/export_room.py tools/dump_rooms.py \
-          tools/psd.py $(wildcard art/*.png) $(wildcard art/*.psd)
+          tools/psd.py $(ART_LIST) $(ART_FILES)
 	@if [ ! -f "$(NESROM)" ]; then \
 		echo "ERROR: game ROM not found: $(NESROM)"; \
 		echo "Supply your own headerless 256 KB PRG dump of Maniac Mansion (USA):"; \
@@ -207,9 +226,6 @@ ifneq ($(AUTOPILOT),)
 # the new one. Regenerating always costs a fraction of a second, and the
 # compare keeps the timestamp still when the output has not changed, so this
 # does not drag the whole build along with it.
-.PHONY: FORCE
-FORCE:
-
 $(APSTEPS): $(AUTOPILOT) ./mmhost FORCE
 	@mkdir -p $(BUILD)
 	@./mmhost --replay $(AUTOPILOT) --emit-steps $@.tmp

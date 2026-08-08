@@ -20,6 +20,49 @@ After a build, **look at `build/art-preview/`**: `room-NN.png` (and
 `room-NN.txt` reports everything the importer had to do to your art to make
 it fit the hardware. `make assets` alone is enough to refresh the preview.
 
+## Getting back to the original
+
+**Nothing in here can damage the game's art.** The NES ROM is the only source
+of the original graphics, it is opened read-only, and every build re-extracts
+from it and then applies whatever is in this directory on top. The one thing
+that can be lost is your own work on the files here, so those are what to
+keep a copy of.
+
+To throw away an edit, delete the file and rebuild:
+
+```sh
+rm art/room50.psd
+make            # or: make assets, if you only want the archive back
+```
+
+That really does restore the original, byte for byte -- the build tracks the
+*list* of files here as well as their contents, so a deletion retriggers
+extraction the same way an edit does.
+
+Smaller undos, in increasing order of bluntness:
+
+- **One object image**: switch that layer off. Hidden means "leave this
+  alone", so its original art goes back into the game.
+- **One room**: delete its file here, as above.
+- **Everything**: delete every file here except this README.
+
+### Getting a clean copy of the original art to work from
+
+There is one trap worth knowing. `export_room.py` reads a *built archive*,
+so once you have built with an override, exporting that room again hands
+back your own edited art rather than the original. To get a genuinely clean
+copy, extract an archive with no overrides applied and export from that:
+
+```sh
+python3 tools/extract_nes.py "../nes/Maniac Mansion (USA).unh" \
+        --archive /tmp/pristine.bin
+python3 tools/export_room.py /tmp/pristine.bin 50 --psd --out /tmp/clean
+```
+
+`/tmp/clean/room50.psd` is then the untouched original, whatever is in this
+directory. Copy it over your working file, or open both and pull a layer
+across.
+
 ## What the layers mean
 
 | Layer | Meaning |
