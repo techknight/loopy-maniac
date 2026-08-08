@@ -1371,10 +1371,23 @@ a hypothesis; a kid nobody has looked at is one too.
 Room 50 sat on the unvisited list next to room 53 as "not looked at", and
 looking at them took one grep each. Room 53 no script in the game loads: it
 is an alternate title screen, the logo over seven kid portraits, and it can
-stay unvisited forever because there is nothing to visit it with. Room 50 is
-the game's own save screen -- the "hold the reset button" warning and a
-four-entry menu -- run by script 163, which is started by nothing in the
-bytecode either. What starts it is a *key*: Start posts key 16 into script
+stay unvisited forever because there is nothing to visit it with.
+
+Worth stating why, because "nothing loads it" reads like a trigger someone
+has yet to find, and an afternoon can go into looking for one. There is no
+trigger. Room 53 is an early version of the character select that was left
+in the cartridge when the finished one replaced it -- The Cutting Room Floor
+catalogues it under Early Character Select:
+
+  https://tcrf.net/Maniac_Mansion_(NES,_USA)#Early_Character_Select
+
+Dead data, not a gap in the map. It is still perfectly editable, mind:
+`tools/export_room.py` reads the archive rather than the game, so room 53
+exports like any other. You simply cannot get the result on screen.
+
+Room 50 is the game's own save screen -- the "hold the reset button" warning
+and a four-entry menu -- run by script 163, which is started by nothing in
+the bytecode either. What starts it is a *key*: Start posts key 16 into script
 4, the game's own dispatcher, and both the cartridge's Start button in
 `platform/lp_main.c` and the replay step added for the purpose -- `start` --
 do exactly that: write VAR[39], run the input script with click area 4.
