@@ -24,17 +24,41 @@ ROMSIZE   = 4M
 # Your own dump of the game. Verified by MD5 and CRC32 at extraction time.
 NESROM ?= ../nes/Maniac Mansion (USA).unh
 
-# SuperH cross-compiler, from the Wonderful Toolchain. Override if installed
-# elsewhere, e.g. into your home directory when root was not available:
+# SuperH cross-compiler, from the Wonderful Toolchain.
 #
-#   make WONDERFUL_TOOLCHAIN=$HOME/wonderful
+# /opt/wonderful is where the installer puts it, but installing without root
+# routinely lands it in a home directory instead, so look there as well
+# before settling on the default. Getting this wrong used to surface as a
+# bare `Error 127` from make with no indication of what was missing, several
+# lines after the asset pipeline had already run and succeeded.
+#
+# Override explicitly if it is somewhere else again:
+#
+#   make WONDERFUL_TOOLCHAIN=/path/to/wonderful
 #
 # Also required: python3 (asset pipeline, ROM checksum) and dd.
-WONDERFUL_TOOLCHAIN ?= /opt/wonderful
+WONDERFUL_SEARCH := /opt/wonderful $(HOME)/wonderful
+WONDERFUL_FOUND  := $(firstword $(foreach dir,$(WONDERFUL_SEARCH),\
+                      $(if $(wildcard $(dir)/toolchain/gcc-sh-elf/bin/sh-elf-gcc),$(dir))))
+WONDERFUL_TOOLCHAIN ?= $(if $(WONDERFUL_FOUND),$(WONDERFUL_FOUND),/opt/wonderful)
 TOOLBIN ?= $(WONDERFUL_TOOLCHAIN)/toolchain/gcc-sh-elf/bin/
 PREFIX  ?= sh-elf-
 CC  = $(TOOLBIN)$(PREFIX)gcc
 OBJ = $(TOOLBIN)$(PREFIX)objcopy
+
+# Say so up front rather than partway through a build, and only for goals
+# that actually need to compile -- `make assets` is the art pipeline and
+# wants nothing but python3.
+TOOLCHAIN_GOALS := $(filter-out assets clean distclean dump,$(or $(MAKECMDGOALS),all))
+ifneq ($(TOOLCHAIN_GOALS),)
+ifeq ($(wildcard $(CC)),)
+$(error No SuperH cross-compiler at $(CC). \
+Install the Wonderful Toolchain's gcc-sh-elf, or point at it with \
+`make WONDERFUL_TOOLCHAIN=/path/to/wonderful`. \
+Searched: $(WONDERFUL_SEARCH). \
+(`make assets` needs only python3, if the art pipeline is all you want.))
+endif
+endif
 
 PYTHON ?= /usr/bin/env python3
 FIXROM  = $(PYTHON) ./tools/fixrom.py
