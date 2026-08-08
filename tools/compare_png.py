@@ -91,9 +91,17 @@ def compare(a_path, b_path):
 
 def main():
     if len(sys.argv) != 3:
-        raise SystemExit("usage: compare_png.py <dir-a> <dir-b>")
+        raise SystemExit("usage: compare_png.py <dir-a|file-a> <dir-b|file-b>")
 
     a_dir, b_dir = sys.argv[1], sys.argv[2]
+
+    # Two files compare directly -- check-gfx.sh uses this for art previews.
+    if os.path.isfile(a_dir):
+        result = compare(a_dir, b_dir)
+        if result is not None:
+            print("  DIFFERS %s vs %s: %s" % (a_dir, b_dir, result))
+            return 1
+        return 0
     names = sorted(n for n in os.listdir(a_dir) if n.endswith(".png"))
 
     same = 0

@@ -16,9 +16,20 @@
 # it wrong on an SH-1 behind a DMA blit.
 #
 #   python3 tools/dump_rooms.py "nes/Maniac Mansion (USA).unh" build/rooms
+#   python3 tools/dump_rooms.py --archive build/mmres.bin build/rooms
+#
+# The two modes render from different stores of the same data: the ROM mode
+# decodes tilesets itself, the archive mode reads the pre-decoded pattern
+# tables out of build/mmres.bin exactly as the cartridge does. With no art
+# overrides applied they are pixel-identical; with overrides only the archive
+# knows the truth, which is why check-gfx.sh renders from it.
 #
 # The C port in src/gfx_nes.c must produce identical output; test/golden holds
 # the PNGs it is checked against.
+#
+# This file doubles as the shared room-graphics library for export_room.py and
+# import_room.py: RomSource/ArchiveSource, NESGfx (including the object-image
+# decoder), parse_room_objects and write_png are all importable.
 
 import os
 import struct
@@ -27,7 +38,6 @@ import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from extract_nes import check_rom, decode_nes_tile_data, extract
 from nes_palette import NES_NTSC_RGB
 
 # Costume resource numbers, mirroring ScummVM's overloaded costume space.
@@ -39,9 +49,34 @@ NAMETABLE_COLS = 64
 # Every room leaves a two-tile gap at each edge of the nametable.
 NAMETABLE_GAP = 2
 
+PATTERN_TABLE_SIZE = 4096
+
+# Room header offsets (see src/object.c and src/gfx_nes.c).
+ROOM_WIDTH_OFFS = 0x04
+ROOM_GFX_PTR = 0x0A
+ROOM_ATTR_PTR = 0x0C
+ROOM_MASK_PTR = 0x0E
+ROOM_NUM_OBJECTS = 0x14
+ROOM_OBJECT_TABLE = 28
+OBCD_HEADER_BIAS = 2
+
+# Intrinsic state bit, from src/vm/vars.h -- an object is drawn when set.
+OBJ_STATE_INTRINSIC = 8
+OWNER_MASK = 0x0F
+STATE_SHL = 4
+
 
 def le16(data, offset):
     return data[offset] | (data[offset + 1] << 8)
+
+
+def be16(data, offset):
+    return (data[offset] << 8) | data[offset + 1]
+
+
+def be32(data, offset):
+    return ((data[offset] << 24) | (data[offset + 1] << 16)
+            | (data[offset + 2] << 8) | data[offset + 3])
 
 
 def rle_expand(src, pos, count, out, out_offset):
@@ -63,19 +98,160 @@ def rle_expand(src, pos, count, out, out_offset):
     return pos
 
 
+# ---------------------------------------------------------------------------
+# Resource sources
+#
+# The renderer only needs three things: a room resource, the pre-merged
+# pattern table for a tileset, and the global object-state blob. The ROM
+# source decodes tilesets itself; the archive source reads what
+# extract_nes.py already baked, which is what the cartridge sees.
+# ---------------------------------------------------------------------------
+
+
+class RomSource:
+    """Rooms and tilesets straight from the NES PRG image."""
+
+    def __init__(self, rom):
+        from extract_nes import decode_nes_tile_data, extract
+
+        self._extract = extract
+        self._decode_tiles = decode_nes_tile_data
+        self.rom = rom
+
+        base_res = extract(rom, "res_roomgfx", 0)  # costume resource 37
+        self.base_tiles = base_res[2]
+        self._base_table = bytearray(PATTERN_TABLE_SIZE)
+        decode_nes_tile_data(base_res, self._base_table, 0)
+        self._tables = {}
+
+    def num_rooms(self):
+        return 55
+
+    def room(self, num):
+        data = self._extract(self.rom, "res_rooms", num)
+        return data if len(data) >= 0x10 else None
+
+    def pattern_table(self, tileset):
+        if tileset not in self._tables:
+            table = bytearray(self._base_table)
+            self._decode_tiles(
+                self._extract(self.rom, "res_roomgfx", tileset),
+                table, self.base_tiles * 16,
+            )
+            self._tables[tileset] = bytes(table)
+        return self._tables[tileset]
+
+    def num_pattern_tables(self):
+        return 40
+
+    def globdata(self):
+        return self._extract(self.rom, "res_globdata", 0)
+
+
+class ArchiveSource:
+    """Rooms and tilesets from a built mmres.bin cartridge archive.
+
+    Parses the MMN1 header exactly as platform/lp_res.c does; offsets are
+    relative to the archive base and everything in the header is big-endian.
+    """
+
+    def __init__(self, data):
+        if data[0:4] != b"MMN1":
+            raise ValueError("not an MMN1 archive")
+        if be32(data, 0x04) != 3:
+            raise ValueError("archive version %d, expected 3" % be32(data, 0x04))
+        self.data = data
+        self._rooms = (be32(data, 0x14), be16(data, 0x3C))
+        self._bgpat = (be32(data, 0x24), be16(data, 0x44))
+        self._globdata = (be32(data, 0x2C), be32(data, 0x30))
+        self.base_tiles = be16(data, 0x48)
+
+    @classmethod
+    def from_file(cls, path):
+        with open(path, "rb") as f:
+            return cls(f.read())
+
+    def _lookup(self, dir_ref, index):
+        table, count = dir_ref
+        if index < 0 or index >= count:
+            return None
+        offset = be32(self.data, table + index * 8)
+        length = be32(self.data, table + index * 8 + 4)
+        if not length:
+            return None
+        return self.data[offset:offset + length]
+
+    def num_rooms(self):
+        return self._rooms[1]
+
+    def room(self, num):
+        data = self._lookup(self._rooms, num)
+        return data if data is not None and len(data) >= 0x10 else None
+
+    def pattern_table(self, tileset):
+        return self._lookup(self._bgpat, tileset)
+
+    def num_pattern_tables(self):
+        return self._bgpat[1]
+
+    def globdata(self):
+        offset, length = self._globdata
+        return self.data[offset:offset + length] if length else b""
+
+
+# ---------------------------------------------------------------------------
+# Room objects
+# ---------------------------------------------------------------------------
+
+
+def parse_room_objects(room):
+    """Decode every object header in a room resource.
+
+    Mirrors reset_room_objects()/reset_room_object() in src/object.c: the
+    object table at offset 28 is numObjects LE16 image offsets followed by
+    numObjects LE16 code offsets, and the code header sits two bytes before
+    the recorded offset. Positions and sizes are returned in pixels.
+    """
+    count = room[ROOM_NUM_OBJECTS]
+    objs = []
+    for i in range(count):
+        obim = le16(room, ROOM_OBJECT_TABLE + 2 * i)
+        obcd = le16(room, ROOM_OBJECT_TABLE + 2 * count + 2 * i)
+        p = obcd - OBCD_HEADER_BIAS
+        objs.append({
+            "index": i + 1,
+            "obj_nr": le16(room, p + 6),
+            "x": room[p + 9] * 8,
+            "y": (room[p + 10] & 0x7F) * 8,
+            "parentstate": 8 if room[p + 10] & 0x80 else 0,
+            "w": room[p + 11] * 8,
+            "parent": room[p + 12],
+            "h": room[p + 15] & 0xF8,
+            "obim": obim,
+            "obcd": obcd,
+        })
+    return objs
+
+
+def initial_object_states(source):
+    """Per-global-object state nibble from the global data blob."""
+    data = source.globdata()
+    return [b >> STATE_SHL for b in data]
+
+
 class NESGfx:
     """Holds the decoded per-room graphics state, mirroring GdiNES::_NES."""
 
-    def __init__(self, rom):
-        self.rom = rom
-        self.pat_table = bytearray(4096)  # _NESPatTable[1], background/text
-
-        base_tiles = extract(rom, "res_roomgfx", 0)  # costume resource 37
-        self.base_tiles = base_tiles[2]
-        decode_nes_tile_data(base_tiles, self.pat_table, 0)
+    def __init__(self, source):
+        self.source = source
+        self.base_tiles = source.base_tiles
+        self.pat = None
+        self.tileset = -1
 
         self.nametable = [bytearray(NAMETABLE_COLS) for _ in range(ROOM_TILE_ROWS)]
         self.attributes = bytearray(64)
+        self.nametable_obj = [bytearray(NAMETABLE_COLS) for _ in range(ROOM_TILE_ROWS)]
+        self.attributes_obj = bytearray(64)
         self.masktable = [bytearray(8) for _ in range(ROOM_TILE_ROWS)]
         self.palette = bytearray(16)
         self.has_mask = False
@@ -84,16 +260,18 @@ class NESGfx:
 
     def decode_room(self, room):
         """Transcribed from GdiNES::decodeNESGfx()."""
-        gpos = le16(room, 0x0A)
+        gpos = le16(room, ROOM_GFX_PTR)
         tileset = room[gpos]
         gpos += 1
-        self.width = le16(room, 0x04)
+        self.width = le16(room, ROOM_WIDTH_OFFS)
+        self.tileset = tileset
 
         # Narrow rooms are centred, leaving a wider gap at each edge.
         self.start_strip = (32 - self.width) >> 1 if self.width < 32 else 0
 
-        gfx = extract(self.rom, "res_roomgfx", tileset)  # costume 37 + tileset
-        decode_nes_tile_data(gfx, self.pat_table, self.base_tiles * 16)
+        self.pat = self.source.pattern_table(tileset)
+        if self.pat is None:
+            raise ValueError("missing background tileset %d" % tileset)
 
         for i in range(16):
             self.palette[i] = room[gpos]
@@ -106,7 +284,7 @@ class NESGfx:
             nt[self.width + 2] = nt[self.width + 3] = 0
 
         # Attributes: 64 entries, but 28-tile-wide rooms skip 8 every 8.
-        apos = le16(room, 0x0C)
+        apos = le16(room, ROOM_ATTR_PTR)
         n = 0
         while n < 64:
             data = room[apos]
@@ -124,27 +302,136 @@ class NESGfx:
             if not (data & 0x80):
                 apos += 1
 
-        mpos = le16(room, 0x0E)
+        mpos = le16(room, ROOM_MASK_PTR)
         mask = room[mpos]
         mpos += 1
         self.has_mask = mask != 0
-        if not self.has_mask:
+        if self.has_mask:
+            mwidth = room[mpos]
+            mpos += 1
+            for row in range(ROOM_TILE_ROWS):
+                mpos = rle_expand(room, mpos, mwidth, self.masktable[row], 0)
+        else:
             for row in self.masktable:
                 for i in range(8):
                     row[i] = 0
-            return
-        mwidth = room[mpos]
-        mpos += 1
-        for row in range(ROOM_TILE_ROWS):
-            mpos = rle_expand(room, mpos, mwidth, self.masktable[row], 0)
 
-    def pixel_rows(self):
+        self.reset_objects()
+
+    def reset_objects(self):
+        """Restore the composed tables to the pristine room."""
+        for row in range(ROOM_TILE_ROWS):
+            self.nametable_obj[row][:] = self.nametable[row]
+        self.attributes_obj[:] = self.attributes
+
+    def decode_object(self, room, obim, xpos, ypos, width, height):
+        """Patch one object image into the composed tables.
+
+        A transcription of mm_gfx_decode_object() in src/gfx_nes.c: xpos is
+        in tiles, ypos/width/height in pixels. The trailing mask section (in
+        masked rooms) is not consumed -- each obim is addressed by its own
+        offset, so nothing here depends on stopping at the stream's end.
+        """
+        pos = obim
+        width //= 8
+        ypos //= 8
+        height //= 8
+
+        if (ypos < 0 or height < 0 or ypos + height > 16 or
+                xpos < 0 or width < 0 or xpos + width + NAMETABLE_GAP > 64):
+            raise ValueError("object out of bounds: x %d y %d w %d h %d"
+                             % (xpos, ypos, width, height))
+
+        for y in range(ypos, ypos + height):
+            x = xpos
+            while x < xpos + width:
+                length = room[pos]
+                pos += 1
+                for _ in range(length & 0x7F):
+                    if NAMETABLE_GAP + x < 64:
+                        self.nametable_obj[y][NAMETABLE_GAP + x] = room[pos]
+                    x += 1
+                    if length & 0x80:
+                        pos += 1
+                if not (length & 0x80):
+                    pos += 1
+
+        # Attributes are packed two bits per 16x16 quadrant, four to a byte.
+        y = height // 2
+        ay = ypos
+        while y:
+            adata = 0
+            ax = xpos + 2
+            x = 0
+            while x < (width >> 1):
+                if not (x & 3):
+                    adata = room[pos]
+                    pos += 1
+                dest = ((ay << 2) & 0x30) | ((ax >> 2) & 0xF)
+                aand = 3
+                aor = adata & 3
+                if ay & 0x02:
+                    aand <<= 4
+                    aor <<= 4
+                if ax & 0x02:
+                    aand <<= 2
+                    aor <<= 2
+                self.attributes_obj[dest] = ((~aand & self.attributes_obj[dest])
+                                             | aor) & 0xFF
+                adata >>= 2
+                ax += 2
+                x += 1
+            ay += 2
+            y -= 1
+
+        return pos
+
+    def compose_initial(self, room, states=None):
+        """Patch in every object the game would draw on room entry.
+
+        Mirrors mm_draw_room_objects(): an object is drawn when its intrinsic
+        state bit is set and every ancestor is in the state its child expects,
+        swept from the last object backwards so lower numbers land on top.
+        With no state blob, everything with an image is drawn.
+        """
+        objs = parse_room_objects(room)
+
+        def state(nr):
+            if states is None:
+                return OBJ_STATE_INTRINSIC
+            return states[nr] << 0 if nr < len(states) else 0
+
+        self.reset_objects()
+        for i in range(len(objs), 0, -1):
+            od = objs[i - 1]
+            if od["obj_nr"] < 1:
+                continue
+            if not (state(od["obj_nr"]) & OBJ_STATE_INTRINSIC):
+                continue
+            b = i
+            while True:
+                parentstate = objs[b - 1]["parentstate"]
+                b = objs[b - 1]["parent"]
+                if b == 0:
+                    if od["obim"]:
+                        self.decode_object(room, od["obim"], od["x"] // 8,
+                                           od["y"], od["w"], od["h"])
+                    break
+                if b > len(objs):
+                    break
+                if (state(objs[b - 1]["obj_nr"]) & OBJ_STATE_INTRINSIC) \
+                        != parentstate:
+                    break
+
+    def pixel_rows(self, composed=False):
         """Render the room to rows of raw NES palette indices.
 
         Transcribed from GdiNES::drawStripNES(), which resolves the attribute
         byte per 16x16 quadrant of a 32x32 attribute cell -- genuine NES
         semantics, not an approximation.
         """
+        nametable = self.nametable_obj if composed else self.nametable
+        attributes = self.attributes_obj if composed else self.attributes
         rows = []
         for ty in range(ROOM_TILE_ROWS):
             scanlines = [bytearray() for _ in range(8)]
@@ -152,11 +439,39 @@ class NESGfx:
                 x = col + NAMETABLE_GAP
                 attr_index = ((ty << 2) & 0x30) | ((x >> 2) & 0xF)
                 shift = ((ty & 2) << 1) | (x & 2)
-                palette = (self.attributes[attr_index] >> shift) & 0x3
-                tile = self.nametable[ty][x]
+                palette = (attributes[attr_index] >> shift) & 0x3
+                tile = nametable[ty][x]
                 for i in range(8):
-                    c0 = self.pat_table[tile * 16 + i]
-                    c1 = self.pat_table[tile * 16 + i + 8]
+                    c0 = self.pat[tile * 16 + i]
+                    c1 = self.pat[tile * 16 + i + 8]
+                    line = scanlines[i]
+                    for j in range(8):
+                        pix = ((c0 >> (7 - j)) & 1) | (((c1 >> (7 - j)) & 1) << 1)
+                        line.append(self.palette[pix | (palette << 2)])
+            rows.extend(scanlines)
+        return rows
+
+    def pixel_rect(self, x_pix, y_pix, w_pix, h_pix, composed=True):
+        """Render a tile-aligned sub-rectangle (room pixel coordinates).
+
+        Rendered from the nametable directly rather than cropped out of
+        pixel_rows(): an object can sit beyond the room's rendered width
+        (drawn via the renderer's object mode) yet still be real art.
+        """
+        nametable = self.nametable_obj if composed else self.nametable
+        attributes = self.attributes_obj if composed else self.attributes
+        rows = []
+        for ty in range(y_pix // 8, (y_pix + h_pix) // 8):
+            scanlines = [bytearray() for _ in range(8)]
+            for tx in range(x_pix // 8, (x_pix + w_pix) // 8):
+                x = tx + NAMETABLE_GAP
+                attr_index = ((ty << 2) & 0x30) | ((x >> 2) & 0xF)
+                shift = ((ty & 2) << 1) | (x & 2)
+                palette = (attributes[attr_index] >> shift) & 0x3
+                tile = nametable[ty][x]
+                for i in range(8):
+                    c0 = self.pat[tile * 16 + i]
+                    c1 = self.pat[tile * 16 + i + 8]
                     line = scanlines[i]
                     for j in range(8):
                         pix = ((c0 >> (7 - j)) & 1) | (((c1 >> (7 - j)) & 1) << 1)
@@ -197,22 +512,35 @@ def write_png(path, rows, palette_rgb):
         f.write(png)
 
 
-def main():
-    if len(sys.argv) != 3:
-        raise SystemExit("usage: dump_rooms.py <rom.unh> <outdir>")
+def open_source(path, archive_mode):
+    if archive_mode:
+        return ArchiveSource.from_file(path)
+    from extract_nes import check_rom
 
-    rom = check_rom(sys.argv[1])
-    outdir = sys.argv[2]
+    return RomSource(check_rom(path))
+
+
+def main():
+    args = list(sys.argv[1:])
+    archive_mode = "--archive" in args
+    if archive_mode:
+        args.remove("--archive")
+    if len(args) != 2:
+        raise SystemExit(
+            "usage: dump_rooms.py [--archive] <rom.unh | mmres.bin> <outdir>")
+
+    source = open_source(args[0], archive_mode)
+    outdir = args[1]
     os.makedirs(outdir, exist_ok=True)
 
-    gfx = NESGfx(rom)
+    gfx = NESGfx(source)
     print("base tiles: %d (0x%02X)" % (gfx.base_tiles, gfx.base_tiles))
 
     rendered = 0
     skipped = []
-    for num in range(55):
-        room = extract(rom, "res_rooms", num)
-        if len(room) < 0x10:
+    for num in range(source.num_rooms()):
+        room = source.room(num)
+        if room is None:
             skipped.append(num)
             continue
         try:

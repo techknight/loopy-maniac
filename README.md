@@ -820,10 +820,16 @@ timestamps, not flags):
 python3 tools/extract_nes.py <rom> --archive build/mmres.bin   # cartridge archive
 python3 tools/extract_nes.py <rom> --dump build/dmp            # one file per resource
 python3 tools/dump_rooms.py  <rom> build/rooms                 # render all 54 rooms to PNG
+python3 tools/dump_rooms.py  --archive build/mmres.bin build/rooms   # same, from the archive
 python3 tools/gen_tables.py  <extract_mm_nes.cpp> tools/nesrom_tables.py
+
+python3 tools/export_room.py build/mmres.bin 50 --out art/     # editable PNGs of a room
+python3 tools/import_room.py build/mmres.bin --art-dir art     # validate + preview edits
+# ...then plain `make` splices art/ overrides in; see art/README.md
 
 make -f Makefile.host                     # desktop build of the same src/
 ./scripts/check-gfx.sh                    # renderer vs the Python reference
+./scripts/check-art.sh                    # art pipeline round-trips all 54 rooms
 ./scripts/check-midi.sh [name]            # note events: every one stopped
 ./scripts/regress.sh [n]                  # VM vs ScummVM, opcode by opcode
 ./scripts/replay.sh [name]                # scripted playthroughs vs golden state

@@ -571,13 +571,31 @@ def build_pattern_tables(rom):
     return base_tiles, bg_tables, sprite_tables
 
 
-def build_archive(rom):
+def build_archive(rom, art_dir=None, preview_dir=None):
     """Lay out the cartridge resource archive. All header/index fields are
-    big-endian and 4-byte aligned, which is what the SH-1 wants natively."""
+    big-endian and 4-byte aligned, which is what the SH-1 wants natively.
+
+    With art_dir set, PNG overrides (see tools/import_room.py) are spliced
+    into the room resources and pattern tables first; an edited room may
+    append pattern tables beyond the ROM's 40, which the header's count field
+    and lp_res.c's generic directory handling already accommodate.
+    """
     from nes_palette import NES_NTSC_RGB555
 
     base_tiles, bg_tables, sprite_tables = build_pattern_tables(rom)
     costumes = costume_slot_map()
+
+    rooms = [extract(rom, "res_rooms", i) for i in range(NUM_ROOMS)]
+    if art_dir:
+        import import_room
+
+        try:
+            rooms, bg_tables, _ = import_room.apply_overrides(
+                art_dir, rooms, bg_tables, base_tiles,
+                preview_dir=preview_dir,
+                globdata=extract(rom, "res_globdata", 0))
+        except import_room.ImportError_ as e:
+            raise ExtractError("art override: %s" % e)
 
     payload = bytearray()
     directories = {}
@@ -599,9 +617,7 @@ def build_archive(rom):
             entries.append(add(item) if item else (0, 0))
         return entries
 
-    directories["rooms"] = add_table(
-        NUM_ROOMS, lambda i: extract(rom, "res_rooms", i)
-    )
+    directories["rooms"] = add_table(NUM_ROOMS, lambda i: rooms[i])
     directories["scripts"] = add_table(
         NUM_SCRIPTS,
         lambda i: extract(rom, "res_scripts", i)
@@ -618,9 +634,7 @@ def build_archive(rom):
         NUM_COSTUMES,
         lambda i: extract(rom, *costumes[i]) if i in costumes else None,
     )
-    directories["bgpat"] = add_table(
-        NUM_BG_PATTERN_TABLES, lambda i: bg_tables[i]
-    )
+    directories["bgpat"] = add_table(len(bg_tables), lambda i: bg_tables[i])
     directories["sprpat"] = add_table(
         NUM_SPRITE_PATTERN_TABLES, lambda i: sprite_tables[i]
     )
@@ -682,7 +696,7 @@ def build_archive(rom):
     struct.pack_into(">II", header, 0x34, *tables_ref)
     struct.pack_into(">HH", header, 0x3C, NUM_ROOMS, NUM_SCRIPTS)
     struct.pack_into(">HH", header, 0x40, NUM_SOUNDS, NUM_COSTUMES)
-    struct.pack_into(">HH", header, 0x44, NUM_BG_PATTERN_TABLES,
+    struct.pack_into(">HH", header, 0x44, len(bg_tables),
                      NUM_SPRITE_PATTERN_TABLES)
     struct.pack_into(">HH", header, 0x48, base_tiles, PATTERN_TABLE_SIZE)
 
@@ -694,7 +708,7 @@ def build_archive(rom):
         "base_tiles": base_tiles,
         "dir_size": dir_size,
         "payload": len(payload),
-        "patterns": (NUM_BG_PATTERN_TABLES + NUM_SPRITE_PATTERN_TABLES)
+        "patterns": (len(bg_tables) + NUM_SPRITE_PATTERN_TABLES)
         * PATTERN_TABLE_SIZE,
     }
 
@@ -759,6 +773,12 @@ def main():
     ap.add_argument(
         "--archive", metavar="FILE", help="write the cartridge resource archive"
     )
+    ap.add_argument(
+        "--art-dir", metavar="DIR",
+        help="splice PNG art overrides (roomNN.png, roomNN-objNNN.png; see "
+             "tools/import_room.py) into the archive; previews land next to "
+             "the archive in art-preview/",
+    )
     ap.add_argument("--lfl", metavar="DIR", help="write 00.LFL..54.LFL")
     ap.add_argument("--dump", metavar="DIR", help="write one .dmp per resource")
     ap.add_argument(
@@ -790,8 +810,11 @@ def main():
     print("Index self-check passed: all resources resolve to their recorded offsets.")
 
     if args.archive:
-        image, stats = build_archive(rom)
         parent = os.path.dirname(os.path.abspath(args.archive))
+        image, stats = build_archive(
+            rom, art_dir=args.art_dir,
+            preview_dir=os.path.join(parent, "art-preview")
+            if args.art_dir else None)
         os.makedirs(parent, exist_ok=True)
         with open(args.archive, "wb") as f:
             f.write(image)

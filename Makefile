@@ -167,7 +167,14 @@ assets: $(MMRES)
 
 # Extract the game data. Fails loudly with a usage message if the ROM is
 # missing, the wrong size, iNES-headered, or the wrong region.
-$(MMRES): tools/extract_nes.py tools/nesrom_tables.py tools/nes_palette.py
+#
+# PNG art overrides in art/ (see art/README.md and tools/import_room.py) are
+# spliced in automatically; the wildcard dependency retriggers extraction when
+# one changes. Note make cannot see a *deleted* override -- run `make assets`
+# by hand after removing one.
+$(MMRES): tools/extract_nes.py tools/nesrom_tables.py tools/nes_palette.py \
+          tools/import_room.py tools/export_room.py tools/dump_rooms.py \
+          $(wildcard art/*.png)
 	@if [ ! -f "$(NESROM)" ]; then \
 		echo "ERROR: game ROM not found: $(NESROM)"; \
 		echo "Supply your own headerless 256 KB PRG dump of Maniac Mansion (USA):"; \
@@ -175,7 +182,7 @@ $(MMRES): tools/extract_nes.py tools/nesrom_tables.py tools/nes_palette.py
 		exit 1; \
 	fi
 	@mkdir -p $(BUILD)
-	$(EXTRACT) "$(NESROM)" --archive $@
+	$(EXTRACT) "$(NESROM)" --archive $@ --art-dir art
 
 $(ELF): $(OBJS)
 	$(CC) $(LDFLAGS) $^ $(LIBS) -o $@
