@@ -238,6 +238,61 @@ $(ROM): $(ELF)
 $(ROMSWP): $(ROM)
 	dd if=$< of=$@ conv=swab status=none
 
+# ---------------------------------------------------------------------------
+# Standalone XN-110 mouse probe ROM: `make mouseprobe`.
+#
+# platform/lp_probe.c with the boot code and the platform layer, and nothing
+# else -- no interpreter, no game data, so no NESROM is needed. lp_main.c is
+# excluded because the probe carries its own main(); lp_res_cart.c because
+# there is no archive to point at (lp_probe.c stubs the two accessors).
+#
+# Separate object directory: these objects are compiled with -DLP_MOUSE_PROBE,
+# and sharing obj/ would leave the game build linking probe-flagged objects
+# after any probe build -- the same timestamps-not-flags trap the note above
+# describes, made permanent.
+#
+# Flash it under its own filename so the cart keeps a separate .sav; the log
+# lands in SRAM from offset 0 under magic 'MPRB'. tools/decode_probe.py reads
+# it back.
+# ---------------------------------------------------------------------------
+PROBEROM = ./mouseprobe.bin
+PROBESWP = ./mouseprobe-byteswapped.bin
+PROBEELF = ./mouseprobe.elf
+PROBEOBJ = ./obj-probe
+
+PROBE_SRCS_S = $(wildcard boot/*.s)
+PROBE_SRCS_C = $(wildcard boot/*.c) \
+               $(filter-out platform/lp_main.c platform/lp_res_cart.c,\
+                            $(wildcard platform/*.c))
+
+PROBE_OBJS = $(patsubst %.s,$(PROBEOBJ)/%.o,$(PROBE_SRCS_S)) \
+             $(patsubst %.c,$(PROBEOBJ)/%.o,$(PROBE_SRCS_C))
+
+PROBE_CFLAGS = $(CFLAGS) -DLP_MOUSE_PROBE
+
+.PHONY: mouseprobe
+mouseprobe: $(PROBEROM) $(PROBESWP)
+
+$(PROBEELF): $(PROBE_OBJS)
+	$(CC) $(LDFLAGS) $^ $(LIBS) -o $@
+
+$(PROBEROM): $(PROBEELF)
+	$(OBJ) -O binary $< $@
+	$(FIXROM) $@
+
+$(PROBESWP): $(PROBEROM)
+	dd if=$< of=$@ conv=swab status=none
+
+$(PROBEOBJ)/%.o: %.s
+	@mkdir -p $(dir $@)
+	$(CC) $(PROBE_CFLAGS) -c $< -o $@
+
+$(PROBEOBJ)/%.o: %.c
+	@mkdir -p $(dir $@)
+	$(CC) $(PROBE_CFLAGS) -c $< -o $@
+
+-include $(PROBE_OBJS:.o=.d)
+
 ifneq ($(AUTOPILOT),)
 # The desktop harness is the replay compiler. `make -f Makefile.host` builds it;
 # it is not built from here, because that would mean this Makefile knowing how
@@ -284,6 +339,7 @@ dump:
 
 clean:
 	rm -rf $(OBJDIR) $(ELF) $(ROM) $(ROMSWP)
+	rm -rf $(PROBEOBJ) $(PROBEELF) $(PROBEROM) $(PROBESWP)
 
 # Deliberately does NOT remove build/ -- re-extracting the assets is slow and
 # they only change when the ROM does. Use `make distclean` for that.
