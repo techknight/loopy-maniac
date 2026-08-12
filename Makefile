@@ -144,6 +144,13 @@ endif
 SNDDEFS ?=
 CFLAGS  += $(SNDDEFS)
 
+# Mouse motion shaping overrides for platform/lp_main.c, for feeding the
+# probe ROM's measurements back without editing source, e.g.
+#
+#   make MOUSEDEFS='-DMM_MOUSE_Y_SIGN=1 -DMM_MOUSE_DIV=3'
+MOUSEDEFS ?=
+CFLAGS   += $(MOUSEDEFS)
+
 # The NES room-entry screen wipe, off by default. See MM_ROOM_REVEAL_STEP in
 # src/gfx.h: it is transcribed from the original's redraw loop, stall included,
 # so enabling it stops the interpreter for a quarter-second on every room

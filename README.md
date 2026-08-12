@@ -759,6 +759,33 @@ Verified four ways in the host harness, all under ASan:
 
 Saves are versioned and a mismatched version is refused, not guessed at.
 
+## Controls
+
+One controller port, two peripherals, no mode switch: gamepad and XN-110 mouse
+drive the same cursor and the same clicks, and whichever moved last owns it.
+The mouse is detected automatically, unplugging and swapping mid-game included.
+
+| Gamepad | Action |
+|---|---|
+| D-pad | Move the cursor — 1 px per frame, 3 px once held 24 frames |
+| R + D-pad | 6 px per frame from the first frame |
+| A | Click |
+| B | Skip a skippable cutscene, otherwise secondary click |
+| C / D | Inventory up / down |
+| L + Left / L + Right | Quicksave / quickload |
+| Start | The game's own pause and save menu |
+
+| XN-110 mouse | Action |
+|---|---|
+| Move | Cursor. Raw deltas are halved; `MM_MOUSE_X_SIGN` / `MM_MOUSE_Y_SIGN` / `MM_MOUSE_DIV` override sign and scale at build time |
+| Left button | Click — and in the top-right corner of the screen (16×8 px), the pause menu |
+| Right button | Skip a skippable cutscene, otherwise secondary click |
+
+A mouse player has no pad — it is the same port — so everything is reachable by
+pointer: the inventory scroll arrows are clickable, and the corner hotspot
+opens the same menu Start would, which is also where saving lives. Only the
+quicksave gestures stay pad-only.
+
 ## Building
 
 Requires an `sh-elf` GCC from the [Wonderful Toolchain](https://wonderful.asie.pl/)
@@ -813,6 +840,11 @@ timestamps, not flags):
 | `LP_BLIT_CPU=1` | Present with the CPU instead of the DMAC |
 | `MOUSE_FORCE=1` | Skip mouse presence detection, for probing hardware |
 | `SNDDEFS=...` | Override synth voice choices |
+| `MOUSEDEFS=...` | Mouse axis signs and divisor, e.g. `MOUSEDEFS='-DMM_MOUSE_Y_SIGN=1'` — the defaults are the documented convention, to be confirmed by the probe below |
+
+`make mouseprobe` builds a separate 11 KB ROM (no NESROM needed) that measures
+the XN-110 itself on real hardware — see "the whole mouse path" in the hardware
+notes below.
 
 ## Tools
 
@@ -1025,6 +1057,17 @@ the `[debug]` script events, the replay's own narration -- is recoverable from
 the emulator's stdout, which `capture.ps1` already redirects to `cap_out.txt`.
 It is the only way to see what the cartridge thinks it is doing while it runs;
 the alternative is reading screenshots.
+
+The mouse can be played in the emulator too, with one patch: stock LoopyMSE
+has no mouse registers at all -- reads of them log `unmapped read16` and
+return zero, which is exactly why the driver presence-gates. Apply
+`emu/loopymse-mouse.patch` to upstream `b32ce2c` (build steps are in the
+patch's own header) and F1 captures the host mouse; capture is what plugs
+the XN-110 in, so an uncaptured window behaves byte-for-byte like a stock
+build. This is the rig every driver fix and the whole probe ROM were
+exercised on before any of it touches hardware -- with the caveat that the
+patch encodes the *documented* model of the mouse, so it can prove plumbing
+but not polarity.
 
 Two things this measured that nothing else had. The frame numbers the autopilot
 narrates match the desktop harness's step for step through the whole route --
@@ -1255,6 +1298,27 @@ tests prove, and none of them has been on a real Loopy yet:
   `regress.sh` against ScummVM still ends at the documented RNG ceiling --
   run it after any hardware-motivated change, not to confirm the hardware,
   but to confirm the fix did not move the VM.
+- **The whole mouse path.** The XN-110 driver was written from
+  documentation, then fixed and exercised only against
+  `emu/loopymse-mouse.patch`'s model of that documentation -- no real mouse
+  has ever touched it, and the questions an emulator cannot answer are
+  exactly the ones the probe ROM asks. The session:
+
+  1. `make mouseprobe`, flash `mouseprobe.bin` under its own filename (so
+     the cart keeps a separate save), plug in the mouse.
+  2. Follow the six on-screen phases; each ends in a result card to
+     photograph. The calibration phase asks for 10 cm strokes -- use a
+     ruler or a mousepad edge.
+  3. Power off, recover the `.sav`, and run
+     `python3 tools/decode_probe.py probe.sav --cm 10`. It prints every
+     measurement and the `MM_MOUSE_*` flags to build the game with; if
+     they differ from the defaults, `make clean && make MOUSEDEFS=...`.
+  4. Then play the game build with the mouse: cursor direction and speed,
+     single clicks (a held button must not machine-gun), right-button
+     cutscene skip (the emulator could never test this -- it needs a real
+     in-game cutscene), the top-right corner opening the pause menu, and
+     a mid-game swap from mouse to pad and back (the presence hysteresis
+     is 80 ms).
 
 Things that cost time here, recorded so they cost you less:
 
