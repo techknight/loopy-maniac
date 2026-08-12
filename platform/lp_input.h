@@ -28,9 +28,11 @@ uint32_t LP_PadEdges(void);
 // Whether an XN-110 mouse is attached. Stock LoopyMSE always reports 0.
 int LP_MousePresent(void);
 
-// Accumulated motion since the last call, and clears it. Deltas are relative;
-// the hardware counters are cleared by reading them, which is why sampling
-// lives in the interrupt.
-void LP_MouseTake(int32_t *dx, int32_t *dy, uint16_t *buttons);
+// Accumulated motion and button press edges since the last call, and clears
+// them. Deltas are relative; the hardware counters are cleared by reading
+// them, which is why sampling lives in the interrupt. Edges are MOUSE_BTN_*
+// bits latched on press, mirroring LP_PadEdges, so a click shorter than one
+// frame is still seen and a held button is seen exactly once.
+void LP_MouseTake(int32_t *dx, int32_t *dy, uint16_t *edges);
 
 #endif

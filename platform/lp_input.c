@@ -48,6 +48,7 @@ static volatile uint32_t pad_edges;
 static volatile int32_t mouse_accum_x;
 static volatile int32_t mouse_accum_y;
 static volatile uint16_t mouse_buttons;
+static volatile uint16_t mouse_edges;
 static volatile int mouse_present;
 static int mouse_detect_run;
 
@@ -60,6 +61,7 @@ void LP_InputInit(void)
 	mouse_accum_x = 0;
 	mouse_accum_y = 0;
 	mouse_buttons = 0;
+	mouse_edges = 0;
 	mouse_present = 0;
 	mouse_detect_run = 0;
 
@@ -109,6 +111,8 @@ void LP_PadSample(void)
 		mouse_detect_run = 0;
 		mouse_accum_x = 0;
 		mouse_accum_y = 0;
+		mouse_buttons = 0;
+		mouse_edges = 0;
 	}
 
 #ifndef MM_MOUSE_FORCE
@@ -122,8 +126,13 @@ void LP_PadSample(void)
 		// 100 Hz an 11-bit counter cannot overflow with a real mouse.
 		uint16_t x = VDP.IO_MOUSEX;
 		uint16_t y = VDP.IO_MOUSEY;
+		uint16_t buttons = MOUSE_BUTTONS(x);
 
-		mouse_buttons = MOUSE_BUTTONS(x);
+		// Latch press edges exactly the way pad_edges is latched, so a
+		// click shorter than one frame is still seen and a held button
+		// is seen exactly once.
+		mouse_edges |= buttons & ~mouse_buttons;
+		mouse_buttons = buttons;
 		mouse_accum_x += MOUSE_DELTA(x);
 		mouse_accum_y += MOUSE_DELTA(y);
 	}
@@ -154,14 +163,15 @@ int LP_MousePresent(void)
 	return mouse_present;
 }
 
-void LP_MouseTake(int32_t *dx, int32_t *dy, uint16_t *buttons)
+void LP_MouseTake(int32_t *dx, int32_t *dy, uint16_t *edges)
 {
 	uint32_t sr = IrqBlock();
 
 	*dx = mouse_accum_x;
 	*dy = mouse_accum_y;
-	*buttons = mouse_buttons;
+	*edges = mouse_edges;
 	mouse_accum_x = 0;
 	mouse_accum_y = 0;
+	mouse_edges = 0;
 	IrqRestore(sr);
 }

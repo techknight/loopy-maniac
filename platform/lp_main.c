@@ -106,31 +106,75 @@ void mm_halt(void)
 //
 #define CURSOR_STEP_TURBO 6
 
+//
+// Mouse motion shaping. The hardware counts +X right and +Y up (the Sopwith
+// template's reading), the screen counts +Y down, and one count per pixel is
+// too fast -- the template found half comfortable. All three are overridable
+// with -D for the hardware calibration pass; until a real XN-110 has been
+// measured these are the documented expectation, not a verified fact.
+//
+#ifndef MM_MOUSE_X_SIGN
+#define MM_MOUSE_X_SIGN 1
+#endif
+#ifndef MM_MOUSE_Y_SIGN
+#define MM_MOUSE_Y_SIGN (-1)
+#endif
+#ifndef MM_MOUSE_DIV
+#define MM_MOUSE_DIV 2
+#endif
+
+//
+// A mouse player has no pad -- the console has one port -- so the pause menu
+// needs a pointer route: a left click in the top-right corner of the screen.
+// The region is dead space in every room (the status line ends before it), and
+// pad players are unaffected because the hotspot is only tested on mouse
+// clicks.
+//
+#define MOUSE_MENU_W 16
+#define MOUSE_MENU_H 8
+
+//
+// Start's key event, shared by the Start button and the mouse corner hotspot.
+// A key event rather than a direct run of script 163, so the game's own
+// dispatcher keeps its endgame refusal -- see the comment at the Start branch.
+//
+static void OpenPauseMenu(void)
+{
+	mm_write_var(MM_VAR_KEYPRESS, 16);
+	mm_run_input_script(MM_CLICK_KEY, 16, 1);
+}
+
 static void PollInput(void)
 {
 	static int held_frames;
+	static int mouse_rem_x, mouse_rem_y;
 	uint32_t pad = LP_PadState();
 	uint32_t edges = LP_PadEdges();
+	uint16_t mouse_edges = 0;
 	int x = mm_cursor_x();
 	int y = mm_cursor_y();
 	int step, moved = 0;
 
 	// Mouse first: it reports relative motion, so a still mouse contributes
-	// nothing and the D-pad keeps working.
+	// nothing and the D-pad keeps working. Clicks are dispatched further
+	// down, after mm_set_cursor, so a click made mid-motion lands where the
+	// cursor is now and not where it was last frame.
 	if (LP_MousePresent()) {
 		int32_t dx, dy;
-		uint16_t buttons;
 
-		LP_MouseTake(&dx, &dy, &buttons);
-		if (dx || dy) {
-			x += dx;
-			y += dy;
+		LP_MouseTake(&dx, &dy, &mouse_edges);
+
+		// Sign, then scale with a running remainder, so a slow single
+		// count is banked rather than truncated away by the divide.
+		mouse_rem_x += MM_MOUSE_X_SIGN * (int) dx;
+		mouse_rem_y += MM_MOUSE_Y_SIGN * (int) dy;
+		if (mouse_rem_x / MM_MOUSE_DIV || mouse_rem_y / MM_MOUSE_DIV) {
+			x += mouse_rem_x / MM_MOUSE_DIV;
+			y += mouse_rem_y / MM_MOUSE_DIV;
+			mouse_rem_x %= MM_MOUSE_DIV;
+			mouse_rem_y %= MM_MOUSE_DIV;
 			moved = 1;
 		}
-		if (buttons & MOUSE_BTN_LEFT)
-			mm_handle_click(1);
-		else if (buttons & MOUSE_BTN_RIGHT)
-			mm_handle_click(0);
 	}
 
 	//
@@ -191,6 +235,22 @@ static void PollInput(void)
 	if (moved)
 		mm_set_cursor(x, y);
 
+	// Mouse clicks, on press edges exactly like the pad's A and B below.
+	if (mouse_edges & MOUSE_BTN_LEFT) {
+		if (mm_cursor_x() >= MM_SCREEN_W - MOUSE_MENU_W &&
+		    mm_cursor_y() < MOUSE_MENU_H)
+			OpenPauseMenu();
+		else
+			mm_handle_click(1);
+	}
+	if (mouse_edges & MOUSE_BTN_RIGHT) {
+		// The same pairing as pad B: the abort only acts during a
+		// skippable cutscene, and the click is dropped during one, so
+		// the two cannot collide.
+		mm_abort_cutscene();
+		mm_handle_click(0);
+	}
+
 	if (edges & GAMEPAD_BTN_A)
 		mm_handle_click(1);
 	if (edges & GAMEPAD_BTN_B) {
@@ -231,10 +291,8 @@ static void PollInput(void)
 	// the endgame with "The Meteor has control, and he says, `No saved
 	// games!`" -- a message that is in the shipped ROM because this is the
 	// only path that ever reached it. Upstream's shortcut skips it.
-	if (edges & GAMEPAD_BTN_START) {
-		mm_write_var(MM_VAR_KEYPRESS, 16);
-		mm_run_input_script(MM_CLICK_KEY, 16, 1);
-	}
+	if (edges & GAMEPAD_BTN_START)
+		OpenPauseMenu();
 
 	mm_update_virtual_mouse();
 }
