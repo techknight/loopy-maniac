@@ -180,6 +180,65 @@ void mm_set_verb_mode(int slot, int mode)
 }
 
 //
+// Whether a slot holds the New Kid verb, by name rather than id: the id is
+// the scripts' business and nothing guarantees it across the screens that
+// rebuild the grid. The name is compared ignoring case and the '@' padding
+// verbs carry (a verb stored as "New@Kid" draws as "New Kid").
+//
+static int verb_is_new_kid(const struct mm_verb *v)
+{
+	static const char want[] = "newkid";
+	const char *n = v->name;
+	int i = 0;
+
+	for (; *n; n++) {
+		char c = *n;
+
+		if (c == '@' || c == ' ')
+			continue;
+		if (c >= 'A' && c <= 'Z')
+			c = (char) (c + ('a' - 'A'));
+		if (!want[i] || c != want[i])
+			return 0;
+		i++;
+	}
+	return i > 0 && want[i] == 0;
+}
+
+//
+// The gamepad's verb-cycling: advance the sentence verb to the next active
+// verb in slot order, wrapping, and dispatch it exactly as a click on that
+// verb would be -- through script 4, so the game's own dispatcher keeps
+// every rule it enforces on a real click. New Kid is skipped: switching
+// kids mid-puzzle is destructive enough that it stays a deliberate,
+// pointed-at act.
+//
+// The walk reads the live table (see the header comment) rather than a
+// fixed list, so on screens whose scripts built a different set of verbs
+// the cycle covers exactly what is clickable there.
+//
+void mm_cycle_verb(void)
+{
+	int slot = mm_get_verb_slot(mm_read_var(MM_VAR_SENTENCE_VERB), 0);
+	int i;
+
+	if (!(mm.user_state & MM_USERSTATE_IFACE_VERBS))
+		return;
+
+	for (i = 1; i < MM_NUM_VERBS; i++) {
+		slot++;
+		if (slot >= MM_NUM_VERBS)
+			slot = 1;
+		if (!mm_verb_active(slot) || !verbs[slot].name[0])
+			continue;
+		if (verb_is_new_kid(&verbs[slot]))
+			continue;
+		mm_run_input_script(MM_CLICK_VERB, verbs[slot].verbid, 1);
+		return;
+	}
+}
+
+//
 // Draw the verb grid.
 //
 // The verb area sits below the room. Verbs place themselves through

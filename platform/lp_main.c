@@ -240,24 +240,23 @@ static void PollInput(void)
 	}
 
 	//
-	// Inventory scrolling, on C and D. The list moves two at a time because
-	// the NES layout shows two rows of two.
+	// C cycles the sentence verb, D cycles the inventory -- one button
+	// each, wrapping, instead of pointing at the grid. They started out as
+	// up/down inventory scroll (and before that lived on L and R, until L
+	// took the quicksaves and R the cursor boost); cycling covers the same
+	// ground with a button to spare, and the mouse still has the scroll
+	// arrows for direct control.
 	//
-	// These were on L and R until R was given the cursor boost above. The
-	// two uses of R did not conflict outright -- the scroll fires on the
-	// press and the boost lasts as long as the hold -- but they did overlap
-	// in practice: crossing the screen with R held meant pressing it, and
-	// every press walked the inventory down a row. C and D were doing
-	// nothing at all, so the scroll moved rather than the boost.
-	//
-	if (edges & GAMEPAD_BTN_C) {
-		if (mm.inventory_offset >= 2)
-			mm.inventory_offset -= 2;
-	}
+	if (edges & GAMEPAD_BTN_C)
+		mm_cycle_verb();
 	if (edges & GAMEPAD_BTN_D) {
+		// A page is the four visible items; stepping past the end
+		// wraps back to the top.
 		if (mm.inventory_offset + 4 <
 		    mm_inventory_count(mm_read_var(MM_VAR_EGO)))
-			mm.inventory_offset += 2;
+			mm.inventory_offset += 4;
+		else
+			mm.inventory_offset = 0;
 	}
 
 	// Start opens the game's own pause/save menu -- as a key event, the way
