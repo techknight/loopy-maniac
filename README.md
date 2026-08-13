@@ -771,7 +771,7 @@ The mouse is detected automatically, unplugging and swapping mid-game included.
 | R + D-pad | 150 px/s from the first moment |
 | A | Click |
 | B | Skip a skippable cutscene |
-| C | Next verb — cycles the whole grid, wrapping; New Kid stays click-only |
+| C | Cycle verbs — starts at Push, each press advances, wrapping; keeps the pointed-at object; New Kid stays click-only |
 | D | Next inventory page (four items), wrapping |
 | L + Left / L + Right | Quicksave / quickload |
 | Start | The game's own pause and save menu |
