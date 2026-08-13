@@ -247,11 +247,12 @@ static void PollInput(void)
 			mm_handle_click(1);
 	}
 	if (mouse_edges & MOUSE_BTN_RIGHT) {
-		// The same pairing as pad B: the abort only acts during a
-		// skippable cutscene, and the click is dropped during one, so
-		// the two cannot collide.
+		// Skip only, same as pad B below. The right button used to
+		// also send a secondary click, but the game reads any click as
+		// a primary anyway, so outside a cutscene the button acted as
+		// a stray left click; removed until a secondary has a real
+		// meaning here.
 		mm_abort_cutscene();
-		mm_handle_click(0);
 	}
 
 	if (edges & GAMEPAD_BTN_A)
@@ -260,10 +261,10 @@ static void PollInput(void)
 		// B is the cartridge's own cutscene-exit key -- script 1 writes
 		// its code, 64, into VAR_CUTSCENEEXIT_KEY at boot. It does
 		// nothing unless a cutscene that marked itself skippable is
-		// running, and the secondary click below is dropped during a
-		// cutscene anyway, so the two cannot collide.
+		// running. The secondary click it used to send as well acted
+		// as a stray left click outside cutscenes (the game reads any
+		// click as primary), so B is skip-only now.
 		mm_abort_cutscene();
-		mm_handle_click(0);
 	}
 
 	//

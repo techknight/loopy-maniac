@@ -770,7 +770,7 @@ The mouse is detected automatically, unplugging and swapping mid-game included.
 | D-pad | Move the cursor — 1 px per frame, 3 px once held 24 frames |
 | R + D-pad | 6 px per frame from the first frame |
 | A | Click |
-| B | Skip a skippable cutscene, otherwise secondary click |
+| B | Skip a skippable cutscene |
 | C / D | Inventory up / down |
 | L + Left / L + Right | Quicksave / quickload |
 | Start | The game's own pause and save menu |
@@ -779,7 +779,7 @@ The mouse is detected automatically, unplugging and swapping mid-game included.
 |---|---|
 | Move | Cursor. Raw deltas are halved; `MM_MOUSE_X_SIGN` / `MM_MOUSE_Y_SIGN` / `MM_MOUSE_DIV` override sign and scale at build time |
 | Left button | Click — and in the top-right corner of the screen (16×8 px), the pause menu |
-| Right button | Skip a skippable cutscene, otherwise secondary click |
+| Right button | Skip a skippable cutscene |
 
 A mouse player has no pad — it is the same port — so everything is reachable by
 pointer: the inventory scroll arrows are clickable, and the corner hotspot
