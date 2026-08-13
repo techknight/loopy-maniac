@@ -210,5 +210,5 @@ void mm_draw_message(uint8_t *framebuffer, int pitch)
 	// break that ends it anyway, but starting from the right place is what
 	// makes the later pages appear at all.
 	mm_draw_string(framebuffer, pitch, MM_TEXT_LEFT, MM_TEXT_TOP,
-	               mm.message + mm.message_page, 0);
+	               mm.message + mm.message_page, mm.message_highlight);
 }

@@ -330,6 +330,13 @@ struct mm_state {
 	uint8_t resource_mapper[128];
 	uint8_t message[MM_MESSAGE_MAX];
 	uint16_t message_length;
+	// Whether the current message draws in the highlight sub-palette --
+	// ScummVM's charset colour, reduced the way its NES renderer reduces
+	// it (`_color ? 12 : 8`): narration prints in the normal text colour,
+	// any actor with a non-zero talk colour speaks in the highlight one.
+	// Set at message start beside VAR_TALK_ACTOR; transient like all
+	// message state, so neither saved nor hashed.
+	uint8_t message_highlight;
 	// Offset of the page currently on screen. A message is not one screenful
 	// of text but a sequence of them; see mm_message_page_end().
 	uint16_t message_page;

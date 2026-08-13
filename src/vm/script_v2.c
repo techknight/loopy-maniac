@@ -1778,6 +1778,25 @@ static void decode_parse_string(void)
 	// narration is delivered.
 	mm_write_var(MM_VAR_TALK_ACTOR, mm.actor_to_print_for);
 
+	// And decides the text colour, as in ScummVM's actorTalk(): narration
+	// takes the default talk colour, a talking actor its own. The NES
+	// charset renders any non-zero colour with the highlight sub-palette
+	// (CharsetRendererNES: `_color ? 12 : 8`), so on the cartridge every
+	// character speaks in white and only narration stays yellow. A kept
+	// line takes the colour of whatever print finishes it -- the band is
+	// repainted whole each frame, one colour per message, which is as
+	// much as the two sub-palettes can say anyway.
+	{
+		struct mm_actor *a;
+
+		if (mm.actor_to_print_for == 0xFF) {
+			mm.message_highlight = mm.default_talk_color != 0;
+		} else {
+			a = mm_deref_actor(mm.actor_to_print_for, "talk colour");
+			mm.message_highlight = a && a->talk_color != 0;
+		}
+	}
+
 	// And the same actor opens its mouth. This is ScummVM's actorTalk()
 	// reaching runActorTalkScript(_talkStartFrame); the chore runs until
 	// the last page of this message has been read, which is where
