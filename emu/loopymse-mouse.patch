@@ -41,16 +41,22 @@ sessions, 2026-08-12/13:
     Confirmed by calibration, which also measured ~145 counts/cm; the
     patch passes host pixel deltas through unscaled, so emulated
     sensitivity is the host's, not the XN-110's.
+  - Pad noise: while the mouse is connected, the pad matrix bits of
+    IO_GAMEPAD read deterministic LFSR garbage, as they read (real)
+    garbage on hardware. Software that trusts the pad while a mouse is
+    present -- e.g. during a presence-debounce window -- fires phantom
+    inputs under emulation exactly as it did on the console (the
+    play-test symptom was the save menu opening on plug-in). Uncaptured,
+    the pad keys work normally.
 
-Not modeled: IO_GAMEPAD reading noise while a mouse is connected
-(hardware does; the emulator keeps pad keys usable when uncaptured), and
-the partial accumulation some dual-scan sessions show.
+Not modeled: the partial accumulation some dual-scan sessions show (the
+patch models the motion loss as total).
 
 diff --git a/src/core/loopy_io.cpp b/src/core/loopy_io.cpp
-index dbf92c8..d5a224b 100644
+index dbf92c8..8e32b54 100644
 --- a/src/core/loopy_io.cpp
 +++ b/src/core/loopy_io.cpp
-@@ -8,6 +8,19 @@ namespace LoopyIO
+@@ -8,6 +8,22 @@ namespace LoopyIO
  struct State
  {
  	uint16_t pad_buttons;
@@ -67,19 +73,51 @@ index dbf92c8..d5a224b 100644
 +	//Scan enables from the VDP MODE register (Video calls set_scan_mode).
 +	bool scan_mouse;
 +	bool scan_pad;
++
++	//LFSR behind the pad-register noise a connected mouse causes.
++	uint16_t noise;
  };
  
  static State state;
-@@ -34,11 +47,35 @@ uint16_t reg_read16(uint32_t addr)
+@@ -28,17 +44,65 @@ uint8_t reg_read8(uint32_t addr)
+ 	return 0;
+ }
+ 
++//Measured on hardware: while a mouse is on the port the pad matrix reads
++//constantly-changing garbage (the play-test symptom was the save menu
++//opening and quicksaves firing as the mouse was plugged in). A Galois LFSR
++//stands in for it -- deterministic, so runs are reproducible, but hostile
++//enough that software which trusts the pad while a mouse is present
++//misbehaves under emulation the way it does on the console.
++static uint16_t pad_noise()
++{
++	if (state.noise == 0)
++	{
++		state.noise = 0xACE1;
++	}
++	state.noise = (state.noise >> 1) ^ (-(state.noise & 1) & 0xB400);
++	return state.noise;
++}
++
+ uint16_t reg_read16(uint32_t addr)
+ {
+ 	addr &= 0xFFF;
  	switch (addr)
  	{
  	case 0x010:
--		return (state.pad_buttons & 0xF) | (((state.pad_buttons >> 4) & 0xF) << 8);
 +		//Bit 15 is the mouse presence bit (checked by real software
-+		//before it ever touches the mouse registers).
-+		return (state.pad_buttons & 0xF) | (((state.pad_buttons >> 4) & 0xF) << 8)
-+			| (state.mouse_connected ? 0x8000 : 0);
++		//before it ever touches the mouse registers). With a mouse
++		//connected the pad matrix bits are noise, as on hardware.
++		if (state.mouse_connected)
++		{
++			return (pad_noise() & 0x0F0F) | 0x8000;
++		}
+ 		return (state.pad_buttons & 0xF) | (((state.pad_buttons >> 4) & 0xF) << 8);
  	case 0x012:
++		if (state.mouse_connected)
++		{
++			return pad_noise() & 0x000F;
++		}
  		return state.pad_buttons >> 8;
  	case 0x014:
  		return 0;
@@ -107,7 +145,7 @@ index dbf92c8..d5a224b 100644
  	default:
  		printf("[IO] unmapped read16 %08X\n", addr);
  		return 0;
-@@ -83,4 +120,53 @@ void update_pad(int key_info, bool pressed)
+@@ -83,4 +147,53 @@ void update_pad(int key_info, bool pressed)
  	}
  }
  
