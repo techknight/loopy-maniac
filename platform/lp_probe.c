@@ -321,8 +321,12 @@ static void PhaseScanModes(void)
 		          got_x[i]);
 	}
 
-	bios_vdpMode(CONTROL_MODE_GAMEPAD | CONTROL_MODE_MOUSE,
-	             VIDEO_HEIGHT_240P);
+	// Mouse-only from here on. The first hardware run (2026-08-12)
+	// re-armed GAMEPAD|MOUSE here and got zero motion counts through
+	// phases 2-5: with the pad scan bit set the delta counters simply
+	// never accumulate (phase 6 measured 0 against 2706). Every phase
+	// that measures motion must run under CONTROL_MODE_MOUSE alone.
+	bios_vdpMode(CONTROL_MODE_MOUSE, VIDEO_HEIGHT_240P);
 	LogSeal();
 
 	for (;;) {
@@ -575,8 +579,7 @@ static void PhaseInterference(void)
 	with_pad = InterfereRun(CONTROL_MODE_GAMEPAD | CONTROL_MODE_MOUSE,
 	                        "SCAN BOTH");
 	without_pad = InterfereRun(CONTROL_MODE_MOUSE, "SCAN MOUSE ONLY");
-	bios_vdpMode(CONTROL_MODE_GAMEPAD | CONTROL_MODE_MOUSE,
-	             VIDEO_HEIGHT_240P);
+	bios_vdpMode(CONTROL_MODE_MOUSE, VIDEO_HEIGHT_240P);
 
 	LogRecord32(REC_INTERFERE, 6,
 	            CONTROL_MODE_GAMEPAD | CONTROL_MODE_MOUSE, with_pad);
