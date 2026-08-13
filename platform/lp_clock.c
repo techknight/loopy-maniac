@@ -39,7 +39,12 @@
 // compare match, and the handler counts those.
 //
 
+// For the emulator probe in LP_ClockCalibrate: it pokes the debug SCI's
+// registers directly.
+#define SH7021_SCI_SHORT_NAMES
 #include "loopy.h"
+
+#include "serial.h"
 
 #include "lp_clock.h"
 #include "lp_platform.h"
@@ -167,56 +172,59 @@ void LP_ClockInit(void)
 }
 
 //
-// The Loopy's real clock, for the scale below. 24.576 MHz fits the stopwatch
-// evidence exactly: the NES-calibrated 1.83 s benchmark walk ran in 1.2 s
-// uncorrected, a ratio of 1.53, and 24.576/16 = 1.536 -- and it is a stock
-// crystal. Overridable if a better measurement ever lands
-// (LOGICDEFS='-DLP_CLOCK_REAL_HZ=...').
+// The effective clock the ITU channel is really fed from, expressed as the
+// F_CPU-equivalent the TICK_COUNTS formula should have used. The stopwatch
+// evidence has converged on ~2.1x the assumed 16 MHz across three
+// measurement rounds -- which no crystal-swap story explains, but a
+// mis-assumed prescaler on the 33.8688 MHz audio-crystal family does
+// (16.9344 MHz phi with the CKS bits meaning phi/4 rather than the phi/8
+// the template assumed comes to exactly 2.1168x). The PROFILE build's CLK
+// display exists to measure this to a fraction of a percent; override with
+// LOGICDEFS='-DLP_CLOCK_REAL_HZ=...' when a better number lands.
 //
 #ifndef LP_CLOCK_REAL_HZ
-#define LP_CLOCK_REAL_HZ 24576000
+#define LP_CLOCK_REAL_HZ 33868800
 #endif
 
-// What the calibration window measured, for the PROFILE overlay: ticks
-// counted across 60 fields. ~500 self-consistent (emulator), more on real
-// hardware.
-static uint32_t cal_dt;
+// What the boot probe decided: 1 = real console, 0 = emulator. For the
+// PROFILE overlay.
+static uint32_t cal_hw;
 
 //
-// Must run after LP_VideoInit (bios_vsync needs the display armed) and
-// LP_ClockInit. Costs one second of black screen at boot; a field boundary
-// is waited for first so the count covers exactly 60 whole fields.
+// Decide whether this is a real console, and apply the clock correction if
+// so. Runs any time after LP_ClockInit; needs no display.
 //
-// This measurement CLASSIFIES rather than corrects. Correcting from it was
-// tried first and under-corrected by ~25% on the console: ticks are lost
-// while blocked in bios_vsync -- the ITU's compare flag is a single bit, so
-// a handler held off past the next match (by the BIOS's own vblank work, or
-// its sleep) merges two ticks into one, and LoopyMSE's interrupt model
-// queues instead of merging, which is why the emulator never showed it. So:
-// a window that measures ~500 ticks means the F_CPU model is
-// self-consistent (an emulator built from the same assumption) and the
-// scale stays 1.0; anything else is a real console, which gets the measured
-// crystal ratio above. Both branches are exact; the window only picks one.
+// Detection is the transmit-empty flag on the debug SCI: real hardware
+// raises TDRE within a character time of a write, and LoopyMSE's SCI reads
+// return 0 forever -- the same fact serial.c uses to go blind, live in the
+// shipped emulator for years. A vsync-counting calibration was tried twice
+// before this and lied twice: ticks merge while blocked in the BIOS vblank
+// wait (the ITU compare flag is one bit; a handler held off past the next
+// match loses a tick), and they merge at a rate that made the fast clock
+// coincidentally read as correct. The SCI probe classifies without
+// measuring time at all, and the correction itself is a constant.
 //
 void LP_ClockCalibrate(void)
 {
-	uint32_t t0;
-	int i;
+	unsigned long spin;
 
-	bios_vsync();
-	t0 = clock_ticks;
-	for (i = 0; i < 60; i++)
-		bios_vsync();
-	cal_dt = clock_ticks - t0;
-
-	if (cal_dt < 450 || cal_dt > 550)
-		clock_scale = (uint32_t) (((uint64_t) F_CPU << 16) /
-		                          LP_CLOCK_REAL_HZ);
+	serial_begin_tx(38400);
+	TDR0 = 0x55;
+	SSR0 &= 0x7F;
+	for (spin = 0; spin < 50000UL; spin++) {
+		if (SSR0 & 0x80) {
+			cal_hw = 1;
+			clock_scale = (uint32_t)
+			    (((uint64_t) F_CPU << 16) / LP_CLOCK_REAL_HZ);
+			return;
+		}
+	}
+	cal_hw = 0;
 }
 
 uint32_t LP_ClockCalDT(void)
 {
-	return cal_dt;
+	return cal_hw;
 }
 
 uint32_t LP_ClockMS(void)

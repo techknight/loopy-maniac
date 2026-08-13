@@ -87,7 +87,8 @@ const char *LP_ProfileFrame(void)
 	// first hardware profile said matters: the compose breakdown -- room,
 	// actors, message band, interface band -- plus the blit, in true ms.
 	// V and W were measured trivial and D is the sum of the middle four.
-	// The C tail is the boot calibration's tick count (see LP_ClockCalDT).
+	// The C tail is the boot probe's verdict: C1 = real console with the
+	// clock correction applied, C0 = emulator (see LP_ClockCalDT).
 	snprintf(report, sizeof(report), "R%lu.%lu A%lu.%lu M%lu.%lu U%lu.%lu B%lu.%lu C%lu",
 	         (unsigned long) (r / 10), (unsigned long) (r % 10),
 	         (unsigned long) (a / 10), (unsigned long) (a % 10),

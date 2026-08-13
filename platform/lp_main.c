@@ -439,10 +439,10 @@ int main(void)
 	LP_TRACE(BOOT_VIDEO);
 	LP_VideoInit();
 
-	// One second of black, spent measuring the millisecond clock against
-	// the NTSC field rate -- the only wall-time reference the console
-	// itself provides. Everything paced in real time (the interpreter
-	// rate, scripted delays, the fps report) rides on this.
+	// Decide emulator or console (an SCI probe, instant) and apply the
+	// clock correction on the console. Everything paced in real time --
+	// the interpreter rate, scripted delays, the fps report -- rides on
+	// this.
 	LP_ClockCalibrate();
 
 	LP_TRACE(BOOT_INPUT);
@@ -596,6 +596,25 @@ int main(void)
 			LP_PROF_ENTER(LP_PHASE_DRAW);
 			mm_draw_screen(LP_Framebuffer(), MM_SCREEN_W);
 			LP_PROF_LEAVE(LP_PHASE_DRAW);
+
+#ifdef LP_PROFILE
+			// The corrected clock, on screen every frame, for timing
+			// against a stopwatch: if the correction is exact this
+			// counts real seconds 1:1, and any drift over a couple
+			// of minutes measures the residual error to a fraction
+			// of a percent. Drawn after the compose so the message
+			// band's clear cannot cover it.
+			{
+				char clk[16];
+				uint32_t ms = LP_ClockMS();
+
+				snprintf(clk, sizeof clk, "CLK %lu.%lu",
+				         (unsigned long) (ms / 1000),
+				         (unsigned long) ((ms % 1000) / 100));
+				mm_draw_string(LP_Framebuffer(), MM_SCREEN_W,
+				               160, 0, (const uint8_t *) clk, 1);
+			}
+#endif
 			LP_Present();
 
 			// Rate report, once a second by the millisecond clock.

@@ -19,10 +19,11 @@
 // Start the hardware clock. Safe to call more than once.
 void LP_ClockInit(void);
 
-// Measure the true tick length against 60 NTSC fields (~1 s of black at
-// boot) and correct every later LP_ClockMS read by the ratio. Needs the
-// display armed (after LP_VideoInit). The template's F_CPU assumption was
-// measured ~1.5x off on real hardware; this stops trusting it entirely.
+// Decide emulator or real console (an SCI TDRE probe -- LoopyMSE's SCI
+// reads return 0 forever, hardware raises the flag in a character time) and
+// apply the fixed clock correction on the console: the template's F_CPU
+// assumption is ~2.1x off there (see LP_CLOCK_REAL_HZ in lp_clock.c).
+// Instant; needs only LP_ClockInit.
 void LP_ClockCalibrate(void);
 
 // Milliseconds since LP_ClockInit(). Counts real elapsed time whatever the
@@ -40,9 +41,8 @@ uint32_t LP_ClockTicks(void);
 // milliseconds the way LP_ClockMS does.
 uint32_t LP_ClockScale16(void);
 
-// Ticks the calibration window counted across its 60 fields -- ~500 means
-// the F_CPU model is self-consistent (emulator), other values are a real
-// console. Shown on the PROFILE overlay as a diagnostic.
+// What the boot probe decided: 1 = real console (correction applied),
+// 0 = emulator. Shown on the PROFILE overlay as a diagnostic.
 uint32_t LP_ClockCalDT(void);
 
 // Duration of one tick. Deliberately exposed rather than assumed: this is the

@@ -1374,22 +1374,25 @@ tests prove, and none of them has been on a real Loopy yet:
   `MM_LOGIC_CATCHUP_MAX`, and if the walk is off by a shade, tune
   `MM_LOGIC_FPS` (one unit is ~0.05 s on this walk).
 
-- **The millisecond clock is self-calibrated against vsync at boot.** The
-  first hardware stopwatch of the fixed-rate build read 1.2 s where 1.83
-  was predicted -- the tick length in `lp_clock.c` is computed from the
-  template's `F_CPU = 16 MHz`, an assumption no measurement had ever
-  confirmed, and every emulator agrees with it because they inherited the
-  same number. On a real console the clock runs ~1.5x fast. Rather than
-  guess a better constant, `LP_ClockCalibrate` spends one second of black
-  at boot counting ticks across 60 NTSC fields (1001 ms anywhere on
-  earth) and scales every later `LP_ClockMS` read by the measured ratio;
-  under LoopyMSE the measurement comes out at ~1.0 and changes nothing.
+- **The millisecond clock is corrected on real consoles, and the tick was
+  never the length anyone thought.** The tick in `lp_clock.c` is computed
+  from the template's `F_CPU = 16 MHz`; three stopwatch rounds against the
+  NES-calibrated benchmark walk converged on the real rate being ~2.1x
+  that -- no crystal-swap story fits, but a mis-assumed ITU prescaler on
+  the 33.8688 MHz audio-crystal family does, and every emulator inherits
+  the same assumption, which is how it survived. Two vsync-counting
+  calibrations were tried first and both lied: ticks merge while blocked
+  in the BIOS vblank wait (the compare flag is one bit), at a rate that
+  made the fast clock coincidentally measure as correct. So the boot now
+  probes the SCI transmit-empty flag instead -- real hardware raises TDRE
+  in a character time, LoopyMSE's SCI reads return 0 forever (the same
+  fact `serial.c` has always used to go blind) -- and applies a constant
+  correction (`LP_CLOCK_REAL_HZ`, overridable) on consoles only. A
+  `PROFILE=1` build draws the corrected clock on screen (`CLK`) so a
+  stopwatch can measure any residual error to a fraction of a percent.
   Deliberately uncorrected: the raw tick and the ISR cadences hung off it
   (pad sampling, cursor glide feel) -- the hardware play-tests approved
-  those as they actually behave. Side effect worth knowing: the serial
-  fps report now tells the truth, so hardware numbers will read *lower*
-  than the old reports (the "37-60 fps" title-screen figure was a
-  vsync-capped 60 misread through the fast clock).
+  those as they actually behave.
 
 Things that cost time here, recorded so they cost you less:
 
