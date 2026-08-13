@@ -453,6 +453,24 @@ int main(void)
 #endif
 
 	for (;;) {
+		// Tell the VM how much real time this frame is worth, so
+		// scripted delays run at the NES's 60 Hz pace whatever frame
+		// rate the room manages. Carried in milliseconds so the
+		// conversion never drifts; mm_set_frame_jiffies clamps a stall
+		// to a beat.
+		{
+			static uint32_t last_ms;
+			static uint32_t jiffy_rem;
+			uint32_t now = LP_ClockMS();
+
+			if (last_ms == 0)
+				last_ms = now;
+			jiffy_rem += (now - last_ms) * 60;
+			last_ms = now;
+			mm_set_frame_jiffies((int) (jiffy_rem / 1000));
+			jiffy_rem %= 1000;
+		}
+
 		PollInput();
 		mm_step_frame();
 

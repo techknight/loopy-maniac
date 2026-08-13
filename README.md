@@ -1075,9 +1075,14 @@ polarity and counts-per-cm: those numbers are whatever the host mouse
 feeds it, which is why the calibration phase needs real hardware.
 
 Two things this measured that nothing else had. The frame numbers the autopilot
-narrates match the desktop harness's step for step through the whole route --
-1386 for the first kid picked on both -- which says the cartridge and `mmhost`
-are running the same game and not merely arriving at the same place. And the
+narrates matched the desktop harness's step for step through the whole route --
+1386 for the first kid picked on both -- which said the cartridge and `mmhost`
+were running the same game and not merely arriving at the same place. (That
+frame-for-frame match held while scripted delays were frame-counted; now that
+the cartridge runs them in real time -- see the timing note below -- its frame
+numbers drift from the host's wherever the frame rate is not 60, though the
+route itself still completes: the autopilot waits on state, not on frames.)
+And the
 frame rate is not the 37-60 fps the title screens gave: room 44 with three kids
 on it runs at 30 fps and room 1 at 20, which is the costume renderer's cost and
 had never been measured, because until there was a way to *play* the emulator
@@ -1342,6 +1347,21 @@ tests prove, and none of them has been on a real Loopy yet:
      in-game cutscene), the top-right corner opening the pause menu, and
      a mid-game swap from mouse to pad and back (the presence hysteresis
      is 80 ms).
+
+- **Scripted delays run on the clock now, not the frame counter.**
+  `o2_delay`'s operand is jiffies -- 60ths of a second, because the NES
+  interpreter stepped once per NMI -- but this engine's frame is 20-60 fps
+  by room, so counting one jiffy per frame stretched every scripted beat by
+  up to 3x on the slow end. The cartridge now reports real elapsed time
+  (`mm_set_frame_jiffies` from `LP_ClockMS`, millisecond remainder carried,
+  stalls clamped to a beat the way ScummVM clamps its delta); the desktop
+  harness never calls the setter, so the replay goldens stay on the
+  frame-counted timebase, and the autopilot's narrated frame numbers no
+  longer match the host's step for step below 60 fps. To verify on
+  hardware: the on-screen START on the kid-select screen answers within
+  ~2 s at worst (its blind spot is script 1's own 120-jiffy prompt reprint
+  delay -- authentic, and B skips the whole wait, which is also authentic),
+  and intro/cutscene pacing holds NES speed even in a 20-30 fps room.
 
 Things that cost time here, recorded so they cost you less:
 

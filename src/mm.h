@@ -428,6 +428,10 @@ void mm_set_no_script(void);
 int mm_is_script_running(int script);
 void mm_run_all_scripts(void);
 void mm_decrease_script_delay(int amount);
+// How many jiffies (60ths) the next mm_step_frame is worth to o2_delay.
+// Platforms that know real time call this each frame; the desktop harness
+// never does and stays on its frame-counted timebase (1 jiffy per frame).
+void mm_set_frame_jiffies(int jiffies);
 void mm_step_frame(void);
 void mm_execute_script(void);
 void mm_freeze_scripts(int flag);
