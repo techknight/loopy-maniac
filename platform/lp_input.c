@@ -85,24 +85,6 @@ void LP_PadSample(void)
 	row0 = VDP.IO_GAMEPAD[0];
 	row1 = VDP.IO_GAMEPAD[1];
 
-	// Controller 1's bits are split across both registers and are NOT one
-	// contiguous byte: detect/Start/L/R sit in row0 bits 0-3, but A/D/C/B
-	// sit in row0 bits 8-11 and must come down by four to line up with
-	// the GAMEPAD_BTN_x masks, and the d-pad is row1 bits 0-3 shifted up.
-	// This is READ_GAMEPAD1_RAW from the homebrew template, inlined so
-	// each register is read exactly once per sample. The previous
-	// hand-rolled version took row0's LOW byte whole -- bits 4-7 there
-	// belong to controller 2 -- so A, B, C and D could never register:
-	// on hardware that was "the cursor moves but A does nothing", and
-	// every replay hid it because the host injects clicks below this
-	// layer.
-	now = ((uint32_t) (row1 & 0x000F) << 8) |
-	      ((uint32_t) (row0 & 0x0F00) >> 4) |
-	      (uint32_t) (row0 & 0x000F);
-
-	pad_edges |= now & ~pad_state;
-	pad_state = now;
-
 	// Presence tracking, with hysteresis in both directions.
 	if (!!(row0 & MOUSE_DETECT_BIT) == !!mouse_present) {
 		mouse_detect_run = 0;
@@ -113,6 +95,36 @@ void LP_PadSample(void)
 		mouse_accum_y = 0;
 		mouse_buttons = 0;
 		mouse_edges = 0;
+		// The pad image is scan noise whenever a mouse is on the port
+		// (measured on hardware, 2026-08-12: IO_GAMEPAD jitters
+		// through D8D8/969F/C8C8...), and during the hysteresis window
+		// some of that noise was latched as edges. Drop it all at the
+		// flip so a plug-in cannot fire phantom presses.
+		pad_state = 0;
+		pad_edges = 0;
+	}
+
+	// The console has one controller port, so a present mouse means no
+	// pad: skip the pad decode entirely rather than latch noise.
+	if (!mouse_present) {
+		// Controller 1's bits are split across both registers and are
+		// NOT one contiguous byte: detect/Start/L/R sit in row0 bits
+		// 0-3, but A/D/C/B sit in row0 bits 8-11 and must come down by
+		// four to line up with the GAMEPAD_BTN_x masks, and the d-pad
+		// is row1 bits 0-3 shifted up. This is READ_GAMEPAD1_RAW from
+		// the homebrew template, inlined so each register is read
+		// exactly once per sample. The previous hand-rolled version
+		// took row0's LOW byte whole -- bits 4-7 there belong to
+		// controller 2 -- so A, B, C and D could never register: on
+		// hardware that was "the cursor moves but A does nothing", and
+		// every replay hid it because the host injects clicks below
+		// this layer.
+		now = ((uint32_t) (row1 & 0x000F) << 8) |
+		      ((uint32_t) (row0 & 0x0F00) >> 4) |
+		      (uint32_t) (row0 & 0x000F);
+
+		pad_edges |= now & ~pad_state;
+		pad_state = now;
 	}
 
 #ifndef MM_MOUSE_FORCE

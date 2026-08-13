@@ -148,12 +148,29 @@ static void PollInput(void)
 {
 	static int held_frames;
 	static int mouse_rem_x, mouse_rem_y;
+	static int scan_mouse_only;
 	uint32_t pad = LP_PadState();
 	uint32_t edges = LP_PadEdges();
 	uint16_t mouse_edges = 0;
 	int x = mm_cursor_x();
 	int y = mm_cursor_y();
 	int step, moved = 0;
+
+	// The scan mode has to follow the connected device. Measured on
+	// hardware (probe session, 2026-08-12): with both scan bits set the
+	// mouse delta counters never accumulate at all -- 0 counts against
+	// 2706 for the same motion under mouse-only scan -- and the pad
+	// registers read noise while a mouse is on the port. Boot arms
+	// GAMEPAD|MOUSE (lp_video.c), which is the mode that can *detect* a
+	// mouse; the moment one is present, scanning must drop to mouse-only
+	// or the cursor stays frozen. One port, so no pad is lost by this.
+	if (!!LP_MousePresent() != scan_mouse_only) {
+		scan_mouse_only = !!LP_MousePresent();
+		bios_vdpMode(scan_mouse_only
+		                     ? CONTROL_MODE_MOUSE
+		                     : CONTROL_MODE_GAMEPAD | CONTROL_MODE_MOUSE,
+		             VIDEO_HEIGHT_240P);
+	}
 
 	// Mouse first: it reports relative motion, so a still mouse contributes
 	// nothing and the D-pad keeps working. Clicks are dispatched further

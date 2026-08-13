@@ -380,9 +380,12 @@ void LP_VideoInit(void)
 	                              LAYER_SCREEN_A, LAYER_SCREEN_A) |
 	                 LAYER_ENABLE_BM0 | LAYER_ENABLE_OBJ0;
 
-	// Scan both the gamepad and the mouse every vblank. Whether the BIOS
-	// honours both bits at once is checked at boot: LoopyMSE logs every
-	// MODE write, so cap_out.txt shows the result directly.
+	// Scan both the gamepad and the mouse every vblank -- the only mode
+	// that can *detect* either device. It is a detection mode, not a
+	// working mode: measured on hardware (2026-08-12), the mouse delta
+	// counters never accumulate while the pad scan bit is also set, so
+	// PollInput demotes to CONTROL_MODE_MOUSE alone as soon as a mouse
+	// reports present, and re-arms this mode when it goes away.
 	bios_vdpMode(CONTROL_MODE_GAMEPAD | CONTROL_MODE_MOUSE,
 	             VIDEO_HEIGHT_240P);
 }
