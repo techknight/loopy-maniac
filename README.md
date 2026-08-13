@@ -1077,12 +1077,12 @@ feeds it, which is why the calibration phase needs real hardware.
 Two things this measured that nothing else had. The frame numbers the autopilot
 narrates matched the desktop harness's step for step through the whole route --
 1386 for the first kid picked on both -- which said the cartridge and `mmhost`
-were running the same game and not merely arriving at the same place. (That
-frame-for-frame match held while scripted delays were frame-counted; now that
-the cartridge runs them in real time -- see the timing note below -- its frame
-numbers drift from the host's wherever the frame rate is not 60, though the
-route itself still completes: the autopilot waits on state, not on frames.)
-And the
+were running the same game and not merely arriving at the same place. (A
+historical measurement now: the autopilot runs in interpreter step-space, but
+the cartridge deals `o2_delay` 60 jiffies a second across 35 steps where the
+host deals 1 per step, so delay sections span fewer cartridge steps and the
+narrated numbers no longer match the host's. The route still completes -- the
+autopilot waits on state, not on frame numbers.) And the
 frame rate is not the 37-60 fps the title screens gave: room 44 with three kids
 on it runs at 30 fps and room 1 at 20, which is the costume renderer's cost and
 had never been measured, because until there was a way to *play* the emulator
@@ -1348,20 +1348,31 @@ tests prove, and none of them has been on a real Loopy yet:
      a mid-game swap from mouse to pad and back (the presence hysteresis
      is 80 ms).
 
-- **Scripted delays run on the clock now, not the frame counter.**
-  `o2_delay`'s operand is jiffies -- 60ths of a second, because the NES
-  interpreter stepped once per NMI -- but this engine's frame is 20-60 fps
-  by room, so counting one jiffy per frame stretched every scripted beat by
-  up to 3x on the slow end. The cartridge now reports real elapsed time
-  (`mm_set_frame_jiffies` from `LP_ClockMS`, millisecond remainder carried,
-  stalls clamped to a beat the way ScummVM clamps its delta); the desktop
-  harness never calls the setter, so the replay goldens stay on the
-  frame-counted timebase, and the autopilot's narrated frame numbers no
-  longer match the host's step for step below 60 fps. To verify on
-  hardware: the on-screen START on the kid-select screen answers within
-  ~2 s at worst (its blind spot is script 1's own 120-jiffy prompt reprint
-  delay -- authentic, and B skips the whole wait, which is also authentic),
-  and intro/cutscene pacing holds NES speed even in a 20-30 fps room.
+- **The interpreter runs at a fixed 35 steps a second; the renderer
+  free-runs.** The main loop used to weld them 1:1, so game speed *was* the
+  render rate, and a stopwatch on the same benchmark walk read 1.06 s under
+  60 fps emulation, 3.31 s in a 20 fps room on hardware, and 1.83 s on a
+  real NES. An accumulator over `LP_ClockMS` now owes the interpreter one
+  step per 1/35th of real time (up to 3 per rendered frame, so a 20 fps
+  room holds full speed at 2 steps a frame; a longer stall forfeits the
+  debt and reads as a beat), and `o2_delay`'s jiffies are dealt out in
+  step-space -- 60 per second spread across the 35 steps -- so if the
+  engine ever does fall below rate, scripted delays dilate in lockstep with
+  walking and animation, exactly as the NES's single NMI clock did. The
+  desktop harness keeps its one-step-per-frame timebase (the replay goldens
+  never move), the serial rate report prints both numbers (`fps` render,
+  `sps` interpreter -- the second should hold 35 everywhere), and
+  `MM_LOGIC_FPS` is overridable with `make LOGICDEFS='-DMM_LOGIC_FPS=...'`
+  for calibration. Also fixed by the same change: the kid-select screen's
+  on-screen START answers within ~2 s at worst (its blind spot is script
+  1's own 120-jiffy prompt reprint delay -- authentic, and B skipping the
+  whole wait is authentic too). Message and status timers still count
+  steps, so on-screen linger shortens from its old 20 fps stretch to the
+  35 Hz pace. To verify on hardware: stopwatch the benchmark walk
+  (left edge of room 1 to the right edge) and expect ~1.8 s; watch serial
+  for `sps` holding 35 in the slowest rooms -- if it sags, raise
+  `MM_LOGIC_CATCHUP_MAX`, and if the walk is off by a shade, tune
+  `MM_LOGIC_FPS` (one unit is ~0.05 s on this walk).
 
 Things that cost time here, recorded so they cost you less:
 

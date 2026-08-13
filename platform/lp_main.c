@@ -95,6 +95,31 @@ void mm_halt(void)
 // PollInput only consumes whole accumulated pixels from each.
 
 //
+// The interpreter's fixed rate, in steps per second, decoupled from the
+// render rate by the accumulator in the main loop. Calibrated against a real
+// NES with a stopwatch: Dave's benchmark walk across room 1 is ~64
+// interpreter steps, and the NES covers it in 1.83 s, so 64 / 1.83 ~ 35.
+// Overridable with -D (make LOGICDEFS='-DMM_LOGIC_FPS=...') for tuning
+// against further hardware measurements.
+//
+// NOTE for the audio revival: mm_sound_frame() ticks once per interpreter
+// step, and the NES sound driver expects the 60 Hz NMI cadence -- at 35
+// steps a second the music would run at 60/35 speed. Audio is compiled out
+// today (LP_AUDIO_DISABLED); when it returns it needs its own tick source
+// (the 100 Hz ISR, or a jiffy feed like o2_delay's).
+//
+#ifndef MM_LOGIC_FPS
+#define MM_LOGIC_FPS 35
+#endif
+
+// How many interpreter steps one rendered frame may run to hold the rate: a
+// 20 fps room needs a sustained 2, and 3 also absorbs a single 85 ms frame
+// whole. Anything longer forfeits its debt (see the main loop).
+#ifndef MM_LOGIC_CATCHUP_MAX
+#define MM_LOGIC_CATCHUP_MAX 3
+#endif
+
+//
 // A mouse player has no pad -- the console has one port -- so the pause menu
 // needs a pointer route: a left click in the top-right corner of the screen.
 // The region is dead space in every room (the status line ends before it), and
@@ -452,80 +477,127 @@ int main(void)
 	                     mm_autopilot_num_steps);
 #endif
 
-	for (;;) {
-		// Tell the VM how much real time this frame is worth, so
-		// scripted delays run at the NES's 60 Hz pace whatever frame
-		// rate the room manages. Carried in milliseconds so the
-		// conversion never drifts; mm_set_frame_jiffies clamps a stall
-		// to a beat.
-		{
-			static uint32_t last_ms;
-			static uint32_t jiffy_rem;
+	//
+	// The interpreter runs at a fixed rate; the renderer takes whatever is
+	// left. This is the split the comment over mm_step_frame() always
+	// promised, and welding them 1:1 instead is what a stopwatch caught:
+	// the same benchmark walk took 1.06 s under 60 fps emulation and
+	// 3.31 s in a 20 fps room on hardware, against 1.83 s on a real NES.
+	// The accumulator below owes one step per 1/MM_LOGIC_FPS of real time
+	// and runs up to MM_LOGIC_CATCHUP_MAX of them per rendered frame; a
+	// longer stall (a room decode) forfeits the debt, so it reads as a
+	// beat and not a fast-forward, the same rule mm_set_frame_jiffies
+	// applies to o2_delay.
+	//
+	{
+		uint32_t last_ms = LP_ClockMS();
+		uint32_t acc = 0;      // owed steps, in 1/1000ths of a step
+		uint32_t jacc = 0;     // owed jiffies, in 1/MM_LOGIC_FPS jiffies
+		unsigned long logic_steps = 0;
+
+		for (;;) {
 			uint32_t now = LP_ClockMS();
+			int ran;
 
-			if (last_ms == 0)
-				last_ms = now;
-			jiffy_rem += (now - last_ms) * 60;
+			acc += (now - last_ms) * MM_LOGIC_FPS;
 			last_ms = now;
-			mm_set_frame_jiffies((int) (jiffy_rem / 1000));
-			jiffy_rem %= 1000;
-		}
 
-		PollInput();
-		mm_step_frame();
+			for (ran = 0; acc >= 1000 && ran < MM_LOGIC_CATCHUP_MAX;
+			     ran++) {
+				acc -= 1000;
+
+				// o2_delay's jiffies, dealt out in step-space:
+				// 60 per second spread over MM_LOGIC_FPS steps,
+				// remainder carried. Deliberately NOT wall time:
+				// if the engine ever falls below rate, delays
+				// dilate in lockstep with walking and animation
+				// rather than running ahead of them -- on the
+				// NES both were the same NMI and never disagreed.
+				jacc += 60;
+				mm_set_frame_jiffies((int) (jacc / MM_LOGIC_FPS));
+				jacc %= MM_LOGIC_FPS;
+
+				PollInput();
+				mm_step_frame();
+				logic_steps++;
 
 #ifdef LP_AUTOPILOT
-		{
-			static int announced;
+				{
+					static int announced;
 
-			if (!mm_replay_finished()) {
-				// The script drives the cursor, so the virtual
-				// mouse has to be republished after it moves --
-				// the game hit-tests from that, not from the
-				// cursor directly.
-				mm_replay_frame((long) LP_FrameCount());
-				mm_update_virtual_mouse();
-			} else if (!announced) {
-				announced = 1;
-				// The pad still works, so the run can be picked
-				// up by hand from wherever the script left it.
-				LP_DebugPrint("autopilot: script finished\r\n");
-			}
-		}
+					if (!mm_replay_finished()) {
+						// Step-space, the same timebase
+						// the desktop suite runs the
+						// identical steps in. The script
+						// drives the cursor, so the
+						// virtual mouse has to be
+						// republished after it moves --
+						// the game hit-tests from that,
+						// not from the cursor directly.
+						mm_replay_frame((long) logic_steps);
+						mm_update_virtual_mouse();
+					} else if (!announced) {
+						announced = 1;
+						// The pad still works, so the
+						// run can be picked up by hand
+						// from wherever the script left
+						// it.
+						LP_DebugPrint("autopilot: script finished\r\n");
+					}
+				}
 #endif
 
-		// The palette can change on any frame -- a room change, the
-		// lights going out, a costume set swap -- and reloading it is
-		// 32 register writes, so there is no benefit to tracking it.
-		LP_SetNESPalette(mm_gfx_background_palette(), mm_sprite_palette());
+				// Cursor rides the sprite layer, so it is
+				// positioned rather than drawn. Published per
+				// step, not per rendered frame: on a frame that
+				// ran no step the game-side position is stale
+				// while the 100 Hz ISR glide has already moved
+				// the sprite, and re-asserting the stale spot
+				// would snap it backwards.
+				LP_SetCursor(mm_cursor_x(), mm_cursor_y(),
+				             mm.user_put);
+			}
 
-		// Cursor rides the sprite layer, so it is positioned rather than drawn.
-		LP_SetCursor(mm_cursor_x(), mm_cursor_y(), mm.user_put);
+			// Whatever the cap would not absorb is forfeited, not
+			// owed.
+			if (acc >= 1000)
+				acc = 0;
 
-		mm_draw_screen(LP_Framebuffer(), MM_SCREEN_W);
-		LP_Present();
+			// The palette can change on any frame -- a room change,
+			// the lights going out, a costume set swap -- and
+			// reloading it is 32 register writes, so there is no
+			// benefit to tracking it.
+			LP_SetNESPalette(mm_gfx_background_palette(),
+			                 mm_sprite_palette());
 
-		// Frame-rate report, once a second by the millisecond clock.
-		// The intro is timed in frames, so how fast this runs decides
-		// how long it takes to get anywhere -- worth knowing precisely
-		// rather than estimating from a stopwatch.
-		{
-			static uint32_t next_report;
-			static uint32_t last_frames;
-			uint32_t now = LP_ClockMS();
+			mm_draw_screen(LP_Framebuffer(), MM_SCREEN_W);
+			LP_Present();
 
-			if (now >= next_report) {
-				char line[64];
-				uint32_t f = LP_FrameCount();
+			// Rate report, once a second by the millisecond clock.
+			// fps is the renderer, sps the interpreter; the whole
+			// point of the split is that the second number holds
+			// MM_LOGIC_FPS while the first goes wherever the room's
+			// drawing cost puts it.
+			{
+				static uint32_t next_report;
+				static uint32_t last_frames;
+				static unsigned long last_steps;
 
-				snprintf(line, sizeof line,
-				         "frame %lu (%lu fps) room %d\r\n",
-				         (unsigned long) f,
-				         (unsigned long) (f - last_frames),
-				         mm.current_room);
-				LP_DebugPrint(line);
-				last_frames = f;
-				next_report = now + 1000;
+				if (now >= next_report) {
+					char line[80];
+					uint32_t f = LP_FrameCount();
+
+					snprintf(line, sizeof line,
+					         "frame %lu (%lu fps, %lu sps) room %d\r\n",
+					         (unsigned long) f,
+					         (unsigned long) (f - last_frames),
+					         logic_steps - last_steps,
+					         mm.current_room);
+					LP_DebugPrint(line);
+					last_frames = f;
+					last_steps = logic_steps;
+					next_report = now + 1000;
+				}
 			}
 		}
 	}
