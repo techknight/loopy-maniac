@@ -1315,8 +1315,16 @@ tests prove, and none of them has been on a real Loopy yet:
   compiled-in signs
   were correct), **~145 counts/cm**, reads clear the counter (a second
   back-to-back read is always +0), and an unread counter **wraps** rather
-  than saturates. What remains is not measurement but play: step 4 below.
-  The session, for re-running on a future mouse question:
+  than saturates. The play-test that followed passed clicks, cutscene
+  skip and the corner menu, and found two defects, both fixed: the
+  cursor was choppy (it moved once per 20-30 fps game frame; the input
+  ISR now glides the sprite between frames at sample rate), and
+  plugging, unplugging or powering on with the mouse fired phantom
+  inputs (the pad image is noise while a mouse is on the port, and the
+  old presence debounce kept latching it -- all input is now blanked
+  until the presence bit has been stable for the full window). Both
+  fixes await a re-test on hardware. The probe session, for re-running
+  on a future mouse question:
 
   1. `make mouseprobe`, flash `mouseprobe.bin` under its own filename (so
      the cart keeps a separate save), plug in the mouse.
