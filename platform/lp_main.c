@@ -89,48 +89,79 @@ void mm_halt(void)
 // rather than by cycling a highlight, because the verbs are script-created and
 // their positions are not known to the engine ahead of time.
 //
-#define CURSOR_STEP_SLOW 1
-#define CURSOR_STEP_FAST 3
-#define CURSOR_RAMP_FRAMES 24
+// The cursor speed policies live in lp_input.c now, where both pointers are
+// integrated at the 100 Hz sample rate: the mouse shaping (MM_MOUSE_* in
+// lp_input.h) and the pad's tap/ramp/turbo scheme (PAD_SPEED_* constants).
+// PollInput only consumes whole accumulated pixels from each.
 
 //
-// Holding R moves the cursor at this speed from the first frame, ramp and all
-// skipped.
+// A mouse player has no pad -- the console has one port -- so the pause menu
+// needs a pointer route: a left click in the top-right corner of the screen.
+// The region is dead space in every room (the status line ends before it), and
+// pad players are unaffected because the hotspot is only tested on mouse
+// clicks.
 //
-// The ramp is there so a single tap is worth exactly one pixel, which is what
-// makes a small object reachable at all; the cost is that crossing the screen
-// takes a hundred frames, and at the twenty to thirty frames a second the game
-// actually manages in a room that is three or four seconds. R is the way out of
-// that trade rather than a change to it: precision stays the default and the
-// speed is there when it is wanted.
+#define MOUSE_MENU_W 16
+#define MOUSE_MENU_H 8
+
 //
-#define CURSOR_STEP_TURBO 6
+// Start's key event, shared by the Start button and the mouse corner hotspot.
+// A key event rather than a direct run of script 163, so the game's own
+// dispatcher keeps its endgame refusal -- see the comment at the Start branch.
+//
+static void OpenPauseMenu(void)
+{
+	mm_write_var(MM_VAR_KEYPRESS, 16);
+	mm_run_input_script(MM_CLICK_KEY, 16, 1);
+}
 
 static void PollInput(void)
 {
-	static int held_frames;
+	static int mouse_rem_x, mouse_rem_y;
+	static int scan_mouse_only;
 	uint32_t pad = LP_PadState();
 	uint32_t edges = LP_PadEdges();
+	uint16_t mouse_edges = 0;
 	int x = mm_cursor_x();
 	int y = mm_cursor_y();
-	int step, moved = 0;
+	int moved = 0;
+
+	// The scan mode has to follow the connected device. Measured on
+	// hardware (probe session, 2026-08-12): with both scan bits set the
+	// mouse delta counters never accumulate at all -- 0 counts against
+	// 2706 for the same motion under mouse-only scan -- and the pad
+	// registers read noise while a mouse is on the port. Boot arms
+	// GAMEPAD|MOUSE (lp_video.c), which is the mode that can *detect* a
+	// mouse; the moment one is present, scanning must drop to mouse-only
+	// or the cursor stays frozen. One port, so no pad is lost by this.
+	if (!!LP_MousePresent() != scan_mouse_only) {
+		scan_mouse_only = !!LP_MousePresent();
+		bios_vdpMode(scan_mouse_only
+		                     ? CONTROL_MODE_MOUSE
+		                     : CONTROL_MODE_GAMEPAD | CONTROL_MODE_MOUSE,
+		             VIDEO_HEIGHT_240P);
+	}
 
 	// Mouse first: it reports relative motion, so a still mouse contributes
-	// nothing and the D-pad keeps working.
+	// nothing and the D-pad keeps working. Clicks are dispatched further
+	// down, after mm_set_cursor, so a click made mid-motion lands where the
+	// cursor is now and not where it was last frame.
 	if (LP_MousePresent()) {
 		int32_t dx, dy;
-		uint16_t buttons;
 
-		LP_MouseTake(&dx, &dy, &buttons);
-		if (dx || dy) {
-			x += dx;
-			y += dy;
+		LP_MouseTake(&dx, &dy, &mouse_edges);
+
+		// Sign, then scale with a running remainder, so a slow single
+		// count is banked rather than truncated away by the divide.
+		mouse_rem_x += MM_MOUSE_X_SIGN * (int) dx;
+		mouse_rem_y += MM_MOUSE_Y_SIGN * (int) dy;
+		if (mouse_rem_x / MM_MOUSE_DIV || mouse_rem_y / MM_MOUSE_DIV) {
+			x += mouse_rem_x / MM_MOUSE_DIV;
+			y += mouse_rem_y / MM_MOUSE_DIV;
+			mouse_rem_x %= MM_MOUSE_DIV;
+			mouse_rem_y %= MM_MOUSE_DIV;
 			moved = 1;
 		}
-		if (buttons & MOUSE_BTN_LEFT)
-			mm_handle_click(1);
-		else if (buttons & MOUSE_BTN_RIGHT)
-			mm_handle_click(0);
 	}
 
 	//
@@ -161,35 +192,40 @@ static void PollInput(void)
 			else
 				mm_set_status("quickload failed");
 		}
-		held_frames = 0;
-	} else if (pad & (GAMEPAD_BTN_UP | GAMEPAD_BTN_DOWN |
-	           GAMEPAD_BTN_LEFT | GAMEPAD_BTN_RIGHT)) {
-		// Nudge a pixel at a time at first so single taps are precise,
-		// then accelerate once the direction is clearly being held --
-		// unless R is down, which asks for the top speed immediately
-		// and does not wait for the ramp.
-		held_frames++;
-		if (pad & GAMEPAD_BTN_RTRIG)
-			step = CURSOR_STEP_TURBO;
-		else
-			step = (held_frames > CURSOR_RAMP_FRAMES)
-			               ? CURSOR_STEP_FAST : CURSOR_STEP_SLOW;
+	}
 
-		if (pad & GAMEPAD_BTN_LEFT)
-			x -= step;
-		if (pad & GAMEPAD_BTN_RIGHT)
-			x += step;
-		if (pad & GAMEPAD_BTN_UP)
-			y -= step;
-		if (pad & GAMEPAD_BTN_DOWN)
-			y += step;
-		moved = 1;
-	} else {
-		held_frames = 0;
+	// D-pad cursor motion, integrated in the ISR (speed policy and all)
+	// and consumed whole here, the same shape as the mouse above.
+	{
+		int32_t pdx, pdy;
+
+		LP_PadCursorTake(&pdx, &pdy);
+		if (pdx || pdy) {
+			x += (int) pdx;
+			y += (int) pdy;
+			moved = 1;
+		}
 	}
 
 	if (moved)
 		mm_set_cursor(x, y);
+
+	// Mouse clicks, on press edges exactly like the pad's A and B below.
+	if (mouse_edges & MOUSE_BTN_LEFT) {
+		if (mm_cursor_x() >= MM_SCREEN_W - MOUSE_MENU_W &&
+		    mm_cursor_y() < MOUSE_MENU_H)
+			OpenPauseMenu();
+		else
+			mm_handle_click(1);
+	}
+	if (mouse_edges & MOUSE_BTN_RIGHT) {
+		// Skip only, same as pad B below. The right button used to
+		// also send a secondary click, but the game reads any click as
+		// a primary anyway, so outside a cutscene the button acted as
+		// a stray left click; removed until a secondary has a real
+		// meaning here.
+		mm_abort_cutscene();
+	}
 
 	if (edges & GAMEPAD_BTN_A)
 		mm_handle_click(1);
@@ -197,31 +233,30 @@ static void PollInput(void)
 		// B is the cartridge's own cutscene-exit key -- script 1 writes
 		// its code, 64, into VAR_CUTSCENEEXIT_KEY at boot. It does
 		// nothing unless a cutscene that marked itself skippable is
-		// running, and the secondary click below is dropped during a
-		// cutscene anyway, so the two cannot collide.
+		// running. The secondary click it used to send as well acted
+		// as a stray left click outside cutscenes (the game reads any
+		// click as primary), so B is skip-only now.
 		mm_abort_cutscene();
-		mm_handle_click(0);
 	}
 
 	//
-	// Inventory scrolling, on C and D. The list moves two at a time because
-	// the NES layout shows two rows of two.
+	// C cycles the sentence verb, D cycles the inventory -- one button
+	// each, wrapping, instead of pointing at the grid. They started out as
+	// up/down inventory scroll (and before that lived on L and R, until L
+	// took the quicksaves and R the cursor boost); cycling covers the same
+	// ground with a button to spare, and the mouse still has the scroll
+	// arrows for direct control.
 	//
-	// These were on L and R until R was given the cursor boost above. The
-	// two uses of R did not conflict outright -- the scroll fires on the
-	// press and the boost lasts as long as the hold -- but they did overlap
-	// in practice: crossing the screen with R held meant pressing it, and
-	// every press walked the inventory down a row. C and D were doing
-	// nothing at all, so the scroll moved rather than the boost.
-	//
-	if (edges & GAMEPAD_BTN_C) {
-		if (mm.inventory_offset >= 2)
-			mm.inventory_offset -= 2;
-	}
+	if (edges & GAMEPAD_BTN_C)
+		mm_cycle_verb();
 	if (edges & GAMEPAD_BTN_D) {
+		// A page is the four visible items; stepping past the end
+		// wraps back to the top.
 		if (mm.inventory_offset + 4 <
 		    mm_inventory_count(mm_read_var(MM_VAR_EGO)))
-			mm.inventory_offset += 2;
+			mm.inventory_offset += 4;
+		else
+			mm.inventory_offset = 0;
 	}
 
 	// Start opens the game's own pause/save menu -- as a key event, the way
@@ -231,10 +266,8 @@ static void PollInput(void)
 	// the endgame with "The Meteor has control, and he says, `No saved
 	// games!`" -- a message that is in the shipped ROM because this is the
 	// only path that ever reached it. Upstream's shortcut skips it.
-	if (edges & GAMEPAD_BTN_START) {
-		mm_write_var(MM_VAR_KEYPRESS, 16);
-		mm_run_input_script(MM_CLICK_KEY, 16, 1);
-	}
+	if (edges & GAMEPAD_BTN_START)
+		OpenPauseMenu();
 
 	mm_update_virtual_mouse();
 }

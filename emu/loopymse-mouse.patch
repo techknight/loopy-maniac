@@ -1,0 +1,343 @@
+XN-110 mouse emulation for LoopyMSE
+===================================
+
+Written against PSI-Rockin/LoopyMSE (partlyhuman fork) at b32ce2c
+"Add sound implementation (#4)". Apply and build:
+
+    git clone https://github.com/partlyhuman/LoopyMSE.git
+    cd LoopyMSE && git checkout b32ce2c
+    git submodule update --init
+    git apply loopymse-mouse.patch
+    cmake -B build && cmake --build build
+
+Usage: press F1 in the emulator window to capture the host mouse; capture
+is what plugs the XN-110 in (sets IO_GAMEPAD[0] bit 15), so an uncaptured
+window behaves exactly like a stock build. F1 again releases it.
+
+What it models, per Loopy-Tools Documentation/Controller.md plus a real
+XN-110 measured with the repo's probe ROM (make mouseprobe) across two
+sessions, 2026-08-12/13:
+  - IO_MOUSEX (0x0405D050): 12-bit delta counter, LB active-low in bit 12,
+    RB active-low in bit 14, cleared by the read itself. High bits idle at
+    0x5000 on hardware: bit 13 (unconnected column) and bit 15 read LOW.
+  - IO_MOUSEY (0x0405D052): 12-bit delta counter, read-to-clear; high
+    bits read 0x0000 on hardware (no buttons mirrored).
+  - Presence in IO_GAMEPAD[0] bit 15, visible under every scan mode
+    (measured across NONE / MOUSE / GAMEPAD / BOTH).
+  - Scan-mode gating: the delta counters only accumulate when the VDP
+    MODE register (0x0405E000 area, Video's case 0x000) has the mouse
+    scan bit set and the pad scan bit CLEAR. Hardware measured most to
+    all motion lost under GAMEPAD|MOUSE (session 1: 0 counts against
+    2706 under MOUSE alone; session 2: 995 against 2505), so software
+    that leaves both bits armed sees a frozen or crawling cursor. The
+    patch models the loss as total -- the conservative choice, and how
+    the emulator catches the bug.
+  - Counter wrap when left unread: confirmed on hardware (session 2
+    read +906 after 3 s of fast unread swiping -- wrapped, not pinned
+    at the saturation rails).
+  - Reading a register clears it: confirmed (a second back-to-back
+    read is always +0).
+  - Hardware axis convention +X right / +Y up (SDL's y is negated).
+    Confirmed by calibration, which also measured ~145 counts/cm; the
+    patch passes host pixel deltas through unscaled, so emulated
+    sensitivity is the host's, not the XN-110's.
+  - Pad noise: while the mouse is connected, the pad matrix bits of
+    IO_GAMEPAD read deterministic LFSR garbage, as they read (real)
+    garbage on hardware. Software that trusts the pad while a mouse is
+    present -- e.g. during a presence-debounce window -- fires phantom
+    inputs under emulation exactly as it did on the console (the
+    play-test symptom was the save menu opening on plug-in). Uncaptured,
+    the pad keys work normally.
+
+Not modeled: the partial accumulation some dual-scan sessions show (the
+patch models the motion loss as total).
+
+diff --git a/src/core/loopy_io.cpp b/src/core/loopy_io.cpp
+index dbf92c8..8e32b54 100644
+--- a/src/core/loopy_io.cpp
++++ b/src/core/loopy_io.cpp
+@@ -8,6 +8,22 @@ namespace LoopyIO
+ struct State
+ {
+ 	uint16_t pad_buttons;
++
++	//XN-110 mouse. The counters are the 12-bit delta accumulators the
++	//hardware keeps between reads; buttons are held as pressed-state and
++	//converted to the register's active-low form at read time.
++	bool mouse_connected;
++	int mouse_counter_x;
++	int mouse_counter_y;
++	bool mouse_lb;
++	bool mouse_rb;
++
++	//Scan enables from the VDP MODE register (Video calls set_scan_mode).
++	bool scan_mouse;
++	bool scan_pad;
++
++	//LFSR behind the pad-register noise a connected mouse causes.
++	uint16_t noise;
+ };
+ 
+ static State state;
+@@ -28,17 +44,65 @@ uint8_t reg_read8(uint32_t addr)
+ 	return 0;
+ }
+ 
++//Measured on hardware: while a mouse is on the port the pad matrix reads
++//constantly-changing garbage (the play-test symptom was the save menu
++//opening and quicksaves firing as the mouse was plugged in). A Galois LFSR
++//stands in for it -- deterministic, so runs are reproducible, but hostile
++//enough that software which trusts the pad while a mouse is present
++//misbehaves under emulation the way it does on the console.
++static uint16_t pad_noise()
++{
++	if (state.noise == 0)
++	{
++		state.noise = 0xACE1;
++	}
++	state.noise = (state.noise >> 1) ^ (-(state.noise & 1) & 0xB400);
++	return state.noise;
++}
++
+ uint16_t reg_read16(uint32_t addr)
+ {
+ 	addr &= 0xFFF;
+ 	switch (addr)
+ 	{
+ 	case 0x010:
++		//Bit 15 is the mouse presence bit (checked by real software
++		//before it ever touches the mouse registers). With a mouse
++		//connected the pad matrix bits are noise, as on hardware.
++		if (state.mouse_connected)
++		{
++			return (pad_noise() & 0x0F0F) | 0x8000;
++		}
+ 		return (state.pad_buttons & 0xF) | (((state.pad_buttons >> 4) & 0xF) << 8);
+ 	case 0x012:
++		if (state.mouse_connected)
++		{
++			return pad_noise() & 0x000F;
++		}
+ 		return state.pad_buttons >> 8;
+ 	case 0x014:
+ 		return 0;
++	case 0x050:
++	{
++		//IO_MOUSEX: 12-bit delta counter, LB active-low in bit 12, RB
++		//active-low in bit 14. Reading clears the counter. High bits
++		//measured on real hardware (probe session, 2026-08-12): idle
++		//value is 0x5000, so bit 13 (unconnected column) and bit 15
++		//both read LOW.
++		uint16_t value = (state.mouse_counter_x & 0xFFF)
++			| (state.mouse_lb ? 0 : 0x1000)
++			| (state.mouse_rb ? 0 : 0x4000);
++		state.mouse_counter_x = 0;
++		return value;
++	}
++	case 0x052:
++	{
++		//IO_MOUSEY: 12-bit delta counter, read-to-clear. High bits
++		//measured 0x0000 on real hardware — no buttons mirrored here.
++		uint16_t value = state.mouse_counter_y & 0xFFF;
++		state.mouse_counter_y = 0;
++		return value;
++	}
+ 	default:
+ 		printf("[IO] unmapped read16 %08X\n", addr);
+ 		return 0;
+@@ -83,4 +147,53 @@ void update_pad(int key_info, bool pressed)
+ 	}
+ }
+ 
++void update_mouse_motion(int dx, int dy)
++{
++	if (!state.mouse_connected)
++	{
++		return;
++	}
++
++	//Measured on real hardware (probe session, 2026-08-12): the delta
++	//counters only accumulate under mouse-only scan. With the pad scan
++	//bit also set the same motion produced 0 counts against 2706, so
++	//software that leaves GAMEPAD|MOUSE armed sees a frozen cursor —
++	//reproduce that here so the bug is catchable in the emulator.
++	if (!state.scan_mouse || state.scan_pad)
++	{
++		return;
++	}
++
++	//The hardware counters are 12-bit and wrap.
++	state.mouse_counter_x = (state.mouse_counter_x + dx) & 0xFFF;
++	state.mouse_counter_y = (state.mouse_counter_y + dy) & 0xFFF;
++}
++
++void update_mouse_button(int button, bool pressed)
++{
++	if (button == MOUSE_LB)
++	{
++		state.mouse_lb = pressed;
++	}
++	else if (button == MOUSE_RB)
++	{
++		state.mouse_rb = pressed;
++	}
++}
++
++void set_mouse_connected(bool connected)
++{
++	state.mouse_connected = connected;
++	state.mouse_counter_x = 0;
++	state.mouse_counter_y = 0;
++	state.mouse_lb = false;
++	state.mouse_rb = false;
++}
++
++void set_scan_mode(bool mouse_scan, bool pad_scan)
++{
++	state.scan_mouse = mouse_scan;
++	state.scan_pad = pad_scan;
++}
++
+ }
+\ No newline at end of file
+diff --git a/src/core/loopy_io.h b/src/core/loopy_io.h
+index 827c34f..0f46f80 100644
+--- a/src/core/loopy_io.h
++++ b/src/core/loopy_io.h
+@@ -20,4 +20,20 @@ void reg_write32(uint32_t addr, uint32_t value);
+ 
+ void update_pad(int key_info, bool pressed);
+ 
++//XN-110 mouse. Button values are the active-low bit positions in IO_MOUSEX.
++enum MouseButton
++{
++	MOUSE_LB = 0x1000,
++	MOUSE_RB = 0x4000
++};
++
++//dx/dy use the hardware convention: +X right, +Y up.
++void update_mouse_motion(int dx, int dy);
++void update_mouse_button(int button, bool pressed);
++void set_mouse_connected(bool connected);
++
++//Fed by Video's MODE register write (bits 3/4). On real hardware the mouse
++//delta counters only accumulate under mouse-only scan.
++void set_scan_mode(bool mouse_scan, bool pad_scan);
++
+ }
+\ No newline at end of file
+diff --git a/src/input/input.cpp b/src/input/input.cpp
+index 9c9304e..baa593d 100644
+--- a/src/input/input.cpp
++++ b/src/input/input.cpp
+@@ -35,4 +35,19 @@ void add_key_binding(int code, PadButton pad_button)
+ 	key_bindings.emplace(code, pad_button);
+ }
+ 
++void mouse_motion(int dx, int dy)
++{
++	LoopyIO::update_mouse_motion(dx, dy);
++}
++
++void mouse_button(bool left, bool pressed)
++{
++	LoopyIO::update_mouse_button(left ? LoopyIO::MOUSE_LB : LoopyIO::MOUSE_RB, pressed);
++}
++
++void set_mouse_grabbed(bool grabbed)
++{
++	LoopyIO::set_mouse_connected(grabbed);
++}
++
+ }
+\ No newline at end of file
+diff --git a/src/input/input.h b/src/input/input.h
+index 9ff890f..855cd74 100644
+--- a/src/input/input.h
++++ b/src/input/input.h
+@@ -28,4 +28,10 @@ void set_key_state(int key, bool pressed);
+ 
+ void add_key_binding(int key, PadButton pad_button);
+ 
++//XN-110 mouse. Motion uses the hardware convention (+X right, +Y up);
++//the SDL layer converts. Grabbing the mouse is what plugs it in.
++void mouse_motion(int dx, int dy);
++void mouse_button(bool left, bool pressed);
++void set_mouse_grabbed(bool grabbed);
++
+ }
+\ No newline at end of file
+diff --git a/src/sdl/main.cpp b/src/sdl/main.cpp
+index dc34fbf..1c5fc2f 100644
+--- a/src/sdl/main.cpp
++++ b/src/sdl/main.cpp
+@@ -172,7 +172,12 @@ int main(int argc, char** argv)
+     Input::add_key_binding(SDLK_RIGHT, Input::PAD_RIGHT);
+     Input::add_key_binding(SDLK_UP, Input::PAD_UP);
+     Input::add_key_binding(SDLK_DOWN, Input::PAD_DOWN);
+-    
++
++    //XN-110 mouse: capturing the host mouse is what plugs the peripheral in,
++    //so an uncaptured window behaves exactly like a stock build.
++    printf("F1 toggles XN-110 mouse capture\n");
++    bool mouse_captured = false;
++
+     bool has_quit = false;
+     while (!has_quit)
+     {
+@@ -188,11 +193,34 @@ int main(int argc, char** argv)
+                 has_quit = true;
+                 break;
+             case SDL_KEYDOWN:
++                if (e.key.keysym.sym == SDLK_F1)
++                {
++                    mouse_captured = !mouse_captured;
++                    SDL_SetRelativeMouseMode(mouse_captured ? SDL_TRUE : SDL_FALSE);
++                    Input::set_mouse_grabbed(mouse_captured);
++                    break;
++                }
+                 Input::set_key_state(e.key.keysym.sym, true);
+                 break;
+             case SDL_KEYUP:
+                 Input::set_key_state(e.key.keysym.sym, false);
+                 break;
++            case SDL_MOUSEMOTION:
++                if (mouse_captured)
++                {
++                    //SDL y is +down, the hardware counter is +up.
++                    Input::mouse_motion(e.motion.xrel, -e.motion.yrel);
++                }
++                break;
++            case SDL_MOUSEBUTTONDOWN:
++            case SDL_MOUSEBUTTONUP:
++                if (mouse_captured &&
++                    (e.button.button == SDL_BUTTON_LEFT || e.button.button == SDL_BUTTON_RIGHT))
++                {
++                    Input::mouse_button(e.button.button == SDL_BUTTON_LEFT,
++                                        e.type == SDL_MOUSEBUTTONDOWN);
++                }
++                break;
+             case SDL_WINDOWEVENT:
+                 // Everything slows down when minimized so mute sound
+                 switch (e.window.event)
+diff --git a/src/video/video.cpp b/src/video/video.cpp
+index d13b7de..039fa31 100644
+--- a/src/video/video.cpp
++++ b/src/video/video.cpp
+@@ -4,6 +4,7 @@
+ #include <fstream>
+ #include <common/bswp.h>
+ #include <core/sh2/peripherals/sh2_intc.h>
++#include <core/loopy_io.h>
+ #include <core/memory.h>
+ #include <core/timing.h>
+ #include "video/render.h"
+@@ -564,6 +565,8 @@ void ctrl_write16(uint32_t addr, uint16_t value)
+ 		vdp.mode.mouse_scan = (value >> 3) & 0x1;
+ 		vdp.mode.pad_scan = (value >> 4) & 0x1;
+ 		vdp.mode.unk2 = (value >> 5) & 0x1;
++		//The mouse counters gate on these bits (hardware-measured).
++		LoopyIO::set_scan_mode(vdp.mode.mouse_scan, vdp.mode.pad_scan);
+ 		assert(!vdp.mode.use_pal);
+ 
+ 		vdp.visible_scanlines = (vdp.mode.extra_scanlines) ? 0xF0 : 0xE0;

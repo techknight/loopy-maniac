@@ -47,6 +47,11 @@ struct mm_verb {
 
 static struct mm_verb verbs[MM_NUM_VERBS];
 
+// The verb the last mm_cycle_verb() press dispatched, or 0. Cycling only
+// continues from a verb it picked itself; anything else -- a verb clicked
+// by hand, a sentence executed, a fresh screen -- restarts the cycle.
+static uint8_t cycle_last_id;
+
 //
 // The NES keyboard shortcuts, in slot order. ScummVM notes these are really
 // keyboard-layout dependent; on this target they are only a label, since the
@@ -61,6 +66,7 @@ static const char nes_verb_keys[12] = {
 void mm_reset_verbs(void)
 {
 	memset(verbs, 0, sizeof verbs);
+	cycle_last_id = 0;
 }
 
 //
@@ -177,6 +183,102 @@ void mm_set_verb_mode(int slot, int mode)
 	if (slot <= 0 || slot >= MM_NUM_VERBS)
 		return;
 	verbs[slot].curmode = (uint8_t) mode;
+}
+
+//
+// Whether a slot's verb has this name, by name rather than id: the ids are
+// the scripts' business and nothing guarantees them across the screens
+// that rebuild the grid. `want` is lowercase with no spaces; the stored
+// name is compared ignoring case, spaces and the '@' padding verbs carry
+// (a verb stored as "New@Kid" draws as "New Kid").
+//
+static int verb_name_is(const struct mm_verb *v, const char *want)
+{
+	const char *n = v->name;
+	int i = 0;
+
+	for (; *n; n++) {
+		char c = *n;
+
+		if (c == '@' || c == ' ')
+			continue;
+		if (c >= 'A' && c <= 'Z')
+			c = (char) (c + ('a' - 'A'));
+		if (!want[i] || c != want[i])
+			return 0;
+		i++;
+	}
+	return i > 0 && want[i] == 0;
+}
+
+//
+// The gamepad's verb-cycling. The first press lands on Push -- the grid's
+// top-left, so the cycle always begins somewhere predictable -- and each
+// press while the sentence still holds the cycle's own pick advances to
+// the next active verb in slot order, wrapping. The dispatch goes through
+// script 4 exactly as a click on that verb would, so the game's own
+// dispatcher keeps every rule it enforces on a real click. New Kid is
+// skipped: switching kids mid-puzzle is destructive enough that it stays
+// a deliberate, pointed-at act.
+//
+// The pointed-at object survives the press: script 4's verb branch starts
+// a fresh sentence, which on a real click is right, but cycling is meant
+// to change only the verb -- "WALK TO PEPSI" cycled to Get should read
+// "GET PEPSI", not "GET". So the object is carried across the dispatch
+// and the sentence recomposed. The preposition and second object are not:
+// they belong to the old verb's sentence shape.
+//
+// The walk reads the live table (see the header comment) rather than a
+// fixed list, so on screens whose scripts built a different set of verbs
+// the cycle covers exactly what is clickable there.
+//
+void mm_cycle_verb(void)
+{
+	int cur = mm_read_var(MM_VAR_SENTENCE_VERB);
+	int target = 0;
+	int slot, i, obj1;
+
+	if (!(mm.user_state & MM_USERSTATE_IFACE_VERBS))
+		return;
+
+	if (cur != 0 && cur == cycle_last_id) {
+		// An unbroken run of presses: advance from the current verb.
+		slot = mm_get_verb_slot(cur, 0);
+		for (i = 1; i < MM_NUM_VERBS; i++) {
+			slot++;
+			if (slot >= MM_NUM_VERBS)
+				slot = 1;
+			if (!mm_verb_active(slot) || !verbs[slot].name[0])
+				continue;
+			if (verb_name_is(&verbs[slot], "newkid"))
+				continue;
+			target = slot;
+			break;
+		}
+	} else {
+		// Anything else restarts the cycle at Push -- or, on a screen
+		// whose grid has no Push, at the first active verb.
+		for (slot = 1; slot < MM_NUM_VERBS; slot++) {
+			if (!mm_verb_active(slot) || !verbs[slot].name[0])
+				continue;
+			if (verb_name_is(&verbs[slot], "newkid"))
+				continue;
+			if (verb_name_is(&verbs[slot], "push")) {
+				target = slot;
+				break;
+			}
+			if (!target)
+				target = slot;
+		}
+	}
+	if (!target)
+		return;
+
+	obj1 = mm_read_var(MM_VAR_SENTENCE_OBJECT1);
+	mm_run_input_script(MM_CLICK_VERB, verbs[target].verbid, 1);
+	cycle_last_id = verbs[target].verbid;
+	mm_write_var(MM_VAR_SENTENCE_OBJECT1, obj1);
+	mm_draw_sentence();
 }
 
 //
@@ -418,6 +520,7 @@ void mm_draw_sentence(void)
 //
 static void draw_inventory(uint8_t *framebuffer, int pitch)
 {
+	static int last_ego;
 	int ego, count, visible, i;
 
 	if (!(mm.user_state & MM_USERSTATE_IFACE_INVENTORY))
@@ -425,6 +528,20 @@ static void draw_inventory(uint8_t *framebuffer, int pitch)
 
 	ego = mm_read_var(MM_VAR_EGO);
 	count = mm_inventory_count(ego);
+
+	// The scroll offset is view state, not game state. Switching kids
+	// starts the new kid's inventory at its first page -- carried over,
+	// the offset can point past the end of a shorter inventory and the
+	// page draws blank (seen on hardware, play-test 3). Consuming items
+	// can strand it the same way, so an offset at or past the count also
+	// snaps home. This runs every frame, so the click handlers never see
+	// a stale offset either.
+	if (ego != last_ego) {
+		last_ego = ego;
+		mm.inventory_offset = 0;
+	}
+	if (mm.inventory_offset >= count)
+		mm.inventory_offset = 0;
 
 	visible = count - mm.inventory_offset;
 	if (visible > MM_INV_VISIBLE)

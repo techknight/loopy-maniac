@@ -58,4 +58,5 @@ for the SH-1 toolchain configuration and the DMA present path.
 [LoopyMSE](https://github.com/PSI-Rockin/LoopyMSE) is the emulator used for
 development. It is not distributed here and requires console BIOS dumps that
 are not ours to supply. `emu/loopymse-mouse.patch` adds XN-110 mouse emulation,
-which stock LoopyMSE does not implement.
+which stock LoopyMSE does not implement; it applies to upstream `b32ce2c`, and
+its header carries the apply-and-build steps.

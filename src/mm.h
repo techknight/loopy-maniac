@@ -573,6 +573,10 @@ void mm_set_verb_name(int slot, const uint8_t *name, int len);
 void mm_set_verb_mode(int slot, int mode);
 void mm_draw_verbs(uint8_t *framebuffer, int pitch);
 
+// Advance the sentence verb to the next active one, wrapping, skipping New
+// Kid; dispatched through script 4 exactly like a click on that verb.
+void mm_cycle_verb(void);
+
 // Render the current sentence onto the sentence line.
 void mm_draw_sentence(void);
 

@@ -15,6 +15,26 @@
 
 #include <stdint.h>
 
+//
+// Mouse motion shaping, shared by the frame-rate consumer (PollInput) and
+// the sample-rate cursor glide in the ISR -- the two must shape identically
+// or the per-frame resync would visibly snap. Measured on a real XN-110
+// (probe session 2, 2026-08-13): the hardware counts +X right and +Y up, so
+// the screen's +Y-down needs the inversion, and the mouse delivers ~145
+// counts/cm. The divisor of 2 makes that ~70 px/cm -- a full screen crossing
+// in under 4 cm of mat, the sensitivity of the era's desktop mice. All three
+// stay overridable with -D (MOUSEDEFS); a gentler feel is -DMM_MOUSE_DIV=4.
+//
+#ifndef MM_MOUSE_X_SIGN
+#define MM_MOUSE_X_SIGN 1
+#endif
+#ifndef MM_MOUSE_Y_SIGN
+#define MM_MOUSE_Y_SIGN (-1)
+#endif
+#ifndef MM_MOUSE_DIV
+#define MM_MOUSE_DIV 2
+#endif
+
 // Call once scanning is enabled (i.e. after LP_VideoInit).
 void LP_InputInit(void);
 
@@ -25,12 +45,21 @@ uint32_t LP_PadState(void);
 // the timer interrupt, so a press shorter than one frame is still seen.
 uint32_t LP_PadEdges(void);
 
+// Whole pixels of d-pad cursor motion accumulated since the last call, and
+// clears them. The speed policy (tap precision, ramp, R turbo, L swallow)
+// runs in the timer interrupt at sample rate, where it also glides the
+// cursor sprite between game frames -- the caller applies what it takes
+// here to the game cursor, exactly as with LP_MouseTake.
+void LP_PadCursorTake(int32_t *dx, int32_t *dy);
+
 // Whether an XN-110 mouse is attached. Stock LoopyMSE always reports 0.
 int LP_MousePresent(void);
 
-// Accumulated motion since the last call, and clears it. Deltas are relative;
-// the hardware counters are cleared by reading them, which is why sampling
-// lives in the interrupt.
-void LP_MouseTake(int32_t *dx, int32_t *dy, uint16_t *buttons);
+// Accumulated motion and button press edges since the last call, and clears
+// them. Deltas are relative; the hardware counters are cleared by reading
+// them, which is why sampling lives in the interrupt. Edges are MOUSE_BTN_*
+// bits latched on press, mirroring LP_PadEdges, so a click shorter than one
+// frame is still seen and a held button is seen exactly once.
+void LP_MouseTake(int32_t *dx, int32_t *dy, uint16_t *edges);
 
 #endif

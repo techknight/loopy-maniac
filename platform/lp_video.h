@@ -39,6 +39,12 @@ void LP_Present(void);
 // Move the hardware cursor sprite. Parked off-screen when not visible.
 void LP_SetCursor(int x, int y, int visible);
 
+// Nudge the cursor sprite by already-shaped pixel deltas without the game's
+// involvement -- the input ISR calls this at sample rate so the sprite moves
+// smoothly between 20-30 fps game frames. No-op while the cursor is hidden;
+// the next LP_SetCursor re-asserts the game's authoritative position.
+void LP_CursorGlide(int dx, int dy);
+
 // Stage the cursor glyph into tile VRAM from a sprite pattern table.
 void LP_CursorInit(const uint8_t *sprite_pattern);
 

@@ -759,6 +759,34 @@ Verified four ways in the host harness, all under ASan:
 
 Saves are versioned and a mismatched version is refused, not guessed at.
 
+## Controls
+
+One controller port, two peripherals, no mode switch: gamepad and XN-110 mouse
+drive the same cursor and the same clicks, and whichever moved last owns it.
+The mouse is detected automatically, unplugging and swapping mid-game included.
+
+| Gamepad | Action |
+|---|---|
+| D-pad | Move the cursor — a tap is exactly 1 px, a hold runs at 25 px/s and triples after one second |
+| R + D-pad | 150 px/s from the first moment |
+| A | Click |
+| B | Skip a skippable cutscene |
+| C | Cycle verbs — starts at Push, each press advances, wrapping; keeps the pointed-at object; New Kid stays click-only |
+| D | Next inventory page (four items), wrapping |
+| L + Left / L + Right | Quicksave / quickload |
+| Start | The game's own pause and save menu |
+
+| XN-110 mouse | Action |
+|---|---|
+| Move | Cursor. Raw deltas are halved; `MM_MOUSE_X_SIGN` / `MM_MOUSE_Y_SIGN` / `MM_MOUSE_DIV` override sign and scale at build time |
+| Left button | Click — and in the top-right corner of the screen (16×8 px), the pause menu |
+| Right button | Skip a skippable cutscene |
+
+A mouse player has no pad — it is the same port — so everything is reachable by
+pointer: the inventory scroll arrows are clickable, and the corner hotspot
+opens the same menu Start would, which is also where saving lives. Only the
+quicksave gestures stay pad-only.
+
 ## Building
 
 Requires an `sh-elf` GCC from the [Wonderful Toolchain](https://wonderful.asie.pl/)
@@ -813,6 +841,11 @@ timestamps, not flags):
 | `LP_BLIT_CPU=1` | Present with the CPU instead of the DMAC |
 | `MOUSE_FORCE=1` | Skip mouse presence detection, for probing hardware |
 | `SNDDEFS=...` | Override synth voice choices |
+| `MOUSEDEFS=...` | Mouse axis signs and divisor — the defaults were confirmed against a real XN-110 (~145 counts/cm, ÷2 ≈ 70 px/cm); `MOUSEDEFS='-DMM_MOUSE_DIV=4'` for a gentler cursor |
+
+`make mouseprobe` builds a separate 11 KB ROM (no NESROM needed) that measures
+the XN-110 itself on real hardware — see "the whole mouse path" in the hardware
+notes below.
 
 ## Tools
 
@@ -1025,6 +1058,21 @@ the `[debug]` script events, the replay's own narration -- is recoverable from
 the emulator's stdout, which `capture.ps1` already redirects to `cap_out.txt`.
 It is the only way to see what the cartridge thinks it is doing while it runs;
 the alternative is reading screenshots.
+
+The mouse can be played in the emulator too, with one patch: stock LoopyMSE
+has no mouse registers at all -- reads of them log `unmapped read16` and
+return zero, which is exactly why the driver presence-gates. Apply
+`emu/loopymse-mouse.patch` to upstream `b32ce2c` (build steps are in the
+patch's own header) and F1 captures the host mouse; capture is what plugs
+the XN-110 in, so an uncaptured window behaves byte-for-byte like a stock
+build. This is the rig every driver fix and the whole probe ROM were
+exercised on before any of it touches hardware. Since the first hardware
+probe session (2026-08-12) the patch encodes *measured* register bits and
+reproduces the measured scan-mode gating -- the delta counters only
+accumulate under mouse-only scan, so the frozen-cursor bug that gating
+causes is catchable under emulation. What it still cannot prove is axis
+polarity and counts-per-cm: those numbers are whatever the host mouse
+feeds it, which is why the calibration phase needs real hardware.
 
 Two things this measured that nothing else had. The frame numbers the autopilot
 narrates match the desktop harness's step for step through the whole route --
@@ -1255,6 +1303,45 @@ tests prove, and none of them has been on a real Loopy yet:
   `regress.sh` against ScummVM still ends at the documented RNG ceiling --
   run it after any hardware-motivated change, not to confirm the hardware,
   but to confirm the fix did not move the VM.
+- **The whole mouse path.** The XN-110 driver was written from
+  documentation, then fixed and exercised against
+  `emu/loopymse-mouse.patch`'s model of that documentation, and finally
+  measured against a real XN-110 across two probe sessions (2026-08-12/13).
+  Session 1 settled the register bits (LB bit 12 and RB bit 14 active-low;
+  bits 13/15 and all of Y's high bits idle LOW) and uncovered the
+  scan-mode interference recorded below -- which also ate its own motion
+  phases, since the probe of that day re-armed GAMEPAD|MOUSE after the
+  first phase. Session 2, with the probe running its motion phases
+  mouse-only, measured the rest: **+X is right and +Y is up** (the
+  compiled-in signs
+  were correct), **~145 counts/cm**, reads clear the counter (a second
+  back-to-back read is always +0), and an unread counter **wraps** rather
+  than saturates. The play-test that followed passed clicks, cutscene
+  skip and the corner menu, and found two defects, both fixed: the
+  cursor was choppy (it moved once per 20-30 fps game frame; the input
+  ISR now glides the sprite between frames at sample rate), and
+  plugging, unplugging or powering on with the mouse fired phantom
+  inputs (the pad image is noise while a mouse is on the port, and the
+  old presence debounce kept latching it -- all input is now blanked
+  until the presence bit has been stable for the full window). Both
+  fixes await a re-test on hardware. The probe session, for re-running
+  on a future mouse question:
+
+  1. `make mouseprobe`, flash `mouseprobe.bin` under its own filename (so
+     the cart keeps a separate save), plug in the mouse.
+  2. Follow the six on-screen phases; each ends in a result card to
+     photograph. The calibration phase asks for 10 cm strokes -- use a
+     ruler or a mousepad edge.
+  3. Power off, recover the `.sav`, and run
+     `python3 tools/decode_probe.py probe.sav --cm 10`. It prints every
+     measurement and the `MM_MOUSE_*` flags to build the game with; if
+     they differ from the defaults, `make clean && make MOUSEDEFS=...`.
+  4. Then play the game build with the mouse: cursor direction and speed,
+     single clicks (a held button must not machine-gun), right-button
+     cutscene skip (the emulator could never test this -- it needs a real
+     in-game cutscene), the top-right corner opening the pause menu, and
+     a mid-game swap from mouse to pad and back (the presence hysteresis
+     is 80 ms).
 
 Things that cost time here, recorded so they cost you less:
 
@@ -1287,9 +1374,21 @@ Things that cost time here, recorded so they cost you less:
   stores with two 32-bit stores, and moving four functions into `.ramtext`,
   took it to the 60 fps vsync ceiling -- and the dirty-rectangle machinery the
   plan called for turned out not to be needed at all.
-- **The BIOS does accept both controller scan bits at once.**
-  `bios_vdpMode(CONTROL_MODE_GAMEPAD | CONTROL_MODE_MOUSE, VIDEO_HEIGHT_240P)`
-  yields `MODE: 001A`, so the mouse and gamepad can be live together.
+- **The BIOS accepts both controller scan bits at once, but the mouse does
+  not work in that mode.** `bios_vdpMode(CONTROL_MODE_GAMEPAD |
+  CONTROL_MODE_MOUSE, VIDEO_HEIGHT_240P)` yields `MODE: 001A` and the
+  presence bit reads fine -- but measured on hardware (probe phase 6),
+  most to all mouse motion is lost while the pad scan bit is also set:
+  session 1 measured 0 counts against 2706 for the same motion under
+  `MODE: 000A` (mouse alone), session 2 measured 995 against 2505 -- the
+  loss varies but is never less than most of the motion. The pad registers
+  also read noise whenever a mouse is on the port. So GAMEPAD|MOUSE is a
+  *detection* mode only:
+  `PollInput` demotes to mouse-only scan the moment a mouse reports
+  present and re-arms the dual mode when it goes away, and the driver
+  ignores the pad image entirely while a mouse is present. The emulator
+  patch reproduces the gating, so a build that leaves both bits armed
+  shows its frozen cursor under emulation too.
 
 ## Licence
 
