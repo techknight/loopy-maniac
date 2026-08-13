@@ -15,6 +15,26 @@
 
 #include <stdint.h>
 
+//
+// Mouse motion shaping, shared by the frame-rate consumer (PollInput) and
+// the sample-rate cursor glide in the ISR -- the two must shape identically
+// or the per-frame resync would visibly snap. Measured on a real XN-110
+// (probe session 2, 2026-08-13): the hardware counts +X right and +Y up, so
+// the screen's +Y-down needs the inversion, and the mouse delivers ~145
+// counts/cm. The divisor of 2 makes that ~70 px/cm -- a full screen crossing
+// in under 4 cm of mat, the sensitivity of the era's desktop mice. All three
+// stay overridable with -D (MOUSEDEFS); a gentler feel is -DMM_MOUSE_DIV=4.
+//
+#ifndef MM_MOUSE_X_SIGN
+#define MM_MOUSE_X_SIGN 1
+#endif
+#ifndef MM_MOUSE_Y_SIGN
+#define MM_MOUSE_Y_SIGN (-1)
+#endif
+#ifndef MM_MOUSE_DIV
+#define MM_MOUSE_DIV 2
+#endif
+
 // Call once scanning is enabled (i.e. after LP_VideoInit).
 void LP_InputInit(void);
 

@@ -28,6 +28,7 @@
 #include "loopy.h"
 #include "lp_input.h"
 #include "lp_platform.h"
+#include "lp_video.h"
 
 // Gamepad row 0 column 0 doubles as a presence bit. Bit 15 of the same
 // register reports a mouse; note that stock LoopyMSE builds the low byte from
@@ -38,8 +39,15 @@
 // 12-bit signed field in the low bits of each register, and the buttons sit
 // above it and are active low, so a released button reads as 1.
 
-// How many consecutive samples a mouse must be seen (or missed) before the
-// driver changes its mind. Debounces a marginal connector.
+// How many samples the raw presence bit must hold still before the driver
+// believes what it says. Debounces a marginal connector -- and, more
+// importantly, blanks ALL input while a device is being plugged or
+// unplugged: during that window the pad image is mouse scan noise and an
+// unplugged mouse register reads floating, so nothing either register says
+// can be trusted. Measured on hardware (play-test 2026-08-13): latching
+// through the window opened the save menu on mouse plug-in, fired phantom
+// quicksaves, and skipped the intro when powering on with the mouse
+// connected.
 #define MOUSE_DETECT_HYSTERESIS 8
 
 static volatile uint32_t pad_state;
@@ -50,7 +58,12 @@ static volatile int32_t mouse_accum_y;
 static volatile uint16_t mouse_buttons;
 static volatile uint16_t mouse_edges;
 static volatile int mouse_present;
-static int mouse_detect_run;
+static int mouse_raw_prev;
+static int mouse_settle;
+
+// Remainder carry for the ISR-side cursor glide (see LP_CursorGlide).
+static int glide_rem_x;
+static int glide_rem_y;
 
 static int sample_enabled;
 
@@ -63,7 +76,10 @@ void LP_InputInit(void)
 	mouse_buttons = 0;
 	mouse_edges = 0;
 	mouse_present = 0;
-	mouse_detect_run = 0;
+	mouse_raw_prev = 0;
+	mouse_settle = 0;
+	glide_rem_x = 0;
+	glide_rem_y = 0;
 
 	// Only start sampling once the caller has enabled scanning; before
 	// that the controller registers hold nothing meaningful.
@@ -78,6 +94,7 @@ void LP_PadSample(void)
 {
 	uint32_t now;
 	uint16_t row0, row1;
+	int raw;
 
 	if (!sample_enabled)
 		return;
@@ -85,23 +102,29 @@ void LP_PadSample(void)
 	row0 = VDP.IO_GAMEPAD[0];
 	row1 = VDP.IO_GAMEPAD[1];
 
-	// Presence tracking, with hysteresis in both directions.
-	if (!!(row0 & MOUSE_DETECT_BIT) == !!mouse_present) {
-		mouse_detect_run = 0;
-	} else if (++mouse_detect_run >= MOUSE_DETECT_HYSTERESIS) {
-		mouse_present = !mouse_present;
-		mouse_detect_run = 0;
-		mouse_accum_x = 0;
-		mouse_accum_y = 0;
-		mouse_buttons = 0;
-		mouse_edges = 0;
-		// The pad image is scan noise whenever a mouse is on the port
-		// (measured on hardware, 2026-08-12: IO_GAMEPAD jitters
-		// through D8D8/969F/C8C8...), and during the hysteresis window
-		// some of that noise was latched as edges. Drop it all at the
-		// flip so a plug-in cannot fire phantom presses.
-		pad_state = 0;
-		pad_edges = 0;
+	// Presence tracking. Every flip of the raw bit re-arms the settle
+	// counter, so contact bounce keeps the blanking window open; nothing
+	// below this block runs until the bit has held still for the full
+	// window, which is what makes a plug, an unplug, and a power-on with
+	// the mouse already connected all silent. The flip itself starts both
+	// devices from a clean slate: whatever was latched before the window
+	// belonged to the other device or to noise.
+	raw = !!(row0 & MOUSE_DETECT_BIT);
+	if (raw != mouse_raw_prev) {
+		mouse_raw_prev = raw;
+		mouse_settle = MOUSE_DETECT_HYSTERESIS;
+	}
+	if (mouse_settle) {
+		if (--mouse_settle == 0 && raw != !!mouse_present) {
+			mouse_present = raw;
+			mouse_accum_x = 0;
+			mouse_accum_y = 0;
+			mouse_buttons = 0;
+			mouse_edges = 0;
+			pad_state = 0;
+			pad_edges = 0;
+		}
+		return;
 	}
 
 	// The console has one controller port, so a present mouse means no
@@ -139,14 +162,32 @@ void LP_PadSample(void)
 		uint16_t x = VDP.IO_MOUSEX;
 		uint16_t y = VDP.IO_MOUSEY;
 		uint16_t buttons = MOUSE_BUTTONS(x);
+		int16_t dx = MOUSE_DELTA(x);
+		int16_t dy = MOUSE_DELTA(y);
+		int gx, gy;
 
 		// Latch press edges exactly the way pad_edges is latched, so a
 		// click shorter than one frame is still seen and a held button
 		// is seen exactly once.
 		mouse_edges |= buttons & ~mouse_buttons;
 		mouse_buttons = buttons;
-		mouse_accum_x += MOUSE_DELTA(x);
-		mouse_accum_y += MOUSE_DELTA(y);
+		mouse_accum_x += dx;
+		mouse_accum_y += dy;
+
+		// Glide the cursor sprite now rather than waiting for the next
+		// game frame -- at 20-30 fps the per-frame update alone reads
+		// as choppy on hardware. Shaped exactly the way PollInput
+		// shapes the same accumulated deltas, remainder carry and all,
+		// so its per-frame resync lands where the glide already is.
+		glide_rem_x += MM_MOUSE_X_SIGN * dx;
+		glide_rem_y += MM_MOUSE_Y_SIGN * dy;
+		gx = glide_rem_x / MM_MOUSE_DIV;
+		gy = glide_rem_y / MM_MOUSE_DIV;
+		if (gx || gy) {
+			glide_rem_x %= MM_MOUSE_DIV;
+			glide_rem_y %= MM_MOUSE_DIV;
+			LP_CursorGlide(gx, gy);
+		}
 	}
 }
 
