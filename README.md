@@ -840,7 +840,7 @@ timestamps, not flags):
 | `LP_BLIT_CPU=1` | Present with the CPU instead of the DMAC |
 | `MOUSE_FORCE=1` | Skip mouse presence detection, for probing hardware |
 | `SNDDEFS=...` | Override synth voice choices |
-| `MOUSEDEFS=...` | Mouse axis signs and divisor, e.g. `MOUSEDEFS='-DMM_MOUSE_Y_SIGN=1'` — the defaults are the documented convention, to be confirmed by the probe below |
+| `MOUSEDEFS=...` | Mouse axis signs and divisor — the defaults were confirmed against a real XN-110 (~145 counts/cm, ÷2 ≈ 70 px/cm); `MOUSEDEFS='-DMM_MOUSE_DIV=4'` for a gentler cursor |
 
 `make mouseprobe` builds a separate 11 KB ROM (no NESROM needed) that measures
 the XN-110 itself on real hardware — see "the whole mouse path" in the hardware
@@ -1304,15 +1304,19 @@ tests prove, and none of them has been on a real Loopy yet:
   but to confirm the fix did not move the VM.
 - **The whole mouse path.** The XN-110 driver was written from
   documentation, then fixed and exercised against
-  `emu/loopymse-mouse.patch`'s model of that documentation. A first probe
-  session on real hardware (2026-08-12) settled the register bits (LB bit
-  12 and RB bit 14 active-low; bits 13/15 and all of Y's high bits idle
-  LOW) and uncovered the scan-mode interference recorded below -- but that
-  same interference ate the motion phases: the probe of that day re-armed
-  GAMEPAD|MOUSE after phase 1, so calibration logged zero counts. The
-  probe now runs its motion phases under mouse-only scan; **a second,
-  shorter session is needed for axis polarity and counts/cm.** The
-  session:
+  `emu/loopymse-mouse.patch`'s model of that documentation, and finally
+  measured against a real XN-110 across two probe sessions (2026-08-12/13).
+  Session 1 settled the register bits (LB bit 12 and RB bit 14 active-low;
+  bits 13/15 and all of Y's high bits idle LOW) and uncovered the
+  scan-mode interference recorded below -- which also ate its own motion
+  phases, since the probe of that day re-armed GAMEPAD|MOUSE after the
+  first phase. Session 2, with the probe running its motion phases
+  mouse-only, measured the rest: **+X is right and +Y is up** (the
+  compiled-in signs
+  were correct), **~145 counts/cm**, reads clear the counter (a second
+  back-to-back read is always +0), and an unread counter **wraps** rather
+  than saturates. What remains is not measurement but play: step 4 below.
+  The session, for re-running on a future mouse question:
 
   1. `make mouseprobe`, flash `mouseprobe.bin` under its own filename (so
      the cart keeps a separate save), plug in the mouse.
@@ -1364,11 +1368,13 @@ Things that cost time here, recorded so they cost you less:
 - **The BIOS accepts both controller scan bits at once, but the mouse does
   not work in that mode.** `bios_vdpMode(CONTROL_MODE_GAMEPAD |
   CONTROL_MODE_MOUSE, VIDEO_HEIGHT_240P)` yields `MODE: 001A` and the
-  presence bit reads fine -- but measured on hardware (probe phase 6,
-  2026-08-12), the mouse delta counters never accumulate while the pad
-  scan bit is also set: 0 counts against 2706 for the same motion under
-  `MODE: 000A` (mouse alone). The pad registers also read noise whenever a
-  mouse is on the port. So GAMEPAD|MOUSE is a *detection* mode only:
+  presence bit reads fine -- but measured on hardware (probe phase 6),
+  most to all mouse motion is lost while the pad scan bit is also set:
+  session 1 measured 0 counts against 2706 for the same motion under
+  `MODE: 000A` (mouse alone), session 2 measured 995 against 2505 -- the
+  loss varies but is never less than most of the motion. The pad registers
+  also read noise whenever a mouse is on the port. So GAMEPAD|MOUSE is a
+  *detection* mode only:
   `PollInput` demotes to mouse-only scan the moment a mouse reports
   present and re-arms the dual mode when it goes away, and the driver
   ignores the pad image entirely while a mouse is present. The emulator

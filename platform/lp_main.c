@@ -107,11 +107,12 @@ void mm_halt(void)
 #define CURSOR_STEP_TURBO 6
 
 //
-// Mouse motion shaping. The hardware counts +X right and +Y up (the Sopwith
-// template's reading), the screen counts +Y down, and one count per pixel is
-// too fast -- the template found half comfortable. All three are overridable
-// with -D for the hardware calibration pass; until a real XN-110 has been
-// measured these are the documented expectation, not a verified fact.
+// Mouse motion shaping. Measured on a real XN-110 (probe session 2,
+// 2026-08-13): the hardware counts +X right and +Y up, so the screen's
+// +Y-down needs the inversion, and the mouse delivers ~145 counts/cm. The
+// divisor of 2 makes that ~70 px/cm -- a full screen crossing in under 4 cm
+// of mat, the sensitivity of the era's desktop mice. All three stay
+// overridable with -D (MOUSEDEFS); a gentler feel is -DMM_MOUSE_DIV=4.
 //
 #ifndef MM_MOUSE_X_SIGN
 #define MM_MOUSE_X_SIGN 1
