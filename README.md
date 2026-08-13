@@ -1065,9 +1065,13 @@ return zero, which is exactly why the driver presence-gates. Apply
 patch's own header) and F1 captures the host mouse; capture is what plugs
 the XN-110 in, so an uncaptured window behaves byte-for-byte like a stock
 build. This is the rig every driver fix and the whole probe ROM were
-exercised on before any of it touches hardware -- with the caveat that the
-patch encodes the *documented* model of the mouse, so it can prove plumbing
-but not polarity.
+exercised on before any of it touches hardware. Since the first hardware
+probe session (2026-08-12) the patch encodes *measured* register bits and
+reproduces the measured scan-mode gating -- the delta counters only
+accumulate under mouse-only scan, so the frozen-cursor bug that gating
+causes is catchable under emulation. What it still cannot prove is axis
+polarity and counts-per-cm: those numbers are whatever the host mouse
+feeds it, which is why the calibration phase needs real hardware.
 
 Two things this measured that nothing else had. The frame numbers the autopilot
 narrates match the desktop harness's step for step through the whole route --
@@ -1299,10 +1303,16 @@ tests prove, and none of them has been on a real Loopy yet:
   run it after any hardware-motivated change, not to confirm the hardware,
   but to confirm the fix did not move the VM.
 - **The whole mouse path.** The XN-110 driver was written from
-  documentation, then fixed and exercised only against
-  `emu/loopymse-mouse.patch`'s model of that documentation -- no real mouse
-  has ever touched it, and the questions an emulator cannot answer are
-  exactly the ones the probe ROM asks. The session:
+  documentation, then fixed and exercised against
+  `emu/loopymse-mouse.patch`'s model of that documentation. A first probe
+  session on real hardware (2026-08-12) settled the register bits (LB bit
+  12 and RB bit 14 active-low; bits 13/15 and all of Y's high bits idle
+  LOW) and uncovered the scan-mode interference recorded below -- but that
+  same interference ate the motion phases: the probe of that day re-armed
+  GAMEPAD|MOUSE after phase 1, so calibration logged zero counts. The
+  probe now runs its motion phases under mouse-only scan; **a second,
+  shorter session is needed for axis polarity and counts/cm.** The
+  session:
 
   1. `make mouseprobe`, flash `mouseprobe.bin` under its own filename (so
      the cart keeps a separate save), plug in the mouse.
@@ -1351,9 +1361,19 @@ Things that cost time here, recorded so they cost you less:
   stores with two 32-bit stores, and moving four functions into `.ramtext`,
   took it to the 60 fps vsync ceiling -- and the dirty-rectangle machinery the
   plan called for turned out not to be needed at all.
-- **The BIOS does accept both controller scan bits at once.**
-  `bios_vdpMode(CONTROL_MODE_GAMEPAD | CONTROL_MODE_MOUSE, VIDEO_HEIGHT_240P)`
-  yields `MODE: 001A`, so the mouse and gamepad can be live together.
+- **The BIOS accepts both controller scan bits at once, but the mouse does
+  not work in that mode.** `bios_vdpMode(CONTROL_MODE_GAMEPAD |
+  CONTROL_MODE_MOUSE, VIDEO_HEIGHT_240P)` yields `MODE: 001A` and the
+  presence bit reads fine -- but measured on hardware (probe phase 6,
+  2026-08-12), the mouse delta counters never accumulate while the pad
+  scan bit is also set: 0 counts against 2706 for the same motion under
+  `MODE: 000A` (mouse alone). The pad registers also read noise whenever a
+  mouse is on the port. So GAMEPAD|MOUSE is a *detection* mode only:
+  `PollInput` demotes to mouse-only scan the moment a mouse reports
+  present and re-arms the dual mode when it goes away, and the driver
+  ignores the pad image entirely while a mouse is present. The emulator
+  patch reproduces the gating, so a build that leaves both bits armed
+  shows its frozen cursor under emulation too.
 
 ## Licence
 
