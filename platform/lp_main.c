@@ -89,25 +89,10 @@ void mm_halt(void)
 // rather than by cycling a highlight, because the verbs are script-created and
 // their positions are not known to the engine ahead of time.
 //
-#define CURSOR_STEP_SLOW 1
-#define CURSOR_STEP_FAST 3
-#define CURSOR_RAMP_FRAMES 24
-
-//
-// Holding R moves the cursor at this speed from the first frame, ramp and all
-// skipped.
-//
-// The ramp is there so a single tap is worth exactly one pixel, which is what
-// makes a small object reachable at all; the cost is that crossing the screen
-// takes a hundred frames, and at the twenty to thirty frames a second the game
-// actually manages in a room that is three or four seconds. R is the way out of
-// that trade rather than a change to it: precision stays the default and the
-// speed is there when it is wanted.
-//
-#define CURSOR_STEP_TURBO 6
-
-// Mouse motion shaping (MM_MOUSE_X_SIGN / Y_SIGN / DIV) lives in
-// lp_input.h, shared with the ISR-side cursor glide.
+// The cursor speed policies live in lp_input.c now, where both pointers are
+// integrated at the 100 Hz sample rate: the mouse shaping (MM_MOUSE_* in
+// lp_input.h) and the pad's tap/ramp/turbo scheme (PAD_SPEED_* constants).
+// PollInput only consumes whole accumulated pixels from each.
 
 //
 // A mouse player has no pad -- the console has one port -- so the pause menu
@@ -132,7 +117,6 @@ static void OpenPauseMenu(void)
 
 static void PollInput(void)
 {
-	static int held_frames;
 	static int mouse_rem_x, mouse_rem_y;
 	static int scan_mouse_only;
 	uint32_t pad = LP_PadState();
@@ -140,7 +124,7 @@ static void PollInput(void)
 	uint16_t mouse_edges = 0;
 	int x = mm_cursor_x();
 	int y = mm_cursor_y();
-	int step, moved = 0;
+	int moved = 0;
 
 	// The scan mode has to follow the connected device. Measured on
 	// hardware (probe session, 2026-08-12): with both scan bits set the
@@ -208,31 +192,19 @@ static void PollInput(void)
 			else
 				mm_set_status("quickload failed");
 		}
-		held_frames = 0;
-	} else if (pad & (GAMEPAD_BTN_UP | GAMEPAD_BTN_DOWN |
-	           GAMEPAD_BTN_LEFT | GAMEPAD_BTN_RIGHT)) {
-		// Nudge a pixel at a time at first so single taps are precise,
-		// then accelerate once the direction is clearly being held --
-		// unless R is down, which asks for the top speed immediately
-		// and does not wait for the ramp.
-		held_frames++;
-		if (pad & GAMEPAD_BTN_RTRIG)
-			step = CURSOR_STEP_TURBO;
-		else
-			step = (held_frames > CURSOR_RAMP_FRAMES)
-			               ? CURSOR_STEP_FAST : CURSOR_STEP_SLOW;
+	}
 
-		if (pad & GAMEPAD_BTN_LEFT)
-			x -= step;
-		if (pad & GAMEPAD_BTN_RIGHT)
-			x += step;
-		if (pad & GAMEPAD_BTN_UP)
-			y -= step;
-		if (pad & GAMEPAD_BTN_DOWN)
-			y += step;
-		moved = 1;
-	} else {
-		held_frames = 0;
+	// D-pad cursor motion, integrated in the ISR (speed policy and all)
+	// and consumed whole here, the same shape as the mouse above.
+	{
+		int32_t pdx, pdy;
+
+		LP_PadCursorTake(&pdx, &pdy);
+		if (pdx || pdy) {
+			x += (int) pdx;
+			y += (int) pdy;
+			moved = 1;
+		}
 	}
 
 	if (moved)

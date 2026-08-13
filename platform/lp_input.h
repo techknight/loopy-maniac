@@ -45,6 +45,13 @@ uint32_t LP_PadState(void);
 // the timer interrupt, so a press shorter than one frame is still seen.
 uint32_t LP_PadEdges(void);
 
+// Whole pixels of d-pad cursor motion accumulated since the last call, and
+// clears them. The speed policy (tap precision, ramp, R turbo, L swallow)
+// runs in the timer interrupt at sample rate, where it also glides the
+// cursor sprite between game frames -- the caller applies what it takes
+// here to the game cursor, exactly as with LP_MouseTake.
+void LP_PadCursorTake(int32_t *dx, int32_t *dy);
+
 // Whether an XN-110 mouse is attached. Stock LoopyMSE always reports 0.
 int LP_MousePresent(void);
 

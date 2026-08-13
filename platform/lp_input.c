@@ -65,6 +65,32 @@ static int mouse_settle;
 static int glide_rem_x;
 static int glide_rem_y;
 
+//
+// Pad cursor speed policy. This lived in PollInput as pixels per game frame,
+// which had two costs: the cursor moved in visible per-frame jumps (the same
+// choppiness the mouse glide fixed), and its speed depended on the frame
+// rate, which is 20-30 fps depending on the room. Integrating here at the
+// fixed 100 Hz sample rate fixes both -- speeds are 8.8 fixed-point pixels
+// per sample, tuned to the old feel at a typical 25 fps.
+//
+// The ramp is there so slow precise motion is the default: the first pixel
+// of any hold lands instantly (so a single tap is still worth exactly one
+// pixel -- what makes a small object reachable at all), the slow speed
+// holds for the first second, then the fast speed takes over. Holding R is
+// the way out of that trade rather than a change to it: top speed from the
+// first sample, precision stays the default.
+//
+#define PAD_SPEED_SLOW    64   // 0.25 px/sample =  25 px/s (was 1 px/frame)
+#define PAD_SPEED_FAST   192   // 0.75 px/sample =  75 px/s (was 3 px/frame)
+#define PAD_SPEED_TURBO  384   // 1.5  px/sample = 150 px/s (was 6 px/frame)
+#define PAD_RAMP_SAMPLES 100   // 1 s, was 24 frames
+
+static volatile int32_t pad_cursor_accum_x;
+static volatile int32_t pad_cursor_accum_y;
+static int32_t pad_fx;
+static int32_t pad_fy;
+static int pad_held_samples;
+
 static int sample_enabled;
 
 void LP_InputInit(void)
@@ -80,6 +106,11 @@ void LP_InputInit(void)
 	mouse_settle = 0;
 	glide_rem_x = 0;
 	glide_rem_y = 0;
+	pad_cursor_accum_x = 0;
+	pad_cursor_accum_y = 0;
+	pad_fx = 0;
+	pad_fy = 0;
+	pad_held_samples = 0;
 
 	// Only start sampling once the caller has enabled scanning; before
 	// that the controller registers hold nothing meaningful.
@@ -92,7 +123,7 @@ void LP_InputInit(void)
 //
 void LP_PadSample(void)
 {
-	uint32_t now;
+	uint32_t now, newly;
 	uint16_t row0, row1;
 	int raw;
 
@@ -123,6 +154,11 @@ void LP_PadSample(void)
 			mouse_edges = 0;
 			pad_state = 0;
 			pad_edges = 0;
+			pad_cursor_accum_x = 0;
+			pad_cursor_accum_y = 0;
+			pad_fx = 0;
+			pad_fy = 0;
+			pad_held_samples = 0;
 		}
 		return;
 	}
@@ -146,8 +182,66 @@ void LP_PadSample(void)
 		      ((uint32_t) (row0 & 0x0F00) >> 4) |
 		      (uint32_t) (row0 & 0x000F);
 
-		pad_edges |= now & ~pad_state;
+		newly = now & ~pad_state;
+		pad_edges |= newly;
 		pad_state = now;
+
+		// Integrate d-pad cursor motion at sample rate. L swallows the
+		// directions (they are the quicksave/quickload chords), and a
+		// release resets the ramp and drops the sub-pixel remainder so
+		// repeated taps stay exactly one pixel each.
+		if (now & GAMEPAD_BTN_LTRIG) {
+			pad_held_samples = 0;
+			pad_fx = 0;
+			pad_fy = 0;
+		} else if (now & (GAMEPAD_BTN_UP | GAMEPAD_BTN_DOWN |
+		                  GAMEPAD_BTN_LEFT | GAMEPAD_BTN_RIGHT)) {
+			int32_t speed;
+			int gx, gy;
+
+			pad_held_samples++;
+			if (now & GAMEPAD_BTN_RTRIG)
+				speed = PAD_SPEED_TURBO;
+			else if (pad_held_samples > PAD_RAMP_SAMPLES)
+				speed = PAD_SPEED_FAST;
+			else
+				speed = PAD_SPEED_SLOW;
+
+			if (now & GAMEPAD_BTN_LEFT)
+				pad_fx -= speed;
+			if (now & GAMEPAD_BTN_RIGHT)
+				pad_fx += speed;
+			if (now & GAMEPAD_BTN_UP)
+				pad_fy -= speed;
+			if (now & GAMEPAD_BTN_DOWN)
+				pad_fy += speed;
+
+			// The first pixel of a hold lands on the press edge
+			// itself, so a tap moves before the slow speed has had
+			// time to accumulate anything.
+			if (newly & GAMEPAD_BTN_LEFT)
+				pad_fx -= 256;
+			if (newly & GAMEPAD_BTN_RIGHT)
+				pad_fx += 256;
+			if (newly & GAMEPAD_BTN_UP)
+				pad_fy -= 256;
+			if (newly & GAMEPAD_BTN_DOWN)
+				pad_fy += 256;
+
+			gx = (int) (pad_fx / 256);
+			gy = (int) (pad_fy / 256);
+			if (gx || gy) {
+				pad_fx %= 256;
+				pad_fy %= 256;
+				pad_cursor_accum_x += gx;
+				pad_cursor_accum_y += gy;
+				LP_CursorGlide(gx, gy);
+			}
+		} else {
+			pad_held_samples = 0;
+			pad_fx = 0;
+			pad_fy = 0;
+		}
 	}
 
 #ifndef MM_MOUSE_FORCE
@@ -209,6 +303,17 @@ uint32_t LP_PadEdges(void)
 	IrqRestore(sr);
 
 	return edges;
+}
+
+void LP_PadCursorTake(int32_t *dx, int32_t *dy)
+{
+	uint32_t sr = IrqBlock();
+
+	*dx = pad_cursor_accum_x;
+	*dy = pad_cursor_accum_y;
+	pad_cursor_accum_x = 0;
+	pad_cursor_accum_y = 0;
+	IrqRestore(sr);
 }
 
 int LP_MousePresent(void)

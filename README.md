@@ -767,8 +767,8 @@ The mouse is detected automatically, unplugging and swapping mid-game included.
 
 | Gamepad | Action |
 |---|---|
-| D-pad | Move the cursor — 1 px per frame, 3 px once held 24 frames |
-| R + D-pad | 6 px per frame from the first frame |
+| D-pad | Move the cursor — a tap is exactly 1 px, a hold runs at 25 px/s and triples after one second |
+| R + D-pad | 150 px/s from the first moment |
 | A | Click |
 | B | Skip a skippable cutscene |
 | C / D | Inventory up / down |
