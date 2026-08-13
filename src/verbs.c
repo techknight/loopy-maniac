@@ -520,6 +520,7 @@ void mm_draw_sentence(void)
 //
 static void draw_inventory(uint8_t *framebuffer, int pitch)
 {
+	static int last_ego;
 	int ego, count, visible, i;
 
 	if (!(mm.user_state & MM_USERSTATE_IFACE_INVENTORY))
@@ -527,6 +528,20 @@ static void draw_inventory(uint8_t *framebuffer, int pitch)
 
 	ego = mm_read_var(MM_VAR_EGO);
 	count = mm_inventory_count(ego);
+
+	// The scroll offset is view state, not game state. Switching kids
+	// starts the new kid's inventory at its first page -- carried over,
+	// the offset can point past the end of a shorter inventory and the
+	// page draws blank (seen on hardware, play-test 3). Consuming items
+	// can strand it the same way, so an offset at or past the count also
+	// snaps home. This runs every frame, so the click handlers never see
+	// a stale offset either.
+	if (ego != last_ego) {
+		last_ego = ego;
+		mm.inventory_offset = 0;
+	}
+	if (mm.inventory_offset >= count)
+		mm.inventory_offset = 0;
 
 	visible = count - mm.inventory_offset;
 	if (visible > MM_INV_VISIBLE)
