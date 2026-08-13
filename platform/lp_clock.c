@@ -167,29 +167,56 @@ void LP_ClockInit(void)
 }
 
 //
+// The Loopy's real clock, for the scale below. 24.576 MHz fits the stopwatch
+// evidence exactly: the NES-calibrated 1.83 s benchmark walk ran in 1.2 s
+// uncorrected, a ratio of 1.53, and 24.576/16 = 1.536 -- and it is a stock
+// crystal. Overridable if a better measurement ever lands
+// (LOGICDEFS='-DLP_CLOCK_REAL_HZ=...').
+//
+#ifndef LP_CLOCK_REAL_HZ
+#define LP_CLOCK_REAL_HZ 24576000
+#endif
+
+// What the calibration window measured, for the PROFILE overlay: ticks
+// counted across 60 fields. ~500 self-consistent (emulator), more on real
+// hardware.
+static uint32_t cal_dt;
+
+//
 // Must run after LP_VideoInit (bios_vsync needs the display armed) and
 // LP_ClockInit. Costs one second of black screen at boot; a field boundary
 // is waited for first so the count covers exactly 60 whole fields.
 //
+// This measurement CLASSIFIES rather than corrects. Correcting from it was
+// tried first and under-corrected by ~25% on the console: ticks are lost
+// while blocked in bios_vsync -- the ITU's compare flag is a single bit, so
+// a handler held off past the next match (by the BIOS's own vblank work, or
+// its sleep) merges two ticks into one, and LoopyMSE's interrupt model
+// queues instead of merging, which is why the emulator never showed it. So:
+// a window that measures ~500 ticks means the F_CPU model is
+// self-consistent (an emulator built from the same assumption) and the
+// scale stays 1.0; anything else is a real console, which gets the measured
+// crystal ratio above. Both branches are exact; the window only picks one.
+//
 void LP_ClockCalibrate(void)
 {
-	uint32_t t0, dt;
+	uint32_t t0;
 	int i;
 
 	bios_vsync();
 	t0 = clock_ticks;
 	for (i = 0; i < 60; i++)
 		bios_vsync();
-	dt = clock_ticks - t0;
+	cal_dt = clock_ticks - t0;
 
-	// 60 NTSC fields are 60 * 1000/59.94 = 1001 ms. dt of them were
-	// counted at the assumed TICK_MS each; the ratio corrects every
-	// later read. Nominal dt is 500 (scale 1.0); the sanity clamp only
-	// rejects a broken measurement (emulator with vsync unimplemented,
-	// a wrapped counter), not a surprising crystal.
-	if (dt >= 100 && dt <= 5000)
-		clock_scale = (uint32_t) (((uint64_t) 1001 << 16) /
-		                          ((uint64_t) dt * TICK_MS));
+	if (cal_dt < 450 || cal_dt > 550)
+		clock_scale = (uint32_t) (((uint64_t) F_CPU << 16) /
+		                          LP_CLOCK_REAL_HZ);
+}
+
+uint32_t LP_ClockCalDT(void)
+{
+	return cal_dt;
 }
 
 uint32_t LP_ClockMS(void)

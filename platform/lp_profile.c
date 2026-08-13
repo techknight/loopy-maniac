@@ -87,12 +87,14 @@ const char *LP_ProfileFrame(void)
 	// first hardware profile said matters: the compose breakdown -- room,
 	// actors, message band, interface band -- plus the blit, in true ms.
 	// V and W were measured trivial and D is the sum of the middle four.
-	snprintf(report, sizeof(report), "R%lu.%lu A%lu.%lu M%lu.%lu U%lu.%lu B%lu.%lu",
+	// The C tail is the boot calibration's tick count (see LP_ClockCalDT).
+	snprintf(report, sizeof(report), "R%lu.%lu A%lu.%lu M%lu.%lu U%lu.%lu B%lu.%lu C%lu",
 	         (unsigned long) (r / 10), (unsigned long) (r % 10),
 	         (unsigned long) (a / 10), (unsigned long) (a % 10),
 	         (unsigned long) (m / 10), (unsigned long) (m % 10),
 	         (unsigned long) (u / 10), (unsigned long) (u % 10),
-	         (unsigned long) (b / 10), (unsigned long) (b % 10));
+	         (unsigned long) (b / 10), (unsigned long) (b % 10),
+	         (unsigned long) LP_ClockCalDT());
 
 	for (i = 0; i < LP_PHASE_COUNT; ++i) {
 		accum_ticks[i] = 0;

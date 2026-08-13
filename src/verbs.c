@@ -657,9 +657,85 @@ static void draw_status(uint8_t *framebuffer, int pitch)
 	               mm.status_text, 0);
 }
 
+//
+// A checksum of everything the interface band draws from.
+//
+// The band is by far the most expensive thing on the screen -- hardware
+// profiled it at ~70 ms a frame, twice the whole room -- and most frames it
+// is identical to the last one. Nothing else writes below MM_VERB_TOP, so
+// when the inputs have not changed the band's pixels from the previous
+// compose are still in the framebuffer, and the repaint can be skipped
+// outright.
+//
+// A checksum of the inputs rather than dirty flags at every mutation site:
+// a missed site would be a stale-interface bug that ships, a checksum can
+// only ever cost a redundant repaint. FNV-1a over ~1.5 KB of state is
+// nothing next to the repaint it replaces. The framebuffer pointer is
+// hashed too, so a caller composing into a different buffer (the desktop
+// harness renders rooms into fresh allocations) can never inherit a stale
+// skip.
+//
+static uint32_t ui_hash_bytes(uint32_t h, const void *p, unsigned n)
+{
+	const uint8_t *b = p;
+
+	while (n--) {
+		h ^= *b++;
+		h *= 16777619u;
+	}
+	return h;
+}
+
+static uint32_t ui_hash(const uint8_t *framebuffer)
+{
+	uint32_t h = 2166136261u;
+	int ego = mm_read_var(MM_VAR_EGO);
+	int count = mm_inventory_count(ego);
+	int status_up = mm.status_timer != 0;
+	int slot, i;
+
+	h = ui_hash_bytes(h, &framebuffer, sizeof framebuffer);
+	h = ui_hash_bytes(h, &mm.user_state, sizeof mm.user_state);
+	h = ui_hash_bytes(h, mm.sentence_text,
+	                  (unsigned) sizeof mm.sentence_text);
+	h = ui_hash_bytes(h, &status_up, sizeof status_up);
+	if (status_up)
+		h = ui_hash_bytes(h, mm.status_text,
+		                  (unsigned) sizeof mm.status_text);
+
+	for (slot = 1; slot < MM_NUM_VERBS; slot++) {
+		const struct mm_verb *v = &verbs[slot];
+
+		h = ui_hash_bytes(h, &v->verbid, sizeof v->verbid);
+		h = ui_hash_bytes(h, &v->curmode, sizeof v->curmode);
+		h = ui_hash_bytes(h, &v->x, sizeof v->x);
+		h = ui_hash_bytes(h, &v->y, sizeof v->y);
+		h = ui_hash_bytes(h, v->name, (unsigned) sizeof v->name);
+	}
+
+	h = ui_hash_bytes(h, &ego, sizeof ego);
+	h = ui_hash_bytes(h, &count, sizeof count);
+	h = ui_hash_bytes(h, &mm.inventory_offset, sizeof mm.inventory_offset);
+	for (i = 0; i < MM_INV_VISIBLE; i++) {
+		int obj = (i < count - mm.inventory_offset)
+		        ? mm_find_inventory(ego, count - mm.inventory_offset - i)
+		        : 0;
+
+		h = ui_hash_bytes(h, &obj, sizeof obj);
+	}
+
+	return h;
+}
+
 void mm_draw_verbs(uint8_t *framebuffer, int pitch)
 {
+	static uint32_t last_hash;
+	uint32_t h = ui_hash(framebuffer);
 	int y;
+
+	if (h == last_hash)
+		return;
+	last_hash = h;
 
 	for (y = 0; y < MM_VERB_H; y++)
 		memset(framebuffer + (MM_VERB_TOP + y) * pitch,

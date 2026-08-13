@@ -35,10 +35,15 @@ uint32_t LP_ClockMS(void);
 // which accumulates deltas across many frames and only divides at the end.
 uint32_t LP_ClockTicks(void);
 
-// The calibration ratio LP_ClockCalibrate measured, 16.16 fixed point
+// The calibration ratio LP_ClockCalibrate selected, 16.16 fixed point
 // (1<<16 before calibration). For converting raw tick counts to true
 // milliseconds the way LP_ClockMS does.
 uint32_t LP_ClockScale16(void);
+
+// Ticks the calibration window counted across its 60 fields -- ~500 means
+// the F_CPU model is self-consistent (emulator), other values are a real
+// console. Shown on the PROFILE overlay as a diagnostic.
+uint32_t LP_ClockCalDT(void);
 
 // Duration of one tick. Deliberately exposed rather than assumed: this is the
 // resolution of every measurement taken through LP_ClockTicks().
