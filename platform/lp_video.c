@@ -26,6 +26,7 @@
 
 #include "loopy.h"
 #include "lp_platform.h"
+#include "lp_profile.h"
 #include "lp_res.h"
 #include "lp_video.h"
 
@@ -202,9 +203,13 @@ void LP_Present(void)
 {
 	// Build into the page the VDP is not scanning out. This deliberately
 	// runs during active display; that is the point of having two pages.
+	LP_PROF_ENTER(LP_PHASE_BLIT);
 	BlitToPage(back_page);
+	LP_PROF_LEAVE(LP_PHASE_BLIT);
 
+	LP_PROF_ENTER(LP_PHASE_WAIT);
 	bios_vsync();
+	LP_PROF_LEAVE(LP_PHASE_WAIT);
 
 	// The flip. One 16-bit store inside the blanking window: the VDP
 	// re-reads this register every scanline and nothing latches it, so a

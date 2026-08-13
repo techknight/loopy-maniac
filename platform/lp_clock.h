@@ -19,8 +19,15 @@
 // Start the hardware clock. Safe to call more than once.
 void LP_ClockInit(void);
 
+// Measure the true tick length against 60 NTSC fields (~1 s of black at
+// boot) and correct every later LP_ClockMS read by the ratio. Needs the
+// display armed (after LP_VideoInit). The template's F_CPU assumption was
+// measured ~1.5x off on real hardware; this stops trusting it entirely.
+void LP_ClockCalibrate(void);
+
 // Milliseconds since LP_ClockInit(). Counts real elapsed time whatever the
-// CPU is doing, which is the whole point -- see lp_clock.c.
+// CPU is doing, which is the whole point -- see lp_clock.c. Wall-true only
+// after LP_ClockCalibrate has run.
 uint32_t LP_ClockMS(void);
 
 // Raw compare-match ticks since LP_ClockInit(), in LP_CLOCK_TICK_MS units.

@@ -87,6 +87,31 @@
 
 static volatile uint32_t clock_ticks; // TICK_MS units since init
 
+//
+// Wall-time correction, 16.16 fixed point, applied to every LP_ClockMS read.
+//
+// The tick length above is computed from F_CPU, and F_CPU = 16 MHz is an
+// assumption inherited from the homebrew template that no measurement ever
+// confirmed -- every emulator agrees with it because they inherited the same
+// number, which is exactly why it survived. A stopwatch against real
+// hardware finally caught it: the NES-calibrated 1.83 s benchmark walk ran
+// in 1.2 s, meaning this clock reads ~1.5x fast on a real console, and with
+// it every "real time" thing the engine paces -- scripted delays, the fixed
+// interpreter rate, the fps report.
+//
+// Rather than guess a better constant, LP_ClockCalibrate measures the truth
+// each boot against the one wall-time reference the machine itself provides:
+// the NTSC field rate. 60 fields are 1001 ms wherever the console is plugged
+// in, whatever crystal is on the board. Under LoopyMSE the measurement comes
+// out at ~1.0 and changes nothing.
+//
+// Deliberately NOT corrected: the tick count itself, and with it the ISR
+// cadences hung off it (the "100 Hz" pad sampling, the cursor glide feel,
+// the sound tick) -- every hardware play-test that approved those ran with
+// the fast clock, so their real-world behaviour is the approved behaviour.
+//
+static uint32_t clock_scale = 1u << 16;
+
 __attribute__((interrupt_handler))
 void LP_ClockISR(void)
 {
@@ -141,6 +166,32 @@ void LP_ClockInit(void)
 	ITU_TSTR |= ITU1_START;
 }
 
+//
+// Must run after LP_VideoInit (bios_vsync needs the display armed) and
+// LP_ClockInit. Costs one second of black screen at boot; a field boundary
+// is waited for first so the count covers exactly 60 whole fields.
+//
+void LP_ClockCalibrate(void)
+{
+	uint32_t t0, dt;
+	int i;
+
+	bios_vsync();
+	t0 = clock_ticks;
+	for (i = 0; i < 60; i++)
+		bios_vsync();
+	dt = clock_ticks - t0;
+
+	// 60 NTSC fields are 60 * 1000/59.94 = 1001 ms. dt of them were
+	// counted at the assumed TICK_MS each; the ratio corrects every
+	// later read. Nominal dt is 500 (scale 1.0); the sanity clamp only
+	// rejects a broken measurement (emulator with vsync unimplemented,
+	// a wrapped counter), not a surprising crystal.
+	if (dt >= 100 && dt <= 5000)
+		clock_scale = (uint32_t) (((uint64_t) 1001 << 16) /
+		                          ((uint64_t) dt * TICK_MS));
+}
+
 uint32_t LP_ClockMS(void)
 {
 	// Resolution is TICK_MS, not 1ms. That is deliberate: reading TCNT for
@@ -148,7 +199,10 @@ uint32_t LP_ClockMS(void)
 	// itself in 100ms steps, so 2ms is already two orders of magnitude
 	// finer than anything that reads this. A single volatile read also
 	// avoids having to guard against the handler firing mid-read.
-	return clock_ticks * TICK_MS;
+	// The calibration scale (see LP_ClockCalibrate) converts the assumed
+	// tick length into measured wall time.
+	return (uint32_t) (((uint64_t) clock_ticks * TICK_MS * clock_scale)
+	                   >> 16);
 }
 
 uint32_t LP_ClockTicks(void)

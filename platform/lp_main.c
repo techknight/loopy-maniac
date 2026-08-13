@@ -21,6 +21,7 @@
 #include "lp_clock.h"
 #include "lp_input.h"
 #include "lp_platform.h"
+#include "lp_profile.h"
 #include "lp_res.h"
 #include "lp_sound.h"
 #include "lp_video.h"
@@ -438,6 +439,12 @@ int main(void)
 	LP_TRACE(BOOT_VIDEO);
 	LP_VideoInit();
 
+	// One second of black, spent measuring the millisecond clock against
+	// the NTSC field rate -- the only wall-time reference the console
+	// itself provides. Everything paced in real time (the interpreter
+	// rate, scripted delays, the fps report) rides on this.
+	LP_ClockCalibrate();
+
 	LP_TRACE(BOOT_INPUT);
 	LP_InputInit();
 	LP_SoundInit();
@@ -502,6 +509,7 @@ int main(void)
 			acc += (now - last_ms) * MM_LOGIC_FPS;
 			last_ms = now;
 
+			LP_PROF_ENTER(LP_PHASE_VM);
 			for (ran = 0; acc >= 1000 && ran < MM_LOGIC_CATCHUP_MAX;
 			     ran++) {
 				acc -= 1000;
@@ -558,10 +566,25 @@ int main(void)
 				             mm.user_put);
 			}
 
+			LP_PROF_LEAVE(LP_PHASE_VM);
+
 			// Whatever the cap would not absorb is forfeited, not
 			// owed.
 			if (acc >= 1000)
 				acc = 0;
+
+#ifdef LP_PROFILE
+			// The report rides the status line, which is the one
+			// row of the layout nothing else writes; a profile
+			// build gives it up. V interpreter, D compose, W vsync
+			// wait, B blit, all ms per rendered frame.
+			{
+				const char *r = LP_ProfileFrame();
+
+				if (r)
+					mm_set_status(r);
+			}
+#endif
 
 			// The palette can change on any frame -- a room change,
 			// the lights going out, a costume set swap -- and
@@ -570,7 +593,9 @@ int main(void)
 			LP_SetNESPalette(mm_gfx_background_palette(),
 			                 mm_sprite_palette());
 
+			LP_PROF_ENTER(LP_PHASE_DRAW);
 			mm_draw_screen(LP_Framebuffer(), MM_SCREEN_W);
+			LP_PROF_LEAVE(LP_PHASE_DRAW);
 			LP_Present();
 
 			// Rate report, once a second by the millisecond clock.

@@ -62,7 +62,8 @@ static uint32_t TenthsPerFrame(uint32_t ticks)
 
 const char *LP_ProfileFrame(void)
 {
-	uint32_t d, w, b;
+	uint32_t v, d, w, b;
+
 	int i;
 
 	// The line persists between recomputations rather than flashing up for
@@ -73,14 +74,16 @@ const char *LP_ProfileFrame(void)
 		return report[0] ? report : 0;
 	}
 
+	v = TenthsPerFrame(accum_ticks[LP_PHASE_VM]);
 	d = TenthsPerFrame(accum_ticks[LP_PHASE_DRAW]);
 	w = TenthsPerFrame(accum_ticks[LP_PHASE_WAIT]);
 	b = TenthsPerFrame(accum_ticks[LP_PHASE_BLIT]);
 
-	// 32 text columns on this screen, so keep it terse: draw, vsync wait,
-	// blit -- each in ms to one decimal -- then the last title redraw in
-	// whole ms.
-	snprintf(report, sizeof(report), "D%lu.%lu W%lu.%lu B%lu.%lu T%lu",
+	// 32 text columns on this screen, so keep it terse: interpreter, draw,
+	// vsync wait, blit -- each in ms to one decimal -- then the last title
+	// redraw in whole ms.
+	snprintf(report, sizeof(report), "V%lu.%lu D%lu.%lu W%lu.%lu B%lu.%lu T%lu",
+	         (unsigned long) (v / 10), (unsigned long) (v % 10),
 	         (unsigned long) (d / 10), (unsigned long) (d % 10),
 	         (unsigned long) (w / 10), (unsigned long) (w % 10),
 	         (unsigned long) (b / 10), (unsigned long) (b % 10),

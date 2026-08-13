@@ -34,6 +34,7 @@
 #ifdef LP_PROFILE
 
 enum lp_phase {
+	LP_PHASE_VM,   // interpreter steps and input, per rendered frame
 	LP_PHASE_DRAW, // building the frame in the RAM buffer
 	LP_PHASE_WAIT, // blocked in bios_vsync()
 	LP_PHASE_BLIT, // moving the RAM buffer into VRAM
