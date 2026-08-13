@@ -14,22 +14,35 @@ Usage: press F1 in the emulator window to capture the host mouse; capture
 is what plugs the XN-110 in (sets IO_GAMEPAD[0] bit 15), so an uncaptured
 window behaves exactly like a stock build. F1 again releases it.
 
-What it models, per Loopy-Tools Documentation/Controller.md:
-  - IO_MOUSEX (0x0405D050): 12-bit wrapping delta counter, LB active-low
-    in bit 12, RB active-low in bit 14, cleared by the read itself.
-  - IO_MOUSEY (0x0405D052): 12-bit wrapping delta counter, read-to-clear.
-  - Presence in IO_GAMEPAD[0] bit 15.
+What it models, per Loopy-Tools Documentation/Controller.md plus a real
+XN-110 measured with the repo's probe ROM (make mouseprobe) on 2026-08-12:
+  - IO_MOUSEX (0x0405D050): 12-bit delta counter, LB active-low in bit 12,
+    RB active-low in bit 14, cleared by the read itself. High bits idle at
+    0x5000 on hardware: bit 13 (unconnected column) and bit 15 read LOW.
+  - IO_MOUSEY (0x0405D052): 12-bit delta counter, read-to-clear; high
+    bits read 0x0000 on hardware (no buttons mirrored).
+  - Presence in IO_GAMEPAD[0] bit 15, visible under every scan mode
+    (measured across NONE / MOUSE / GAMEPAD / BOTH).
+  - Scan-mode gating: the delta counters only accumulate when the VDP
+    MODE register (0x0405E000 area, Video's case 0x000) has the mouse
+    scan bit set and the pad scan bit CLEAR. Hardware measured 0 counts
+    under GAMEPAD|MOUSE against 2706 under MOUSE alone for the same
+    motion, so software that leaves both bits armed sees a frozen
+    cursor -- this patch reproduces that, which is how the emulator can
+    catch the bug.
   - Hardware axis convention +X right / +Y up (SDL's y is negated).
 
-Guesses awaiting hardware measurement (marked GUESS in the diff): bit 13
-(unconnected column) and bit 15 of IO_MOUSEX, and bits 12-15 of IO_MOUSEY,
-all modeled idle-high; presence-bit visibility per scan-enable mode.
+Still unmeasured (the first probe run lost its motion phases to the
+scan-mode gating above): counter wrap vs saturate when left unread (the
+patch wraps), and counts-per-cm. Not modeled: IO_GAMEPAD reading noise
+while a mouse is connected (hardware does; the emulator keeps pad keys
+usable when uncaptured).
 
 diff --git a/src/core/loopy_io.cpp b/src/core/loopy_io.cpp
-index dbf92c8..7f2643e 100644
+index dbf92c8..d5a224b 100644
 --- a/src/core/loopy_io.cpp
 +++ b/src/core/loopy_io.cpp
-@@ -8,6 +8,15 @@ namespace LoopyIO
+@@ -8,6 +8,19 @@ namespace LoopyIO
  struct State
  {
  	uint16_t pad_buttons;
@@ -42,10 +55,14 @@ index dbf92c8..7f2643e 100644
 +	int mouse_counter_y;
 +	bool mouse_lb;
 +	bool mouse_rb;
++
++	//Scan enables from the VDP MODE register (Video calls set_scan_mode).
++	bool scan_mouse;
++	bool scan_pad;
  };
  
  static State state;
-@@ -34,11 +43,36 @@ uint16_t reg_read16(uint32_t addr)
+@@ -34,11 +47,35 @@ uint16_t reg_read16(uint32_t addr)
  	switch (addr)
  	{
  	case 0x010:
@@ -61,35 +78,44 @@ index dbf92c8..7f2643e 100644
 +	case 0x050:
 +	{
 +		//IO_MOUSEX: 12-bit delta counter, LB active-low in bit 12, RB
-+		//active-low in bit 14. Reading clears the counter. Bit 13 is an
-+		//unconnected column and bit 15 is undocumented; both are
-+		//modeled idle-high — a GUESS pending hardware probe results.
++		//active-low in bit 14. Reading clears the counter. High bits
++		//measured on real hardware (probe session, 2026-08-12): idle
++		//value is 0x5000, so bit 13 (unconnected column) and bit 15
++		//both read LOW.
 +		uint16_t value = (state.mouse_counter_x & 0xFFF)
 +			| (state.mouse_lb ? 0 : 0x1000)
-+			| 0x2000
-+			| (state.mouse_rb ? 0 : 0x4000)
-+			| 0x8000;
++			| (state.mouse_rb ? 0 : 0x4000);
 +		state.mouse_counter_x = 0;
 +		return value;
 +	}
 +	case 0x052:
 +	{
 +		//IO_MOUSEY: 12-bit delta counter, read-to-clear. High bits
-+		//unknown on hardware — modeled idle-high, same guess as above.
-+		uint16_t value = (state.mouse_counter_y & 0xFFF) | 0xF000;
++		//measured 0x0000 on real hardware — no buttons mirrored here.
++		uint16_t value = state.mouse_counter_y & 0xFFF;
 +		state.mouse_counter_y = 0;
 +		return value;
 +	}
  	default:
  		printf("[IO] unmapped read16 %08X\n", addr);
  		return 0;
-@@ -83,4 +117,37 @@ void update_pad(int key_info, bool pressed)
+@@ -83,4 +120,53 @@ void update_pad(int key_info, bool pressed)
  	}
  }
  
 +void update_mouse_motion(int dx, int dy)
 +{
 +	if (!state.mouse_connected)
++	{
++		return;
++	}
++
++	//Measured on real hardware (probe session, 2026-08-12): the delta
++	//counters only accumulate under mouse-only scan. With the pad scan
++	//bit also set the same motion produced 0 counts against 2706, so
++	//software that leaves GAMEPAD|MOUSE armed sees a frozen cursor —
++	//reproduce that here so the bug is catchable in the emulator.
++	if (!state.scan_mouse || state.scan_pad)
 +	{
 +		return;
 +	}
@@ -120,13 +146,19 @@ index dbf92c8..7f2643e 100644
 +	state.mouse_rb = false;
 +}
 +
++void set_scan_mode(bool mouse_scan, bool pad_scan)
++{
++	state.scan_mouse = mouse_scan;
++	state.scan_pad = pad_scan;
++}
++
  }
 \ No newline at end of file
 diff --git a/src/core/loopy_io.h b/src/core/loopy_io.h
-index 827c34f..d6646a9 100644
+index 827c34f..0f46f80 100644
 --- a/src/core/loopy_io.h
 +++ b/src/core/loopy_io.h
-@@ -20,4 +20,16 @@ void reg_write32(uint32_t addr, uint32_t value);
+@@ -20,4 +20,20 @@ void reg_write32(uint32_t addr, uint32_t value);
  
  void update_pad(int key_info, bool pressed);
  
@@ -141,6 +173,10 @@ index 827c34f..d6646a9 100644
 +void update_mouse_motion(int dx, int dy);
 +void update_mouse_button(int button, bool pressed);
 +void set_mouse_connected(bool connected);
++
++//Fed by Video's MODE register write (bits 3/4). On real hardware the mouse
++//delta counters only accumulate under mouse-only scan.
++void set_scan_mode(bool mouse_scan, bool pad_scan);
 +
  }
 \ No newline at end of file
@@ -238,3 +274,24 @@ index dc34fbf..1c5fc2f 100644
              case SDL_WINDOWEVENT:
                  // Everything slows down when minimized so mute sound
                  switch (e.window.event)
+diff --git a/src/video/video.cpp b/src/video/video.cpp
+index d13b7de..039fa31 100644
+--- a/src/video/video.cpp
++++ b/src/video/video.cpp
+@@ -4,6 +4,7 @@
+ #include <fstream>
+ #include <common/bswp.h>
+ #include <core/sh2/peripherals/sh2_intc.h>
++#include <core/loopy_io.h>
+ #include <core/memory.h>
+ #include <core/timing.h>
+ #include "video/render.h"
+@@ -564,6 +565,8 @@ void ctrl_write16(uint32_t addr, uint16_t value)
+ 		vdp.mode.mouse_scan = (value >> 3) & 0x1;
+ 		vdp.mode.pad_scan = (value >> 4) & 0x1;
+ 		vdp.mode.unk2 = (value >> 5) & 0x1;
++		//The mouse counters gate on these bits (hardware-measured).
++		LoopyIO::set_scan_mode(vdp.mode.mouse_scan, vdp.mode.pad_scan);
+ 		assert(!vdp.mode.use_pal);
+ 
+ 		vdp.visible_scanlines = (vdp.mode.extra_scanlines) ? 0xF0 : 0xE0;
