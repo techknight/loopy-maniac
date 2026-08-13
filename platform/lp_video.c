@@ -292,20 +292,72 @@ void LP_CursorInit(const uint8_t *sprite_pattern)
 	}
 }
 
-void LP_SetCursor(int x, int y, int visible)
-{
-	if (!visible) {
-		// Park it off-screen; the VDP has no per-sprite enable.
-		VDP.OAM[CURSOR_OAM_SLOT] = OAM_PARKED;
-		return;
-	}
+// The game publishes the cursor once per frame, but a frame is 20-30 fps in
+// a room and a mouse moving at that rate visibly jumps (the hardware
+// play-test's word was "choppy"). The sprite costs nothing to move, so the
+// input ISR glides it between frames at sample rate through a shadow
+// position: LP_SetCursor records the authoritative spot each frame,
+// LP_CursorGlide nudges the shadow and rewrites the entry. Both apply the
+// same shaped deltas, so the per-frame resync lands within a pixel of where
+// the glide already was -- smoothness without the hit-testing ever seeing a
+// position the game did not compute.
+static volatile int cursor_live_x;
+static volatile int cursor_live_y;
+static volatile int cursor_live_visible;
 
+static void CursorWrite(int x, int y)
+{
+	// A single 32-bit store, which is what makes it safe from both the
+	// main loop and the ISR without any further locking.
 	VDP.OAM[CURSOR_OAM_SLOT] =
 	    ((uint32_t) CURSOR_VRAM_TILE << 24) |
 	    (((uint32_t) y & 0xFF) << 16) |
 	    OAM_PALETTE(0) | OAM_SIZE_8X8 |
 	    (((uint32_t) y & 0x100) ? (1u << 9) : 0u) |
 	    ((uint32_t) x & 0x1FF);
+}
+
+void LP_SetCursor(int x, int y, int visible)
+{
+	uint32_t sr = IrqBlock();
+
+	cursor_live_x = x;
+	cursor_live_y = y;
+	cursor_live_visible = visible;
+
+	if (!visible) {
+		// Park it off-screen; the VDP has no per-sprite enable.
+		VDP.OAM[CURSOR_OAM_SLOT] = OAM_PARKED;
+	} else {
+		CursorWrite(x, y);
+	}
+	IrqRestore(sr);
+}
+
+//
+// Interrupt context. Deltas are already shaped (signed, divided) pixels.
+//
+void LP_CursorGlide(int dx, int dy)
+{
+	int x, y;
+
+	if (!cursor_live_visible)
+		return;
+
+	x = cursor_live_x + dx;
+	y = cursor_live_y + dy;
+	if (x < 0)
+		x = 0;
+	if (x >= MM_SCREEN_W)
+		x = MM_SCREEN_W - 1;
+	if (y < 0)
+		y = 0;
+	if (y >= MM_SCREEN_H)
+		y = MM_SCREEN_H - 1;
+
+	cursor_live_x = x;
+	cursor_live_y = y;
+	CursorWrite(x, y);
 }
 
 // ---------------------------------------------------------------------------

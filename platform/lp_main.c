@@ -106,23 +106,8 @@ void mm_halt(void)
 //
 #define CURSOR_STEP_TURBO 6
 
-//
-// Mouse motion shaping. Measured on a real XN-110 (probe session 2,
-// 2026-08-13): the hardware counts +X right and +Y up, so the screen's
-// +Y-down needs the inversion, and the mouse delivers ~145 counts/cm. The
-// divisor of 2 makes that ~70 px/cm -- a full screen crossing in under 4 cm
-// of mat, the sensitivity of the era's desktop mice. All three stay
-// overridable with -D (MOUSEDEFS); a gentler feel is -DMM_MOUSE_DIV=4.
-//
-#ifndef MM_MOUSE_X_SIGN
-#define MM_MOUSE_X_SIGN 1
-#endif
-#ifndef MM_MOUSE_Y_SIGN
-#define MM_MOUSE_Y_SIGN (-1)
-#endif
-#ifndef MM_MOUSE_DIV
-#define MM_MOUSE_DIV 2
-#endif
+// Mouse motion shaping (MM_MOUSE_X_SIGN / Y_SIGN / DIV) lives in
+// lp_input.h, shared with the ISR-side cursor glide.
 
 //
 // A mouse player has no pad -- the console has one port -- so the pause menu
