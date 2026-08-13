@@ -22,6 +22,10 @@
 #include "mm.h"
 #include "vm/vars.h"
 
+// Compiles to nothing outside a PROFILE=1 cartridge build; the host defines
+// no LP_PROFILE, so the desktop harness and its goldens never see it.
+#include "lp_profile.h"
+
 // ---------------------------------------------------------------------------
 // Camera
 //
@@ -446,9 +450,20 @@ void mm_draw_screen(uint8_t *framebuffer, int pitch)
 {
 	// Objects overwrite the nametable rather than compositing over it, so
 	// they have to be applied before the room is painted.
+	LP_PROF_ENTER(LP_PHASE_ROOM);
 	mm_update_room_objects();
 	mm_draw_room(framebuffer, pitch);
+	LP_PROF_LEAVE(LP_PHASE_ROOM);
+
+	LP_PROF_ENTER(LP_PHASE_ACTORS);
 	mm_draw_actors(framebuffer, pitch, zmask);
+	LP_PROF_LEAVE(LP_PHASE_ACTORS);
+
+	LP_PROF_ENTER(LP_PHASE_TEXT);
 	mm_draw_message(framebuffer, pitch);
+	LP_PROF_LEAVE(LP_PHASE_TEXT);
+
+	LP_PROF_ENTER(LP_PHASE_UI);
 	mm_draw_verbs(framebuffer, pitch);
+	LP_PROF_LEAVE(LP_PHASE_UI);
 }

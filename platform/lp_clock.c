@@ -209,3 +209,8 @@ uint32_t LP_ClockTicks(void)
 {
 	return clock_ticks;
 }
+
+uint32_t LP_ClockScale16(void)
+{
+	return clock_scale;
+}

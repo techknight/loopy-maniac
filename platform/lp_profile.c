@@ -52,17 +52,20 @@ void LP_ProfileMarkOneShot(uint32_t start)
 	oneshot_ms = (LP_ClockTicks() - start) * LP_CLOCK_TICK_MS;
 }
 
-// Tenths of a millisecond per frame, from a tick total. Ordered to keep the
-// multiply first: dividing to ms and then scaling would throw away exactly the
-// precision the accumulation was there to recover.
+// Tenths of a TRUE millisecond per frame, from a raw tick total: the clock
+// calibration scale converts the assumed tick length to measured wall time,
+// so these numbers survive the F_CPU assumption being wrong. Ordered to keep
+// the multiplies first: dividing to ms and then scaling would throw away
+// exactly the precision the accumulation was there to recover.
 static uint32_t TenthsPerFrame(uint32_t ticks)
 {
-	return (ticks * LP_CLOCK_TICK_MS * 10u) / PROFILE_FRAMES;
+	return (uint32_t) ((((uint64_t) ticks * LP_CLOCK_TICK_MS * 10u *
+	                     LP_ClockScale16()) >> 16) / PROFILE_FRAMES);
 }
 
 const char *LP_ProfileFrame(void)
 {
-	uint32_t v, d, w, b;
+	uint32_t r, a, m, u, b;
 
 	int i;
 
@@ -74,20 +77,22 @@ const char *LP_ProfileFrame(void)
 		return report[0] ? report : 0;
 	}
 
-	v = TenthsPerFrame(accum_ticks[LP_PHASE_VM]);
-	d = TenthsPerFrame(accum_ticks[LP_PHASE_DRAW]);
-	w = TenthsPerFrame(accum_ticks[LP_PHASE_WAIT]);
+	r = TenthsPerFrame(accum_ticks[LP_PHASE_ROOM]);
+	a = TenthsPerFrame(accum_ticks[LP_PHASE_ACTORS]);
+	m = TenthsPerFrame(accum_ticks[LP_PHASE_TEXT]);
+	u = TenthsPerFrame(accum_ticks[LP_PHASE_UI]);
 	b = TenthsPerFrame(accum_ticks[LP_PHASE_BLIT]);
 
-	// 32 text columns on this screen, so keep it terse: interpreter, draw,
-	// vsync wait, blit -- each in ms to one decimal -- then the last title
-	// redraw in whole ms.
-	snprintf(report, sizeof(report), "V%lu.%lu D%lu.%lu W%lu.%lu B%lu.%lu T%lu",
-	         (unsigned long) (v / 10), (unsigned long) (v % 10),
-	         (unsigned long) (d / 10), (unsigned long) (d % 10),
-	         (unsigned long) (w / 10), (unsigned long) (w % 10),
-	         (unsigned long) (b / 10), (unsigned long) (b % 10),
-	         (unsigned long) oneshot_ms);
+	// 32 text columns on this screen, so keep it terse, and print what the
+	// first hardware profile said matters: the compose breakdown -- room,
+	// actors, message band, interface band -- plus the blit, in true ms.
+	// V and W were measured trivial and D is the sum of the middle four.
+	snprintf(report, sizeof(report), "R%lu.%lu A%lu.%lu M%lu.%lu U%lu.%lu B%lu.%lu",
+	         (unsigned long) (r / 10), (unsigned long) (r % 10),
+	         (unsigned long) (a / 10), (unsigned long) (a % 10),
+	         (unsigned long) (m / 10), (unsigned long) (m % 10),
+	         (unsigned long) (u / 10), (unsigned long) (u % 10),
+	         (unsigned long) (b / 10), (unsigned long) (b % 10));
 
 	for (i = 0; i < LP_PHASE_COUNT; ++i) {
 		accum_ticks[i] = 0;

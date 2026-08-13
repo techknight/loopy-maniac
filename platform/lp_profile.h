@@ -34,10 +34,17 @@
 #ifdef LP_PROFILE
 
 enum lp_phase {
-	LP_PHASE_VM,   // interpreter steps and input, per rendered frame
-	LP_PHASE_DRAW, // building the frame in the RAM buffer
-	LP_PHASE_WAIT, // blocked in bios_vsync()
-	LP_PHASE_BLIT, // moving the RAM buffer into VRAM
+	LP_PHASE_VM,     // interpreter steps and input, per rendered frame
+	LP_PHASE_DRAW,   // building the frame in the RAM buffer (whole)
+	LP_PHASE_WAIT,   // blocked in bios_vsync()
+	LP_PHASE_BLIT,   // moving the RAM buffer into VRAM
+	// The compose broken down, probed inside mm_draw_screen. The first
+	// hardware profile read D at ~87% of the frame with V, W and B all
+	// trivial, so the question became which part of D.
+	LP_PHASE_ROOM,   // object nametable update + background
+	LP_PHASE_ACTORS, // costumes, with z-masking
+	LP_PHASE_TEXT,   // the message band
+	LP_PHASE_UI,     // sentence, verb grid, inventory, status
 	LP_PHASE_COUNT
 };
 
