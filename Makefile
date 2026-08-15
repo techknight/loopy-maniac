@@ -151,6 +151,12 @@ CFLAGS  += $(SNDDEFS)
 MOUSEDEFS ?=
 CFLAGS   += $(MOUSEDEFS)
 
+# Interpreter rate calibration for platform/lp_main.c, e.g.
+#
+#   make LOGICDEFS='-DMM_LOGIC_FPS=30'
+LOGICDEFS ?=
+CFLAGS   += $(LOGICDEFS)
+
 # The NES room-entry screen wipe, off by default. See MM_ROOM_REVEAL_STEP in
 # src/gfx.h: it is transcribed from the original's redraw loop, stall included,
 # so enabling it stops the interpreter for a quarter-second on every room

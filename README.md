@@ -1075,9 +1075,14 @@ polarity and counts-per-cm: those numbers are whatever the host mouse
 feeds it, which is why the calibration phase needs real hardware.
 
 Two things this measured that nothing else had. The frame numbers the autopilot
-narrates match the desktop harness's step for step through the whole route --
-1386 for the first kid picked on both -- which says the cartridge and `mmhost`
-are running the same game and not merely arriving at the same place. And the
+narrates matched the desktop harness's step for step through the whole route --
+1386 for the first kid picked on both -- which said the cartridge and `mmhost`
+were running the same game and not merely arriving at the same place. (A
+historical measurement now: the autopilot runs in interpreter step-space, but
+the cartridge deals `o2_delay` 60 jiffies a second across 35 steps where the
+host deals 1 per step, so delay sections span fewer cartridge steps and the
+narrated numbers no longer match the host's. The route still completes -- the
+autopilot waits on state, not on frame numbers.) And the
 frame rate is not the 37-60 fps the title screens gave: room 44 with three kids
 on it runs at 30 fps and room 1 at 20, which is the costume renderer's cost and
 had never been measured, because until there was a way to *play* the emulator
@@ -1342,6 +1347,49 @@ tests prove, and none of them has been on a real Loopy yet:
      in-game cutscene), the top-right corner opening the pause menu, and
      a mid-game swap from mouse to pad and back (the presence hysteresis
      is 80 ms).
+
+- **The interpreter runs at the SCUMM v2 engine's own 15 steps a second;
+  the renderer free-runs.** The main loop used to weld them 1:1, so game
+  speed *was* the render rate. An accumulator over `LP_ClockMS` now owes
+  the interpreter one step per 1/15th of real time (up to 3 per rendered
+  frame; a longer stall forfeits the debt and reads as a beat), and
+  `o2_delay`'s jiffies are dealt out in step-space at exactly 4 per step --
+  the engine's own quantum -- so if the renderer ever starves the rate,
+  scripted delays dilate in lockstep with walking and animation, as the
+  original's single clock did. The 15 is *measured*, and the calibration
+  saga that produced it is worth its scars: the benchmark walk (left side
+  of room 1's gate view to the right) is ~27.5 actor-steps, a real NES
+  covers it in 1.83 s, and 27.5/1.83 = 15.0 -- which is ScummVM's v2 loop
+  quantum (one iteration per 4 jiffies) arrived at from a stopwatch. An
+  earlier estimate of 35 came from trusting a "60 fps" emulator
+  measurement that was really rendering ~27. The desktop harness keeps
+  its one-step-per-frame timebase (the replay goldens never move), the
+  serial report prints `fps` and `sps` (the latter should hold 15
+  everywhere), and `MM_LOGIC_FPS` stays overridable with
+  `make LOGICDEFS='-DMM_LOGIC_FPS=...'`. Also from the same change: the
+  kid-select START answers within ~2 s at worst (script 1's own 120-jiffy
+  prompt reprint delay -- authentic, as is B skipping the whole wait), and
+  message/status timers count steps at the authentic 15 Hz.
+
+- **The millisecond clock is corrected on real consoles, and the tick was
+  never the length anyone thought.** The tick in `lp_clock.c` is computed
+  from the template's `F_CPU = 16 MHz`; three stopwatch rounds against the
+  NES-calibrated benchmark walk converged on the real rate being ~2.1x
+  that -- no crystal-swap story fits, but a mis-assumed ITU prescaler on
+  the 33.8688 MHz audio-crystal family does, and every emulator inherits
+  the same assumption, which is how it survived. Two vsync-counting
+  calibrations were tried first and both lied: ticks merge while blocked
+  in the BIOS vblank wait (the compare flag is one bit), at a rate that
+  made the fast clock coincidentally measure as correct. So the boot now
+  probes the SCI transmit-empty flag instead -- real hardware raises TDRE
+  in a character time, LoopyMSE's SCI reads return 0 forever (the same
+  fact `serial.c` has always used to go blind) -- and applies a constant
+  correction (`LP_CLOCK_REAL_HZ`, overridable) on consoles only. A
+  `PROFILE=1` build draws the corrected clock on screen (`CLK`) so a
+  stopwatch can measure any residual error to a fraction of a percent.
+  Deliberately uncorrected: the raw tick and the ISR cadences hung off it
+  (pad sampling, cursor glide feel) -- the hardware play-tests approved
+  those as they actually behave.
 
 Things that cost time here, recorded so they cost you less:
 

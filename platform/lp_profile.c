@@ -34,35 +34,38 @@ static char report[40];
 
 void LP_ProfileEnter(enum lp_phase phase)
 {
-	start_ticks[phase] = LP_ClockTicks();
+	start_ticks[phase] = LP_ClockSpanUnits();
 }
 
 void LP_ProfileLeave(enum lp_phase phase)
 {
-	accum_ticks[phase] += LP_ClockTicks() - start_ticks[phase];
+	accum_ticks[phase] += LP_ClockSpanUnits() - start_ticks[phase];
 }
 
 uint32_t LP_ProfileOneShotStart(void)
 {
-	return LP_ClockTicks();
+	return LP_ClockSpanUnits();
 }
 
 void LP_ProfileMarkOneShot(uint32_t start)
 {
-	oneshot_ms = (LP_ClockTicks() - start) * LP_CLOCK_TICK_MS;
+	oneshot_ms = LP_ClockSpanTenths(LP_ClockSpanUnits() - start) / 10u;
 }
 
-// Tenths of a millisecond per frame, from a tick total. Ordered to keep the
-// multiply first: dividing to ms and then scaling would throw away exactly the
-// precision the accumulation was there to recover.
-static uint32_t TenthsPerFrame(uint32_t ticks)
+// Tenths of a TRUE millisecond per frame, from a span-unit total -- on a
+// console the units come from the loss-proof free-running counter, so these
+// numbers survive both the F_CPU assumption being wrong and the tick ISR
+// being blocked. Converted before the frame divide to keep the precision
+// the accumulation was there to recover.
+static uint32_t TenthsPerFrame(uint32_t units)
 {
-	return (ticks * LP_CLOCK_TICK_MS * 10u) / PROFILE_FRAMES;
+	return LP_ClockSpanTenths(units) / PROFILE_FRAMES;
 }
 
 const char *LP_ProfileFrame(void)
 {
-	uint32_t d, w, b;
+	uint32_t r, a, m, u, b;
+
 	int i;
 
 	// The line persists between recomputations rather than flashing up for
@@ -73,18 +76,25 @@ const char *LP_ProfileFrame(void)
 		return report[0] ? report : 0;
 	}
 
-	d = TenthsPerFrame(accum_ticks[LP_PHASE_DRAW]);
-	w = TenthsPerFrame(accum_ticks[LP_PHASE_WAIT]);
+	r = TenthsPerFrame(accum_ticks[LP_PHASE_ROOM]);
+	a = TenthsPerFrame(accum_ticks[LP_PHASE_ACTORS]);
+	m = TenthsPerFrame(accum_ticks[LP_PHASE_TEXT]);
+	u = TenthsPerFrame(accum_ticks[LP_PHASE_UI]);
 	b = TenthsPerFrame(accum_ticks[LP_PHASE_BLIT]);
 
-	// 32 text columns on this screen, so keep it terse: draw, vsync wait,
-	// blit -- each in ms to one decimal -- then the last title redraw in
-	// whole ms.
-	snprintf(report, sizeof(report), "D%lu.%lu W%lu.%lu B%lu.%lu T%lu",
-	         (unsigned long) (d / 10), (unsigned long) (d % 10),
-	         (unsigned long) (w / 10), (unsigned long) (w % 10),
+	// 32 text columns on this screen, so keep it terse, and print what the
+	// first hardware profile said matters: the compose breakdown -- room,
+	// actors, message band, interface band -- plus the blit, in true ms.
+	// V and W were measured trivial and D is the sum of the middle four.
+	// The C tail is the boot probe's verdict: C1 = real console with the
+	// clock correction applied, C0 = emulator (see LP_ClockCalDT).
+	snprintf(report, sizeof(report), "R%lu.%lu A%lu.%lu M%lu.%lu U%lu.%lu B%lu.%lu C%lu",
+	         (unsigned long) (r / 10), (unsigned long) (r % 10),
+	         (unsigned long) (a / 10), (unsigned long) (a % 10),
+	         (unsigned long) (m / 10), (unsigned long) (m % 10),
+	         (unsigned long) (u / 10), (unsigned long) (u % 10),
 	         (unsigned long) (b / 10), (unsigned long) (b % 10),
-	         (unsigned long) oneshot_ms);
+	         (unsigned long) LP_ClockCalDT());
 
 	for (i = 0; i < LP_PHASE_COUNT; ++i) {
 		accum_ticks[i] = 0;

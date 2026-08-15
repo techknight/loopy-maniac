@@ -297,6 +297,13 @@ struct mm_state {
 	// be given it back. Deliberately not saved -- no message state is, and a
 	// restore re-shows the room's actors, which resets the chore anyway.
 	uint8_t talk_anim_actor;
+	// Bumped whenever the composed room image's inputs change: an object
+	// repaint of the nametable, or a room load. The background cache in
+	// gfx.c keys on it, so a missed bump would show a stale room --
+	// which is why the bumps sit exactly where the inputs are written.
+	// Renderer bookkeeping like objects_dirty below: neither saved nor
+	// hashed.
+	uint8_t room_image_gen;
 	// Set when an object's intrinsic-state bit changes, cleared by the
 	// sweep that repaints the room. Renderer bookkeeping, not VM state, so
 	// it is neither saved nor hashed.
@@ -428,6 +435,10 @@ void mm_set_no_script(void);
 int mm_is_script_running(int script);
 void mm_run_all_scripts(void);
 void mm_decrease_script_delay(int amount);
+// How many jiffies (60ths) the next mm_step_frame is worth to o2_delay.
+// Platforms that know real time call this each frame; the desktop harness
+// never does and stays on its frame-counted timebase (1 jiffy per frame).
+void mm_set_frame_jiffies(int jiffies);
 void mm_step_frame(void);
 void mm_execute_script(void);
 void mm_freeze_scripts(int flag);

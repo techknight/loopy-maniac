@@ -21,6 +21,7 @@
 #include "lp_clock.h"
 #include "lp_input.h"
 #include "lp_platform.h"
+#include "lp_profile.h"
 #include "lp_res.h"
 #include "lp_sound.h"
 #include "lp_video.h"
@@ -93,6 +94,39 @@ void mm_halt(void)
 // integrated at the 100 Hz sample rate: the mouse shaping (MM_MOUSE_* in
 // lp_input.h) and the pad's tap/ramp/turbo scheme (PAD_SPEED_* constants).
 // PollInput only consumes whole accumulated pixels from each.
+
+//
+// The interpreter's fixed rate, in steps per second, decoupled from the
+// render rate by the accumulator in the main loop.
+//
+// 15 is measured, not chosen, and it took the whole calibration saga to
+// pin: with the clock proven true and the overlay counting raw steps, the
+// benchmark walk is ~27.5 actor-steps (220 px at 8 px a step), and a real
+// NES covers it in 1.83 s -- 27.5 / 1.83 = 15.0. Which is no coincidence:
+// the SCUMM v2 engine runs its main loop once per FOUR jiffies (ScummVM
+// transcribes the same quantum), so 60/4 = 15 steps a second IS the
+// original game's heartbeat, and o2_delay's jiffies deal out at exactly 4
+// per step with no remainder. The first estimate of 35 came from trusting
+// a "60 fps" emulator measurement that was really running ~27.
+// Overridable with -D (make LOGICDEFS='-DMM_LOGIC_FPS=...').
+//
+// NOTE for the audio revival: mm_sound_frame() ticks once per interpreter
+// step, and the NES sound driver expects the 60 Hz NMI cadence -- at 15
+// steps a second the music would run at quarter speed. Audio is compiled
+// out today (LP_AUDIO_DISABLED); when it returns it needs its own tick
+// source (the 100 Hz ISR, or a jiffy feed like o2_delay's).
+//
+#ifndef MM_LOGIC_FPS
+#define MM_LOGIC_FPS 15
+#endif
+
+// How many interpreter steps one rendered frame may run to hold the rate:
+// even a 7.5 fps frame needs only a sustained 2, and 3 absorbs a single
+// 200 ms frame whole. Anything longer forfeits its debt (see the main
+// loop).
+#ifndef MM_LOGIC_CATCHUP_MAX
+#define MM_LOGIC_CATCHUP_MAX 3
+#endif
 
 //
 // A mouse player has no pad -- the console has one port -- so the pause menu
@@ -413,6 +447,12 @@ int main(void)
 	LP_TRACE(BOOT_VIDEO);
 	LP_VideoInit();
 
+	// Decide emulator or console (an SCI probe, instant) and apply the
+	// clock correction on the console. Everything paced in real time --
+	// the interpreter rate, scripted delays, the fps report -- rides on
+	// this.
+	LP_ClockCalibrate();
+
 	LP_TRACE(BOOT_INPUT);
 	LP_InputInit();
 	LP_SoundInit();
@@ -452,62 +492,170 @@ int main(void)
 	                     mm_autopilot_num_steps);
 #endif
 
-	for (;;) {
-		PollInput();
-		mm_step_frame();
+	//
+	// The interpreter runs at a fixed rate; the renderer takes whatever is
+	// left. This is the split the comment over mm_step_frame() always
+	// promised, and welding them 1:1 instead is what a stopwatch caught:
+	// the same benchmark walk took 1.06 s under 60 fps emulation and
+	// 3.31 s in a 20 fps room on hardware, against 1.83 s on a real NES.
+	// The accumulator below owes one step per 1/MM_LOGIC_FPS of real time
+	// and runs up to MM_LOGIC_CATCHUP_MAX of them per rendered frame; a
+	// longer stall (a room decode) forfeits the debt, so it reads as a
+	// beat and not a fast-forward, the same rule mm_set_frame_jiffies
+	// applies to o2_delay.
+	//
+	{
+		uint32_t last_ms = LP_ClockMS();
+		uint32_t acc = 0;      // owed steps, in 1/1000ths of a step
+		uint32_t jacc = 0;     // owed jiffies, in 1/MM_LOGIC_FPS jiffies
+		unsigned long logic_steps = 0;
+
+		for (;;) {
+			uint32_t now = LP_ClockMS();
+			int ran;
+
+			acc += (now - last_ms) * MM_LOGIC_FPS;
+			last_ms = now;
+
+			LP_PROF_ENTER(LP_PHASE_VM);
+			for (ran = 0; acc >= 1000 && ran < MM_LOGIC_CATCHUP_MAX;
+			     ran++) {
+				acc -= 1000;
+
+				// o2_delay's jiffies, dealt out in step-space:
+				// 60 per second spread over MM_LOGIC_FPS steps,
+				// remainder carried -- exactly 4 per step at the
+				// measured 15 Hz, the engine's own quantum.
+				// Deliberately NOT wall time: if the engine ever
+				// falls below rate, delays dilate in lockstep
+				// with walking and animation rather than running
+				// ahead of them -- on the NES both were the same
+				// clock and never disagreed.
+				jacc += 60;
+				mm_set_frame_jiffies((int) (jacc / MM_LOGIC_FPS));
+				jacc %= MM_LOGIC_FPS;
+
+				PollInput();
+				mm_step_frame();
+				logic_steps++;
 
 #ifdef LP_AUTOPILOT
-		{
-			static int announced;
+				{
+					static int announced;
 
-			if (!mm_replay_finished()) {
-				// The script drives the cursor, so the virtual
-				// mouse has to be republished after it moves --
-				// the game hit-tests from that, not from the
-				// cursor directly.
-				mm_replay_frame((long) LP_FrameCount());
-				mm_update_virtual_mouse();
-			} else if (!announced) {
-				announced = 1;
-				// The pad still works, so the run can be picked
-				// up by hand from wherever the script left it.
-				LP_DebugPrint("autopilot: script finished\r\n");
-			}
-		}
+					if (!mm_replay_finished()) {
+						// Step-space, the same timebase
+						// the desktop suite runs the
+						// identical steps in. The script
+						// drives the cursor, so the
+						// virtual mouse has to be
+						// republished after it moves --
+						// the game hit-tests from that,
+						// not from the cursor directly.
+						mm_replay_frame((long) logic_steps);
+						mm_update_virtual_mouse();
+					} else if (!announced) {
+						announced = 1;
+						// The pad still works, so the
+						// run can be picked up by hand
+						// from wherever the script left
+						// it.
+						LP_DebugPrint("autopilot: script finished\r\n");
+					}
+				}
 #endif
 
-		// The palette can change on any frame -- a room change, the
-		// lights going out, a costume set swap -- and reloading it is
-		// 32 register writes, so there is no benefit to tracking it.
-		LP_SetNESPalette(mm_gfx_background_palette(), mm_sprite_palette());
+				// Cursor rides the sprite layer, so it is
+				// positioned rather than drawn. Published per
+				// step, not per rendered frame: on a frame that
+				// ran no step the game-side position is stale
+				// while the 100 Hz ISR glide has already moved
+				// the sprite, and re-asserting the stale spot
+				// would snap it backwards.
+				LP_SetCursor(mm_cursor_x(), mm_cursor_y(),
+				             mm.user_put);
+			}
 
-		// Cursor rides the sprite layer, so it is positioned rather than drawn.
-		LP_SetCursor(mm_cursor_x(), mm_cursor_y(), mm.user_put);
+			LP_PROF_LEAVE(LP_PHASE_VM);
 
-		mm_draw_screen(LP_Framebuffer(), MM_SCREEN_W);
-		LP_Present();
+			// Whatever the cap would not absorb is forfeited, not
+			// owed.
+			if (acc >= 1000)
+				acc = 0;
 
-		// Frame-rate report, once a second by the millisecond clock.
-		// The intro is timed in frames, so how fast this runs decides
-		// how long it takes to get anywhere -- worth knowing precisely
-		// rather than estimating from a stopwatch.
-		{
-			static uint32_t next_report;
-			static uint32_t last_frames;
-			uint32_t now = LP_ClockMS();
+#ifdef LP_PROFILE
+			// The report rides the status line, which is the one
+			// row of the layout nothing else writes; a profile
+			// build gives it up. V interpreter, D compose, W vsync
+			// wait, B blit, all ms per rendered frame.
+			{
+				const char *r = LP_ProfileFrame();
 
-			if (now >= next_report) {
-				char line[64];
-				uint32_t f = LP_FrameCount();
+				if (r)
+					mm_set_status(r);
+			}
+#endif
 
-				snprintf(line, sizeof line,
-				         "frame %lu (%lu fps) room %d\r\n",
-				         (unsigned long) f,
-				         (unsigned long) (f - last_frames),
-				         mm.current_room);
-				LP_DebugPrint(line);
-				last_frames = f;
-				next_report = now + 1000;
+			// The palette can change on any frame -- a room change,
+			// the lights going out, a costume set swap -- and
+			// reloading it is 32 register writes, so there is no
+			// benefit to tracking it.
+			LP_SetNESPalette(mm_gfx_background_palette(),
+			                 mm_sprite_palette());
+
+			LP_PROF_ENTER(LP_PHASE_DRAW);
+			mm_draw_screen(LP_Framebuffer(), MM_SCREEN_W);
+			LP_PROF_LEAVE(LP_PHASE_DRAW);
+
+#ifdef LP_PROFILE
+			// The measurement overlay: the clock in seconds, total
+			// interpreter steps, total rendered frames -- raw
+			// counters, so two photos bracketing a stopwatched
+			// window yield exact real-world steps/s and fps with no
+			// modelling in between. Overlaid on the top of the room
+			// view: the whole text band sits in a real television's
+			// vertical overscan.
+			{
+				char clk[32];
+				uint32_t ms = LP_ClockMS();
+
+				snprintf(clk, sizeof clk,
+				         "CLK %lu.%lu S%lu F%lu",
+				         (unsigned long) (ms / 1000),
+				         (unsigned long) ((ms % 1000) / 100),
+				         logic_steps,
+				         (unsigned long) LP_FrameCount());
+				mm_draw_string(LP_Framebuffer(), MM_SCREEN_W,
+				               32, 24, (const uint8_t *) clk, 1);
+			}
+#endif
+			LP_Present();
+
+			// Rate report, once a second by the millisecond clock.
+			// fps is the renderer, sps the interpreter; the whole
+			// point of the split is that the second number holds
+			// MM_LOGIC_FPS while the first goes wherever the room's
+			// drawing cost puts it.
+			{
+				static uint32_t next_report;
+				static uint32_t last_frames;
+				static unsigned long last_steps;
+
+				if (now >= next_report) {
+					char line[80];
+					uint32_t f = LP_FrameCount();
+
+					snprintf(line, sizeof line,
+					         "frame %lu (%lu fps, %lu sps) room %d\r\n",
+					         (unsigned long) f,
+					         (unsigned long) (f - last_frames),
+					         logic_steps - last_steps,
+					         mm.current_room);
+					LP_DebugPrint(line);
+					last_frames = f;
+					last_steps = logic_steps;
+					next_report = now + 1000;
+				}
 			}
 		}
 	}

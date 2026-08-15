@@ -22,6 +22,10 @@
 #include "mm.h"
 #include "vm/vars.h"
 
+// Compiles to nothing outside a PROFILE=1 cartridge build; the host defines
+// no LP_PROFILE, so the desktop harness and its goldens never see it.
+#include "lp_profile.h"
+
 // ---------------------------------------------------------------------------
 // Camera
 //
@@ -381,24 +385,73 @@ static void apply_darkness(uint8_t *framebuffer, int pitch)
 	}
 }
 
+//
+// The composed room, cached.
+//
+// Hardware profiling put the per-frame strip decode at ~37 ms -- the
+// largest slice of the frame once the interface band learned to skip --
+// and its inputs change rarely: the object nametable a handful of times a
+// minute (mm.room_image_gen counts exactly those writes), the camera only
+// while it scrolls. A frame whose inputs match the cache is a 41 KB copy
+// instead of a decode, and the z-plane rides along because it was built
+// from the same inputs. Darkness is deliberately NOT cached: the
+// flashlight follows the cursor, so apply_darkness runs over the restored
+// pixels every frame exactly as it ran over the composed ones.
+//
+// The wipe build keeps the plain path -- a half-revealed room is exactly
+// the state a cache must never capture.
+//
+#ifndef MM_ROOM_WIPE
+static uint8_t room_cache[MM_ROOM_H * MM_SCREEN_W];
+static uint8_t zmask_cache[MM_ROOM_H * MM_NUM_STRIPS];
+static int16_t room_cache_strip = -1;
+static uint8_t room_cache_gen;
+#endif
+
 MM_HOT void mm_draw_room(uint8_t *framebuffer, int pitch)
 {
 	int camera = mm_camera_x();
 	int first_strip = camera / MM_STRIP_W;
 	int strip;
 
-	memset(zmask, 0, sizeof zmask);
-
 	if (!mm.room_ptr || !mm_gfx.pat) {
 		// No room loaded: NES black, which is palette index 0x1D and so
 		// lives in the absolute-colour range rather than a room slot.
 		int y;
 
+		memset(zmask, 0, sizeof zmask);
+#ifndef MM_ROOM_WIPE
+		room_cache_strip = -1;
+#endif
 		for (y = 0; y < MM_ROOM_H; y++)
 			memset(framebuffer + (MM_ROOM_TOP + y) * pitch,
 			       MM_SLOT_NES_BASE + MM_NES_BLACK, MM_SCREEN_W);
 		return;
 	}
+
+#ifndef MM_ROOM_WIPE
+	if (first_strip == room_cache_strip &&
+	    mm.room_image_gen == room_cache_gen) {
+		if (pitch == MM_SCREEN_W) {
+			memcpy(framebuffer + MM_ROOM_TOP * pitch, room_cache,
+			       sizeof room_cache);
+		} else {
+			int y;
+
+			for (y = 0; y < MM_ROOM_H; y++)
+				memcpy(framebuffer + (MM_ROOM_TOP + y) * pitch,
+				       room_cache + y * MM_SCREEN_W,
+				       MM_SCREEN_W);
+		}
+		memcpy(zmask, zmask_cache, sizeof zmask);
+
+		if (!mm_is_light_on())
+			apply_darkness(framebuffer, pitch);
+		return;
+	}
+#endif
+
+	memset(zmask, 0, sizeof zmask);
 
 	for (strip = 0; strip < MM_NUM_STRIPS; strip++) {
 		int src_strip = first_strip + strip - mm_gfx.start_strip;
@@ -428,6 +481,24 @@ MM_HOT void mm_draw_room(uint8_t *framebuffer, int pitch)
 		                       src_strip, 0, MM_ROOM_H, 0);
 	}
 
+#ifndef MM_ROOM_WIPE
+	// Keep what was just composed, before darkness touches it.
+	if (pitch == MM_SCREEN_W) {
+		memcpy(room_cache, framebuffer + MM_ROOM_TOP * pitch,
+		       sizeof room_cache);
+	} else {
+		int y;
+
+		for (y = 0; y < MM_ROOM_H; y++)
+			memcpy(room_cache + y * MM_SCREEN_W,
+			       framebuffer + (MM_ROOM_TOP + y) * pitch,
+			       MM_SCREEN_W);
+	}
+	memcpy(zmask_cache, zmask, sizeof zmask);
+	room_cache_strip = (int16_t) first_strip;
+	room_cache_gen = mm.room_image_gen;
+#endif
+
 	// The z-plane is built from the room whether it is visible or not, so
 	// this comes last and leaves it alone: scenery still occludes actors in
 	// the dark, which is what the original does and what the game's own
@@ -446,9 +517,20 @@ void mm_draw_screen(uint8_t *framebuffer, int pitch)
 {
 	// Objects overwrite the nametable rather than compositing over it, so
 	// they have to be applied before the room is painted.
+	LP_PROF_ENTER(LP_PHASE_ROOM);
 	mm_update_room_objects();
 	mm_draw_room(framebuffer, pitch);
+	LP_PROF_LEAVE(LP_PHASE_ROOM);
+
+	LP_PROF_ENTER(LP_PHASE_ACTORS);
 	mm_draw_actors(framebuffer, pitch, zmask);
+	LP_PROF_LEAVE(LP_PHASE_ACTORS);
+
+	LP_PROF_ENTER(LP_PHASE_TEXT);
 	mm_draw_message(framebuffer, pitch);
+	LP_PROF_LEAVE(LP_PHASE_TEXT);
+
+	LP_PROF_ENTER(LP_PHASE_UI);
 	mm_draw_verbs(framebuffer, pitch);
+	LP_PROF_LEAVE(LP_PHASE_UI);
 }

@@ -622,6 +622,35 @@ void mm_decrease_script_delay(int amount)
 }
 
 //
+// How many jiffies (60ths of a second) the next frame is worth to o2_delay.
+//
+// The delay operand is in jiffies -- on the NES the interpreter stepped once
+// per 60 Hz NMI, so one frame WAS one jiffy. This engine's frame is 20-60 fps
+// depending on the room, so a platform that knows real time reports how many
+// jiffies actually passed (lp_main.c) and every scripted delay runs at the
+// NES's intended pace whatever the frame rate is doing. The default of 1
+// keeps the desktop harness on its frame-counted timebase, where the replay
+// goldens live -- the host never calls the setter.
+//
+// Only o2_delay scales. The message timer and the status line stay
+// frame-counted: reading time that stretches with a slow room is a kindness,
+// not a defect, and the message-paging goldens are baselined on it.
+//
+static int frame_jiffies = 1;
+
+void mm_set_frame_jiffies(int jiffies)
+{
+	// ScummVM's scummLoop clamps its delta the same way, so a stall (a
+	// long room decode, an emulator pause) reads as a beat, not a
+	// fast-forward through every pending delay.
+	if (jiffies < 0)
+		jiffies = 0;
+	if (jiffies > 15)
+		jiffies = 15;
+	frame_jiffies = jiffies;
+}
+
+//
 // One engine frame's worth of script execution.
 //
 // Deliberately separate from presentation: the Loopy will run this at a fixed
@@ -683,7 +712,7 @@ void mm_step_frame(void)
 	// step it just asked for -- which is one poll's worth of difference in
 	// every wait loop in the game, and shows up immediately in the trace
 	// diff against ScummVM.
-	mm_decrease_script_delay(1);
+	mm_decrease_script_delay(frame_jiffies);
 	mm_publish_camera();
 	mm_run_all_scripts();
 	mm_check_and_run_sentence_script();
