@@ -191,14 +191,14 @@ void LP_ClockInit(void)
 
 //
 // The effective clock the ITU counters are really fed from, expressed as
-// the F_CPU-equivalent the /8 prescale formula should have used. The
-// stopwatch rounds have bracketed it above 2x the assumed 16 MHz; with the
-// loss-proof counter in place, the PROFILE build's CLK display measures it
-// exactly (CLK gain over stopwatch seconds, times the current value).
-// Override with LOGICDEFS='-DLP_CLOCK_REAL_HZ=...' as the number refines.
+// the F_CPU-equivalent of the /8 prescale formula. Measured EXACTLY with
+// the loss-proof counter and a stopwatch: two independent 120 s rounds both
+// counted 2.000 MHz -- the template's 16 MHz was right, and the earlier
+// "fast crystal" inference was an artifact of walk-time modelling, not the
+// clock. Kept as a knob for other board revisions.
 //
 #ifndef LP_CLOCK_REAL_HZ
-#define LP_CLOCK_REAL_HZ 33868800
+#define LP_CLOCK_REAL_HZ 16000000
 #endif
 
 // What the boot probe decided: 1 = real console, 0 = emulator. For the

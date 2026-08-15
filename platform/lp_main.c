@@ -598,24 +598,25 @@ int main(void)
 			LP_PROF_LEAVE(LP_PHASE_DRAW);
 
 #ifdef LP_PROFILE
-			// The corrected clock, on screen every frame, for timing
-			// against a stopwatch: if the correction is exact this
-			// counts real seconds 1:1, and any drift over a couple
-			// of minutes measures the residual error to a fraction
-			// of a percent. Drawn after the compose, overlaid on the
-			// top of the room view: the whole text band turned out
-			// to sit in a real television's vertical overscan, so
-			// the only place guaranteed visible is inside the
-			// picture itself.
+			// The measurement overlay: the clock in seconds, total
+			// interpreter steps, total rendered frames -- raw
+			// counters, so two photos bracketing a stopwatched
+			// window yield exact real-world steps/s and fps with no
+			// modelling in between. Overlaid on the top of the room
+			// view: the whole text band sits in a real television's
+			// vertical overscan.
 			{
-				char clk[16];
+				char clk[32];
 				uint32_t ms = LP_ClockMS();
 
-				snprintf(clk, sizeof clk, "CLK %lu.%lu",
+				snprintf(clk, sizeof clk,
+				         "CLK %lu.%lu S%lu F%lu",
 				         (unsigned long) (ms / 1000),
-				         (unsigned long) ((ms % 1000) / 100));
+				         (unsigned long) ((ms % 1000) / 100),
+				         logic_steps,
+				         (unsigned long) LP_FrameCount());
 				mm_draw_string(LP_Framebuffer(), MM_SCREEN_W,
-				               160, 24, (const uint8_t *) clk, 1);
+				               32, 24, (const uint8_t *) clk, 1);
 			}
 #endif
 			LP_Present();
