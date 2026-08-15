@@ -602,11 +602,11 @@ int main(void)
 			// against a stopwatch: if the correction is exact this
 			// counts real seconds 1:1, and any drift over a couple
 			// of minutes measures the residual error to a fraction
-			// of a percent. Drawn after the compose so the message
-			// band's clear cannot cover it, and on the text band's
-			// SECOND row -- row 0 sits in a real CRT's overscan,
-			// which is how the first hardware photo came back
-			// without it.
+			// of a percent. Drawn after the compose, overlaid on the
+			// top of the room view: the whole text band turned out
+			// to sit in a real television's vertical overscan, so
+			// the only place guaranteed visible is inside the
+			// picture itself.
 			{
 				char clk[16];
 				uint32_t ms = LP_ClockMS();
@@ -615,7 +615,7 @@ int main(void)
 				         (unsigned long) (ms / 1000),
 				         (unsigned long) ((ms % 1000) / 100));
 				mm_draw_string(LP_Framebuffer(), MM_SCREEN_W,
-				               160, 8, (const uint8_t *) clk, 1);
+				               160, 24, (const uint8_t *) clk, 1);
 			}
 #endif
 			LP_Present();
