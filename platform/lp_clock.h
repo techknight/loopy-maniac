@@ -36,10 +36,12 @@ uint32_t LP_ClockMS(void);
 // which accumulates deltas across many frames and only divides at the end.
 uint32_t LP_ClockTicks(void);
 
-// The calibration ratio LP_ClockCalibrate selected, 16.16 fixed point
-// (1<<16 before calibration). For converting raw tick counts to true
-// milliseconds the way LP_ClockMS does.
-uint32_t LP_ClockScale16(void);
+// Span measurement for the profiler: a monotonic unit counter (ITU2 counts
+// on a console, ISR ticks under emulation) and the conversion of a unit
+// total to tenths of a true millisecond. Accumulate spans as uint32 deltas;
+// both are wrap-safe that way.
+uint32_t LP_ClockSpanUnits(void);
+uint32_t LP_ClockSpanTenths(uint32_t units);
 
 // What the boot probe decided: 1 = real console (correction applied),
 // 0 = emulator. Shown on the PROFILE overlay as a diagnostic.

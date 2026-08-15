@@ -90,32 +90,40 @@
 #define TIER_IMIEA       0x01
 #define TSR_IMFA         0x01
 
-static volatile uint32_t clock_ticks; // TICK_MS units since init
+static volatile uint32_t clock_ticks; // ISR runs since init (see below)
 
 //
-// Wall-time correction, 16.16 fixed point, applied to every LP_ClockMS read.
+// How the clock really keeps time, and why there are two modes.
 //
-// The tick length above is computed from F_CPU, and F_CPU = 16 MHz is an
-// assumption inherited from the homebrew template that no measurement ever
-// confirmed -- every emulator agrees with it because they inherited the same
-// number, which is exactly why it survived. A stopwatch against real
-// hardware finally caught it: the NES-calibrated 1.83 s benchmark walk ran
-// in 1.2 s, meaning this clock reads ~1.5x fast on a real console, and with
-// it every "real time" thing the engine paces -- scripted delays, the fixed
-// interpreter rate, the fps report.
+// Counting tick INTERRUPTS is unreliable on the console: the ITU compare
+// flag is a single bit, so whenever the handler is held off past the next
+// match -- and the BIOS blocks interrupts for long stretches, worst of all
+// inside its vsync wait -- two ticks merge into one and the time is simply
+// lost. Measured with a stopwatch against an on-screen counter, the loss
+// ran over HALF the ticks while the game sat waiting on vsync, and near
+// zero while it was busy composing: the effective clock rate changed with
+// what was on screen, which no constant can correct.
 //
-// Rather than guess a better constant, LP_ClockCalibrate measures the truth
-// each boot against the one wall-time reference the machine itself provides:
-// the NTSC field rate. 60 fields are 1001 ms wherever the console is plugged
-// in, whatever crystal is on the board. Under LoopyMSE the measurement comes
-// out at ~1.0 and changes nothing.
+// So on a real console the ISR instead reads the DELTA of a free-running
+// counter (ITU channel 2, no compare, no clear, no interrupt of its own).
+// A delayed or merged handler run reads a larger delta; nothing is lost
+// unless the handler is held off past a full 16-bit wrap, tens of
+// milliseconds, far beyond any observed blocking. The counter's true rate
+// is LP_CLOCK_REAL_HZ / 8.
 //
-// Deliberately NOT corrected: the tick count itself, and with it the ISR
-// cadences hung off it (the "100 Hz" pad sampling, the cursor glide feel,
-// the sound tick) -- every hardware play-test that approved those ran with
-// the fast clock, so their real-world behaviour is the approved behaviour.
+// Under LoopyMSE the ISR count is exact (its interrupt model queues rather
+// than merges) and 16-bit TCNT accesses assert, so the emulator keeps the
+// interrupt-counting mode with the F_CPU model it was built from. The SCI
+// probe in LP_ClockCalibrate picks the mode; the stock emulator never sees
+// a TCNT access.
 //
-static uint32_t clock_scale = 1u << 16;
+// Deliberately unchanged either way: the ISR cadences (pad sampling, the
+// cursor glide feel, the sound tick) -- every hardware play-test that
+// approved those ran at the cadence the console actually produces.
+//
+static int hw_counter;                  // console mode: ITU2 deltas
+static volatile uint64_t span_accum;    // console: ITU2 counts since boot
+static uint16_t tcnt_prev;
 
 __attribute__((interrupt_handler))
 void LP_ClockISR(void)
@@ -127,6 +135,16 @@ void LP_ClockISR(void)
 	ITU_TSR1 = (uint8_t) ~TSR_IMFA;
 
 	++clock_ticks;
+
+	// Console mode: elapsed time comes from the free-running counter's
+	// delta, so a delayed or merged handler run recovers everything the
+	// interrupt count would have lost. Plain 16-bit wrap arithmetic.
+	if (hw_counter) {
+		uint16_t t = ITU_TCNT2;
+
+		span_accum += (uint16_t) (t - tcnt_prev);
+		tcnt_prev = t;
+	}
 
 	// Feed the MIDI transmitter. Deliberately O(1) with no polling: this
 	// handler runs 500 times a second and must never approach TICK_MS.
@@ -172,15 +190,12 @@ void LP_ClockInit(void)
 }
 
 //
-// The effective clock the ITU channel is really fed from, expressed as the
-// F_CPU-equivalent the TICK_COUNTS formula should have used. The stopwatch
-// evidence has converged on ~2.1x the assumed 16 MHz across three
-// measurement rounds -- which no crystal-swap story explains, but a
-// mis-assumed prescaler on the 33.8688 MHz audio-crystal family does
-// (16.9344 MHz phi with the CKS bits meaning phi/4 rather than the phi/8
-// the template assumed comes to exactly 2.1168x). The PROFILE build's CLK
-// display exists to measure this to a fraction of a percent; override with
-// LOGICDEFS='-DLP_CLOCK_REAL_HZ=...' when a better number lands.
+// The effective clock the ITU counters are really fed from, expressed as
+// the F_CPU-equivalent the /8 prescale formula should have used. The
+// stopwatch rounds have bracketed it above 2x the assumed 16 MHz; with the
+// loss-proof counter in place, the PROFILE build's CLK display measures it
+// exactly (CLK gain over stopwatch seconds, times the current value).
+// Override with LOGICDEFS='-DLP_CLOCK_REAL_HZ=...' as the number refines.
 //
 #ifndef LP_CLOCK_REAL_HZ
 #define LP_CLOCK_REAL_HZ 33868800
@@ -213,9 +228,25 @@ void LP_ClockCalibrate(void)
 	SSR0 &= 0x7F;
 	for (spin = 0; spin < 50000UL; spin++) {
 		if (SSR0 & 0x80) {
+			uint32_t sr;
+
 			cal_hw = 1;
-			clock_scale = (uint32_t)
-			    (((uint64_t) F_CPU << 16) / LP_CLOCK_REAL_HZ);
+
+			// Start ITU2 free-running at phi/8: no compare
+			// clear, no interrupt, just a counter the tick ISR
+			// reads deltas from. Seed the accumulator with the
+			// boot-so-far time from the interrupt count so
+			// LP_ClockMS is continuous across the switch.
+			ITU_TSTR &= (uint8_t) ~0x04;
+			ITU_TCR2 = TCR_CLOCK_DIV8;
+
+			sr = IrqBlock();
+			span_accum = ((uint64_t) clock_ticks * TICK_MS *
+			              LP_CLOCK_REAL_HZ) / 8000u;
+			ITU_TSTR |= 0x04;
+			tcnt_prev = ITU_TCNT2;
+			hw_counter = 1;
+			IrqRestore(sr);
 			return;
 		}
 	}
@@ -229,15 +260,22 @@ uint32_t LP_ClockCalDT(void)
 
 uint32_t LP_ClockMS(void)
 {
-	// Resolution is TICK_MS, not 1ms. That is deliberate: reading TCNT for
-	// the sub-tick remainder would be more precise, but the game paces
-	// itself in 100ms steps, so 2ms is already two orders of magnitude
-	// finer than anything that reads this. A single volatile read also
-	// avoids having to guard against the handler firing mid-read.
-	// The calibration scale (see LP_ClockCalibrate) converts the assumed
-	// tick length into measured wall time.
-	return (uint32_t) (((uint64_t) clock_ticks * TICK_MS * clock_scale)
-	                   >> 16);
+	// Console mode: counts at LP_CLOCK_REAL_HZ/8, converted to true ms.
+	// The 64-bit accumulator is written by the ISR, so the read is
+	// guarded -- torn halves of a 64-bit value are a real failure mode.
+	if (hw_counter) {
+		uint64_t counts;
+		uint32_t sr = IrqBlock();
+
+		counts = span_accum;
+		IrqRestore(sr);
+		return (uint32_t) ((counts * 8000u) / LP_CLOCK_REAL_HZ);
+	}
+
+	// Emulator: interrupt counting is exact there, and its resolution is
+	// TICK_MS, not 1ms. That is deliberate -- the game paces itself in
+	// far coarser steps, and a single volatile read needs no guard.
+	return clock_ticks * TICK_MS;
 }
 
 uint32_t LP_ClockTicks(void)
@@ -245,7 +283,29 @@ uint32_t LP_ClockTicks(void)
 	return clock_ticks;
 }
 
-uint32_t LP_ClockScale16(void)
+//
+// Span measurement for the profiler: a monotonic unit counter and the
+// conversion to tenths of a true millisecond. In console mode the unit is
+// an ITU2 count (loss-proof); under emulation it is an ISR tick (exact
+// there). Wrap-safe as long as spans are accumulated as uint32 deltas.
+//
+uint32_t LP_ClockSpanUnits(void)
 {
-	return clock_scale;
+	if (hw_counter) {
+		uint32_t units;
+		uint32_t sr = IrqBlock();
+
+		units = (uint32_t) span_accum;
+		IrqRestore(sr);
+		return units;
+	}
+	return clock_ticks;
+}
+
+uint32_t LP_ClockSpanTenths(uint32_t units)
+{
+	if (hw_counter)
+		return (uint32_t) (((uint64_t) units * 80000u) /
+		                   LP_CLOCK_REAL_HZ);
+	return units * TICK_MS * 10u;
 }

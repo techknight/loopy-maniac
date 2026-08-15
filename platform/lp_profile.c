@@ -34,33 +34,32 @@ static char report[40];
 
 void LP_ProfileEnter(enum lp_phase phase)
 {
-	start_ticks[phase] = LP_ClockTicks();
+	start_ticks[phase] = LP_ClockSpanUnits();
 }
 
 void LP_ProfileLeave(enum lp_phase phase)
 {
-	accum_ticks[phase] += LP_ClockTicks() - start_ticks[phase];
+	accum_ticks[phase] += LP_ClockSpanUnits() - start_ticks[phase];
 }
 
 uint32_t LP_ProfileOneShotStart(void)
 {
-	return LP_ClockTicks();
+	return LP_ClockSpanUnits();
 }
 
 void LP_ProfileMarkOneShot(uint32_t start)
 {
-	oneshot_ms = (LP_ClockTicks() - start) * LP_CLOCK_TICK_MS;
+	oneshot_ms = LP_ClockSpanTenths(LP_ClockSpanUnits() - start) / 10u;
 }
 
-// Tenths of a TRUE millisecond per frame, from a raw tick total: the clock
-// calibration scale converts the assumed tick length to measured wall time,
-// so these numbers survive the F_CPU assumption being wrong. Ordered to keep
-// the multiplies first: dividing to ms and then scaling would throw away
-// exactly the precision the accumulation was there to recover.
-static uint32_t TenthsPerFrame(uint32_t ticks)
+// Tenths of a TRUE millisecond per frame, from a span-unit total -- on a
+// console the units come from the loss-proof free-running counter, so these
+// numbers survive both the F_CPU assumption being wrong and the tick ISR
+// being blocked. Converted before the frame divide to keep the precision
+// the accumulation was there to recover.
+static uint32_t TenthsPerFrame(uint32_t units)
 {
-	return (uint32_t) ((((uint64_t) ticks * LP_CLOCK_TICK_MS * 10u *
-	                     LP_ClockScale16()) >> 16) / PROFILE_FRAMES);
+	return LP_ClockSpanTenths(units) / PROFILE_FRAMES;
 }
 
 const char *LP_ProfileFrame(void)
