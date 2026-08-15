@@ -1348,31 +1348,28 @@ tests prove, and none of them has been on a real Loopy yet:
      a mid-game swap from mouse to pad and back (the presence hysteresis
      is 80 ms).
 
-- **The interpreter runs at a fixed 35 steps a second; the renderer
-  free-runs.** The main loop used to weld them 1:1, so game speed *was* the
-  render rate, and a stopwatch on the same benchmark walk read 1.06 s under
-  60 fps emulation, 3.31 s in a 20 fps room on hardware, and 1.83 s on a
-  real NES. An accumulator over `LP_ClockMS` now owes the interpreter one
-  step per 1/35th of real time (up to 3 per rendered frame, so a 20 fps
-  room holds full speed at 2 steps a frame; a longer stall forfeits the
-  debt and reads as a beat), and `o2_delay`'s jiffies are dealt out in
-  step-space -- 60 per second spread across the 35 steps -- so if the
-  engine ever does fall below rate, scripted delays dilate in lockstep with
-  walking and animation, exactly as the NES's single NMI clock did. The
-  desktop harness keeps its one-step-per-frame timebase (the replay goldens
-  never move), the serial rate report prints both numbers (`fps` render,
-  `sps` interpreter -- the second should hold 35 everywhere), and
-  `MM_LOGIC_FPS` is overridable with `make LOGICDEFS='-DMM_LOGIC_FPS=...'`
-  for calibration. Also fixed by the same change: the kid-select screen's
-  on-screen START answers within ~2 s at worst (its blind spot is script
-  1's own 120-jiffy prompt reprint delay -- authentic, and B skipping the
-  whole wait is authentic too). Message and status timers still count
-  steps, so on-screen linger shortens from its old 20 fps stretch to the
-  35 Hz pace. To verify on hardware: stopwatch the benchmark walk
-  (left edge of room 1 to the right edge) and expect ~1.8 s; watch serial
-  for `sps` holding 35 in the slowest rooms -- if it sags, raise
-  `MM_LOGIC_CATCHUP_MAX`, and if the walk is off by a shade, tune
-  `MM_LOGIC_FPS` (one unit is ~0.05 s on this walk).
+- **The interpreter runs at the SCUMM v2 engine's own 15 steps a second;
+  the renderer free-runs.** The main loop used to weld them 1:1, so game
+  speed *was* the render rate. An accumulator over `LP_ClockMS` now owes
+  the interpreter one step per 1/15th of real time (up to 3 per rendered
+  frame; a longer stall forfeits the debt and reads as a beat), and
+  `o2_delay`'s jiffies are dealt out in step-space at exactly 4 per step --
+  the engine's own quantum -- so if the renderer ever starves the rate,
+  scripted delays dilate in lockstep with walking and animation, as the
+  original's single clock did. The 15 is *measured*, and the calibration
+  saga that produced it is worth its scars: the benchmark walk (left side
+  of room 1's gate view to the right) is ~27.5 actor-steps, a real NES
+  covers it in 1.83 s, and 27.5/1.83 = 15.0 -- which is ScummVM's v2 loop
+  quantum (one iteration per 4 jiffies) arrived at from a stopwatch. An
+  earlier estimate of 35 came from trusting a "60 fps" emulator
+  measurement that was really rendering ~27. The desktop harness keeps
+  its one-step-per-frame timebase (the replay goldens never move), the
+  serial report prints `fps` and `sps` (the latter should hold 15
+  everywhere), and `MM_LOGIC_FPS` stays overridable with
+  `make LOGICDEFS='-DMM_LOGIC_FPS=...'`. Also from the same change: the
+  kid-select START answers within ~2 s at worst (script 1's own 120-jiffy
+  prompt reprint delay -- authentic, as is B skipping the whole wait), and
+  message/status timers count steps at the authentic 15 Hz.
 
 - **The millisecond clock is corrected on real consoles, and the tick was
   never the length anyone thought.** The tick in `lp_clock.c` is computed

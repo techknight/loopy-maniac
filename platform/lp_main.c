@@ -97,25 +97,33 @@ void mm_halt(void)
 
 //
 // The interpreter's fixed rate, in steps per second, decoupled from the
-// render rate by the accumulator in the main loop. Calibrated against a real
-// NES with a stopwatch: Dave's benchmark walk across room 1 is ~64
-// interpreter steps, and the NES covers it in 1.83 s, so 64 / 1.83 ~ 35.
-// Overridable with -D (make LOGICDEFS='-DMM_LOGIC_FPS=...') for tuning
-// against further hardware measurements.
+// render rate by the accumulator in the main loop.
+//
+// 15 is measured, not chosen, and it took the whole calibration saga to
+// pin: with the clock proven true and the overlay counting raw steps, the
+// benchmark walk is ~27.5 actor-steps (220 px at 8 px a step), and a real
+// NES covers it in 1.83 s -- 27.5 / 1.83 = 15.0. Which is no coincidence:
+// the SCUMM v2 engine runs its main loop once per FOUR jiffies (ScummVM
+// transcribes the same quantum), so 60/4 = 15 steps a second IS the
+// original game's heartbeat, and o2_delay's jiffies deal out at exactly 4
+// per step with no remainder. The first estimate of 35 came from trusting
+// a "60 fps" emulator measurement that was really running ~27.
+// Overridable with -D (make LOGICDEFS='-DMM_LOGIC_FPS=...').
 //
 // NOTE for the audio revival: mm_sound_frame() ticks once per interpreter
-// step, and the NES sound driver expects the 60 Hz NMI cadence -- at 35
-// steps a second the music would run at 60/35 speed. Audio is compiled out
-// today (LP_AUDIO_DISABLED); when it returns it needs its own tick source
-// (the 100 Hz ISR, or a jiffy feed like o2_delay's).
+// step, and the NES sound driver expects the 60 Hz NMI cadence -- at 15
+// steps a second the music would run at quarter speed. Audio is compiled
+// out today (LP_AUDIO_DISABLED); when it returns it needs its own tick
+// source (the 100 Hz ISR, or a jiffy feed like o2_delay's).
 //
 #ifndef MM_LOGIC_FPS
-#define MM_LOGIC_FPS 35
+#define MM_LOGIC_FPS 15
 #endif
 
-// How many interpreter steps one rendered frame may run to hold the rate: a
-// 20 fps room needs a sustained 2, and 3 also absorbs a single 85 ms frame
-// whole. Anything longer forfeits its debt (see the main loop).
+// How many interpreter steps one rendered frame may run to hold the rate:
+// even a 7.5 fps frame needs only a sustained 2, and 3 absorbs a single
+// 200 ms frame whole. Anything longer forfeits its debt (see the main
+// loop).
 #ifndef MM_LOGIC_CATCHUP_MAX
 #define MM_LOGIC_CATCHUP_MAX 3
 #endif
@@ -516,11 +524,13 @@ int main(void)
 
 				// o2_delay's jiffies, dealt out in step-space:
 				// 60 per second spread over MM_LOGIC_FPS steps,
-				// remainder carried. Deliberately NOT wall time:
-				// if the engine ever falls below rate, delays
-				// dilate in lockstep with walking and animation
-				// rather than running ahead of them -- on the
-				// NES both were the same NMI and never disagreed.
+				// remainder carried -- exactly 4 per step at the
+				// measured 15 Hz, the engine's own quantum.
+				// Deliberately NOT wall time: if the engine ever
+				// falls below rate, delays dilate in lockstep
+				// with walking and animation rather than running
+				// ahead of them -- on the NES both were the same
+				// clock and never disagreed.
 				jacc += 60;
 				mm_set_frame_jiffies((int) (jacc / MM_LOGIC_FPS));
 				jacc %= MM_LOGIC_FPS;
