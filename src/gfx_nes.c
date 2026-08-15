@@ -126,6 +126,10 @@ void mm_gfx_room_changed(const uint8_t *room)
 	const uint8_t *mdata;
 	int tileset, width, i, n;
 
+	// Everything the composed-room cache is built from is about to
+	// change.
+	mm.room_image_gen++;
+
 	if (!room) {
 		mm_gfx.has_mask = 0;
 		mm_gfx.width = 0;

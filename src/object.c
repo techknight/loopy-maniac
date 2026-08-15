@@ -396,6 +396,8 @@ void mm_draw_room_objects(void)
 	}
 
 	mm.objects_dirty = 0;
+	// The nametable just changed under the composed-room cache.
+	mm.room_image_gen++;
 }
 
 //

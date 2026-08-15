@@ -297,6 +297,13 @@ struct mm_state {
 	// be given it back. Deliberately not saved -- no message state is, and a
 	// restore re-shows the room's actors, which resets the chore anyway.
 	uint8_t talk_anim_actor;
+	// Bumped whenever the composed room image's inputs change: an object
+	// repaint of the nametable, or a room load. The background cache in
+	// gfx.c keys on it, so a missed bump would show a stale room --
+	// which is why the bumps sit exactly where the inputs are written.
+	// Renderer bookkeeping like objects_dirty below: neither saved nor
+	// hashed.
+	uint8_t room_image_gen;
 	// Set when an object's intrinsic-state bit changes, cleared by the
 	// sweep that repaints the room. Renderer bookkeeping, not VM state, so
 	// it is neither saved nor hashed.
