@@ -603,7 +603,10 @@ int main(void)
 			// counts real seconds 1:1, and any drift over a couple
 			// of minutes measures the residual error to a fraction
 			// of a percent. Drawn after the compose so the message
-			// band's clear cannot cover it.
+			// band's clear cannot cover it, and on the text band's
+			// SECOND row -- row 0 sits in a real CRT's overscan,
+			// which is how the first hardware photo came back
+			// without it.
 			{
 				char clk[16];
 				uint32_t ms = LP_ClockMS();
@@ -612,7 +615,7 @@ int main(void)
 				         (unsigned long) (ms / 1000),
 				         (unsigned long) ((ms % 1000) / 100));
 				mm_draw_string(LP_Framebuffer(), MM_SCREEN_W,
-				               160, 0, (const uint8_t *) clk, 1);
+				               160, 8, (const uint8_t *) clk, 1);
 			}
 #endif
 			LP_Present();
