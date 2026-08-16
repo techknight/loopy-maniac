@@ -72,12 +72,27 @@ static uint16_t NESColour(int index)
 
 void LP_SetNESPalette(const uint8_t *bg16, const uint8_t *spr16)
 {
+	// Palette RAM is the VDP's memory too, and these stores land during
+	// active display -- same hazard as the cursor OAM store above. The
+	// call is per rendered frame but the values change only on a room
+	// change, the lights, or a costume swap, so comparing 16 bytes here
+	// removes 32 mid-display register writes on almost every frame.
+	static uint8_t last_bg[16], last_spr[16];
+	static int bg_valid, spr_valid;
 	int i;
 
-	for (i = 0; i < 16; i++) {
-		if (bg16)
+	if (bg16 && (!bg_valid || memcmp(bg16, last_bg, 16) != 0)) {
+		memcpy(last_bg, bg16, 16);
+		bg_valid = 1;
+		for (i = 0; i < 16; i++)
 			VDP.PALETTE[MM_SLOT_BG_BASE + i] = NESColour(bg16[i]);
-		if (spr16)
+	} else {
+		bg16 = NULL;
+	}
+	if (spr16 && (!spr_valid || memcmp(spr16, last_spr, 16) != 0)) {
+		memcpy(last_spr, spr16, 16);
+		spr_valid = 1;
+		for (i = 0; i < 16; i++)
 			VDP.PALETTE[MM_SLOT_SPR_BASE + i] = NESColour(spr16[i]);
 	}
 
