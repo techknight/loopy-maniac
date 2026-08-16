@@ -598,10 +598,11 @@ int main(void)
 
 			// The palette can change on any frame -- a room change,
 			// the lights going out, a costume set swap -- so it is
-			// offered every frame; LP_SetNESPalette itself skips the
-			// 32 register writes when nothing changed, because they
-			// land during active display and collide with the VDP's
-			// palette fetch on real hardware.
+			// offered every frame. LP_SetNESPalette only stages it:
+			// the register writes happen in LP_Present, inside the
+			// blanking window, because palette stores during active
+			// display collide with the VDP's per-pixel palette fetch
+			// on real hardware (the dot-row noise, 2026-08).
 			LP_SetNESPalette(mm_gfx_background_palette(),
 			                 mm_sprite_palette());
 

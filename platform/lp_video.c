@@ -70,13 +70,25 @@ static uint16_t NESColour(int index)
 	return (uint16_t) ((table[index * 2] << 8) | table[index * 2 + 1]);
 }
 
+// Palette RAM is the VDP's memory, fetched for every visible pixel, and a
+// CPU store landing during active display collides with that fetch. This
+// was the hardware dot-row glitch: a burst of palette writes straying past
+// vblank drew a one-frame row of random-coloured dots wherever the beam
+// was, every few seconds, on hardware only -- LoopyMSE models no bus
+// contention, so the emulator never showed it, and the A/B cartridge test
+// (2026-08) pinned it to the palette burst specifically. So the palette is
+// staged here and published by LP_Present inside the blanking window, at
+// the same flip that reveals the frame composed with it. No ISR touches
+// any of this; it is all main-loop state.
+static uint16_t pal_shadow[32];
+static uint16_t backdrop_shadow;
+static int pal_dirty;
+
 void LP_SetNESPalette(const uint8_t *bg16, const uint8_t *spr16)
 {
-	// Palette RAM is the VDP's memory too, and these stores land during
-	// active display -- same hazard as the cursor OAM store above. The
-	// call is per rendered frame but the values change only on a room
-	// change, the lights, or a costume swap, so comparing 16 bytes here
-	// removes 32 mid-display register writes on almost every frame.
+	// The call is per rendered frame but the values change only on a
+	// room change, the lights, or a costume swap, so a 16-byte compare
+	// keeps the publish for frames where it does something.
 	static uint8_t last_bg[16], last_spr[16];
 	static int bg_valid, spr_valid;
 	int i;
@@ -85,32 +97,33 @@ void LP_SetNESPalette(const uint8_t *bg16, const uint8_t *spr16)
 		memcpy(last_bg, bg16, 16);
 		bg_valid = 1;
 		for (i = 0; i < 16; i++)
-			VDP.PALETTE[MM_SLOT_BG_BASE + i] = NESColour(bg16[i]);
-	} else {
-		bg16 = NULL;
+			pal_shadow[MM_SLOT_BG_BASE + i] = NESColour(bg16[i]);
+
+		// Palette index 0 is not a colour on this hardware. The
+		// bitmap layer skips zero-valued pixels entirely, so whatever
+		// the engine meant by "background sub-palette 0, colour 0"
+		// shows BACKDROP_A instead -- black, before this line existed,
+		// which drew a black slab over every 16x16 cell whose
+		// attribute picked sub-palette 0 and whose pixels were plain
+		// background. The kid-select screen is where it was finally
+		// seen: five of the seven portrait cells sit on such
+		// attributes, and the blue panel behind them went black on the
+		// VDP while every desktop renderer (which reads PALETTE[0]
+		// like any other slot) showed the room correctly. The NES has
+		// the same rule in the other direction -- colour 0 of every
+		// background sub-palette mirrors one universal backdrop -- so
+		// keeping BACKDROP_A equal to the room's colour 0 reproduces
+		// the original exactly, palette flashes included.
+		backdrop_shadow = NESColour(bg16[0]);
+		pal_dirty = 1;
 	}
 	if (spr16 && (!spr_valid || memcmp(spr16, last_spr, 16) != 0)) {
 		memcpy(last_spr, spr16, 16);
 		spr_valid = 1;
 		for (i = 0; i < 16; i++)
-			VDP.PALETTE[MM_SLOT_SPR_BASE + i] = NESColour(spr16[i]);
+			pal_shadow[MM_SLOT_SPR_BASE + i] = NESColour(spr16[i]);
+		pal_dirty = 1;
 	}
-
-	// Palette index 0 is not a colour on this hardware. The bitmap layer
-	// skips zero-valued pixels entirely, so whatever the engine meant by
-	// "background sub-palette 0, colour 0" shows BACKDROP_A instead --
-	// black, before this line existed, which drew a black slab over every
-	// 16x16 cell whose attribute picked sub-palette 0 and whose pixels
-	// were plain background. The kid-select screen is where it was finally
-	// seen: five of the seven portrait cells sit on such attributes, and
-	// the blue panel behind them went black on the VDP while every
-	// desktop renderer (which reads PALETTE[0] like any other slot)
-	// showed the room correctly. The NES has the same rule in the other
-	// direction -- colour 0 of every background sub-palette mirrors one
-	// universal backdrop -- so keeping BACKDROP_A equal to the room's
-	// colour 0 reproduces the original exactly, palette flashes included.
-	if (bg16)
-		VDP.BACKDROP_A = NESColour(bg16[0]);
 }
 
 // The absolute-colour escape hatch: slots 64-127 mirror the NES palette
@@ -216,6 +229,9 @@ static void BlitInit(void)
 
 void LP_Present(void)
 {
+	uint32_t sr;
+	int i;
+
 	// Build into the page the VDP is not scanning out. This deliberately
 	// runs during active display; that is the point of having two pages.
 	LP_PROF_ENTER(LP_PHASE_BLIT);
@@ -226,6 +242,25 @@ void LP_Present(void)
 	bios_vsync();
 	LP_PROF_LEAVE(LP_PHASE_WAIT);
 
+	// Everything the VDP re-reads while drawing is published here, inside
+	// the blanking window bios_vsync() just entered. Interrupts are held
+	// off so the 2 ms ITU1 tick cannot land between the stores and push
+	// the tail of the burst out into active display; the whole publish is
+	// a few dozen 16-bit stores against a window of ~two milliseconds, so
+	// the tick is delayed by microseconds, not lost.
+	sr = IrqBlock();
+
+	if (pal_dirty) {
+		pal_dirty = 0;
+		for (i = 0; i < 16; i++) {
+			VDP.PALETTE[MM_SLOT_BG_BASE + i] =
+			    pal_shadow[MM_SLOT_BG_BASE + i];
+			VDP.PALETTE[MM_SLOT_SPR_BASE + i] =
+			    pal_shadow[MM_SLOT_SPR_BASE + i];
+		}
+		VDP.BACKDROP_A = backdrop_shadow;
+	}
+
 	// The flip. One 16-bit store inside the blanking window: the VDP
 	// re-reads this register every scanline and nothing latches it, so a
 	// write landing mid-frame is a raster split rather than a flip. Writing
@@ -234,6 +269,9 @@ void LP_Present(void)
 	// cannot fold the pair into one 32-bit store that the hardware decodes
 	// as a different operation entirely.
 	VDP.BM_SCROLLY[0] = PAGE_SCROLLY(back_page);
+
+	IrqRestore(sr);
+
 	back_page ^= 1;
 
 	frame_count++;
