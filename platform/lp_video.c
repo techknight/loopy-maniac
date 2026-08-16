@@ -310,16 +310,32 @@ static volatile int cursor_live_x;
 static volatile int cursor_live_y;
 static volatile int cursor_live_visible;
 
+// The last entry actually stored to the register. The store itself is the
+// hazard: OAM is the VDP's memory, and a CPU write landing while the beam is
+// in active display collides with the per-scanline OAM fetch -- seen on
+// hardware (never in LoopyMSE, which has no bus contention) as a one-frame
+// row of garbage dots. Most of these writes re-store an unchanged entry --
+// the cursor is stationary or parked -- so skipping those removes almost all
+// of the mid-display traffic. Written under IrqBlock from the main loop and
+// from ISR context by the glide, which cannot be preempted by the main loop,
+// so no further locking is needed.
+static volatile uint32_t oam_written = OAM_PARKED;
+
+static void OamPublish(uint32_t entry)
+{
+	if (entry == oam_written)
+		return;
+	oam_written = entry;
+	VDP.OAM[CURSOR_OAM_SLOT] = entry;
+}
+
 static void CursorWrite(int x, int y)
 {
-	// A single 32-bit store, which is what makes it safe from both the
-	// main loop and the ISR without any further locking.
-	VDP.OAM[CURSOR_OAM_SLOT] =
-	    ((uint32_t) CURSOR_VRAM_TILE << 24) |
-	    (((uint32_t) y & 0xFF) << 16) |
-	    OAM_PALETTE(0) | OAM_SIZE_8X8 |
-	    (((uint32_t) y & 0x100) ? (1u << 9) : 0u) |
-	    ((uint32_t) x & 0x1FF);
+	OamPublish(((uint32_t) CURSOR_VRAM_TILE << 24) |
+	           (((uint32_t) y & 0xFF) << 16) |
+	           OAM_PALETTE(0) | OAM_SIZE_8X8 |
+	           (((uint32_t) y & 0x100) ? (1u << 9) : 0u) |
+	           ((uint32_t) x & 0x1FF));
 }
 
 void LP_SetCursor(int x, int y, int visible)
@@ -332,7 +348,7 @@ void LP_SetCursor(int x, int y, int visible)
 
 	if (!visible) {
 		// Park it off-screen; the VDP has no per-sprite enable.
-		VDP.OAM[CURSOR_OAM_SLOT] = OAM_PARKED;
+		OamPublish(OAM_PARKED);
 	} else {
 		CursorWrite(x, y);
 	}
