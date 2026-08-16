@@ -1285,6 +1285,50 @@ check because both live below the engine:
   one line in `LP_SetNESPalette`: keep BACKDROP_A equal to the room's
   background colour 0, updated with every palette load, flashes included.
 
+One symptom outlived both passes -- present, in hindsight, through the whole
+of development: **a one-frame row of six to twelve random-coloured dots,
+somewhere on screen, every few seconds, forever** -- every room, every scene,
+hardware only, at two loosely fixed heights (near the top, and about two
+thirds down). The diagnosis (2026-08) is recorded in full because the obvious
+suspect turned out to be innocent:
+
+- The build had exactly one VDP write inside the blanking window: the page
+  flip. Everything else landed during active display -- the cursor's OAM
+  entry, re-stored at every interpreter step even while parked and
+  stationary, and the 32 palette writes plus BACKDROP_A that went out with
+  every rendered frame whether anything changed or not. LoopyMSE applies
+  stores atomically between scanline renders and models no bus contention,
+  so none of this could ever show under emulation, which is how it survived
+  every desktop check and every emulator session.
+- An instrumented LoopyMSE (it logs every OAM, palette or VDP-register
+  write that lands on a visible scanline, with the scanline and the
+  writer's PC; deployed as the everyday `Rupi.exe`, stock preserved as
+  `Rupi-stock.exe`) attributed every such write to those two functions,
+  clustered at the top and the bottom of the frame. The loop is
+  vsync-paced, so iterations that run an interpreter step land their
+  writes later than iterations that don't -- the two bands, explained
+  before a single hardware experiment ran.
+- Two cartridge builds, one variable apiece, then settled it: guarding the
+  OAM store behind a dirty check changed nothing; adding the same guard to
+  the palette upload killed the noise completely. **The palette burst was
+  the whole glitch.** Palette RAM is fetched for every visible pixel, so a
+  CPU store colliding with that fetch garbles whatever the beam is drawing
+  right then; the cursor's OAM entry is fetched briefly once per line, and
+  its unlocked 32-bit store -- the theorised prime suspect, complete with a
+  comment asserting its safety -- produces nothing visible at all.
+- The fix, all in `lp_video.c`: `LP_SetNESPalette` only stages colours into
+  a shadow, skipping the frames where nothing changed (almost all of them),
+  and `LP_Present` writes the registers immediately after `bios_vsync()`,
+  under the interrupt mask so the 2 ms ITU1 tick cannot push the tail of
+  the burst back into active display -- at the same flip that reveals the
+  frame composed with those colours, so a room's new palette and its first
+  frame land together. The cursor keeps its direct dirty-checked store:
+  hardware showed it harmless, and routing it through the flip would have
+  dropped the 100 Hz glide to the render rate. Flashed and confirmed gone.
+- The instrumented emulator stays deployed on purpose. A `[VDPW]` line in
+  `cap_out.txt` now means a mid-display VDP write has been reintroduced;
+  the expected residue is a single line when the cursor first unparks.
+
 **Worth verifying on hardware first, after the M7 completion pass** -- three
 of that pass's changes alter what the cartridge does, not just what the
 tests prove, and none of them has been on a real Loopy yet:
