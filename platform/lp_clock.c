@@ -112,10 +112,13 @@ static volatile uint32_t clock_ticks; // ISR runs since init (see below)
 // is LP_CLOCK_REAL_HZ / 8.
 //
 // Under LoopyMSE the ISR count is exact (its interrupt model queues rather
-// than merges) and 16-bit TCNT accesses assert, so the emulator keeps the
-// interrupt-counting mode with the F_CPU model it was built from. The SCI
-// probe in LP_ClockCalibrate picks the mode; the stock emulator never sees
-// a TCNT access.
+// than merges) and 16-bit TCNT reads are unimplemented -- 0 in a release
+// build, an assert in a debug one -- so the emulator keeps the
+// interrupt-counting mode with the F_CPU model it was built from.
+// LP_ClockCalibrate picks the mode. Up to LoopyMSE 0.3 the SCI probe alone
+// settled it (SCI reads returned 0 forever, so TDRE never appeared); 0.5
+// implements TDRE, so calibration now also watches ITU2 actually count
+// before trusting it -- see the notes on LP_ClockCalibrate.
 //
 // Deliberately unchanged either way: the ISR cadences (pad sampling, the
 // cursor glide feel, the sound tick) -- every hardware play-test that
@@ -209,48 +212,86 @@ static uint32_t cal_hw;
 // Decide whether this is a real console, and apply the clock correction if
 // so. Runs any time after LP_ClockInit; needs no display.
 //
-// Detection is the transmit-empty flag on the debug SCI: real hardware
+// Detection is in two stages, because one emulator generation defeats
+// each single test:
+//
+// Stage 1 is the transmit-empty flag on the debug SCI: real hardware
 // raises TDRE within a character time of a write, and LoopyMSE's SCI reads
-// return 0 forever -- the same fact serial.c uses to go blind, live in the
-// shipped emulator for years. A vsync-counting calibration was tried twice
-// before this and lied twice: ticks merge while blocked in the BIOS vblank
-// wait (the ITU compare flag is one bit; a handler held off past the next
-// match loses a tick), and they merge at a rate that made the fast clock
-// coincidentally read as correct. The SCI probe classifies without
-// measuring time at all, and the correction itself is a constant.
+// returned 0 forever up to 0.3 -- the same fact serial.c uses to go blind.
+// A vsync-counting calibration was tried twice before this and lied twice:
+// ticks merge while blocked in the BIOS vblank wait (the ITU compare flag
+// is one bit; a handler held off past the next match loses a tick), and
+// they merge at a rate that made the fast clock coincidentally read as
+// correct. The SCI probe classifies without measuring time at all, and the
+// correction itself is a constant.
+//
+// Stage 2 exists because LoopyMSE 0.5 implements TDRE (double-buffered, so
+// it reads back set immediately) and passes stage 1 -- which then froze
+// the whole game at boot: its ITU 16-bit reads still return 0, so the
+// "console" clock read a counter that never moved and LP_ClockMS stood
+// still. So before committing to the counter, start it and watch it move.
+// At phi/8 = 2MHz real silicon shows a nonzero delta within a few
+// iterations; a counter that does not count is an emulator, and the
+// interrupt-counted mode is correct there anyway. (A debug build of
+// LoopyMSE would assert on the probe's TCNT2 read; shipped builds compile
+// asserts out.)
 //
 void LP_ClockCalibrate(void)
 {
 	unsigned long spin;
+	uint16_t t0;
+	int moved;
+	uint32_t sr;
 
+	// Stage 1: does TDRE ever rise?
 	serial_begin_tx(38400);
 	TDR0 = 0x55;
 	SSR0 &= 0x7F;
 	for (spin = 0; spin < 50000UL; spin++) {
-		if (SSR0 & 0x80) {
-			uint32_t sr;
+		if (SSR0 & 0x80)
+			break;
+	}
+	if (spin >= 50000UL) {
+		// LoopyMSE up to 0.3: SCI reads are 0 forever.
+		cal_hw = 0;
+		return;
+	}
 
-			cal_hw = 1;
+	// Stage 2: TDRE rose, but LoopyMSE 0.5+ raises it too. Start ITU2
+	// free-running at phi/8 -- no compare clear, no interrupt, just a
+	// counter the tick ISR reads deltas from -- and only trust it once
+	// it has been seen to count.
+	ITU_TSTR &= (uint8_t) ~0x04;
+	ITU_TCR2 = TCR_CLOCK_DIV8;
+	ITU_TSTR |= 0x04;
 
-			// Start ITU2 free-running at phi/8: no compare
-			// clear, no interrupt, just a counter the tick ISR
-			// reads deltas from. Seed the accumulator with the
-			// boot-so-far time from the interrupt count so
-			// LP_ClockMS is continuous across the switch.
-			ITU_TSTR &= (uint8_t) ~0x04;
-			ITU_TCR2 = TCR_CLOCK_DIV8;
-
-			sr = IrqBlock();
-			span_accum = ((uint64_t) clock_ticks * TICK_MS *
-			              LP_CLOCK_REAL_HZ) / 8000u;
-			ITU_TSTR |= 0x04;
-			tcnt_prev = ITU_TCNT2;
-			hw_counter = 1;
-			IrqRestore(sr);
-			return;
+	t0 = ITU_TCNT2;
+	moved = 0;
+	for (spin = 0; spin < 4096UL; spin++) {
+		if ((uint16_t) (ITU_TCNT2 - t0) != 0) {
+			moved = 1;
+			break;
 		}
 	}
-	cal_hw = 0;
+	if (!moved) {
+		// A counter that does not count is an emulator whose SCI
+		// happens to work. Interrupt-counted mode, as ever.
+		ITU_TSTR &= (uint8_t) ~0x04;
+		cal_hw = 0;
+		return;
+	}
+
+	cal_hw = 1;
+
+	// Seed the accumulator with the boot-so-far time from the interrupt
+	// count so LP_ClockMS is continuous across the switch. clock_ticks
+	// kept advancing through the probes above, so nothing is lost.
+	sr = IrqBlock();
+	span_accum = ((uint64_t) clock_ticks * TICK_MS *
+	              LP_CLOCK_REAL_HZ) / 8000u;
+	tcnt_prev = ITU_TCNT2;
+	hw_counter = 1;
+	IrqRestore(sr);
 }
 
 uint32_t LP_ClockCalDT(void)

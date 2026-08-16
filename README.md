@@ -1453,11 +1453,22 @@ Things that cost time here, recorded so they cost you less:
   implements only IPRC and asserts on everything else, so one read-modify-write
   of IPRD kills the emulator on your first debug message. `serial_begin_tx()`
   is transmit-only for this reason.
-- **LoopyMSE's SCI register reads always return 0**, so TDRE can never be
-  observed under emulation. Spinning on it costs ~30 ms per character, which
-  during boot looks exactly like a hang. `serial_write()` gives up on TDRE once
-  and then paces blind writes instead — the pacing is required, because writing
-  a second byte while the first is still shifting trips an assert.
+- **LoopyMSE's SCI register reads always return 0 — up to 0.3.** TDRE can
+  never be observed there, and spinning on it costs ~30 ms per character,
+  which during boot looks exactly like a hang. `serial_write()` gives up on
+  TDRE once and then paces blind writes instead — the pacing is required,
+  because writing a second byte while the first is still shifting trips an
+  assert. LoopyMSE 0.5 implements TDRE, so under it the channel never goes
+  blind and is paced by the real flag.
+- **LoopyMSE 0.5 passes the SCI console probe but still reads ITU counters
+  as 0**, and that combination froze the game solid at boot: TDRE rising made
+  `LP_ClockCalibrate` pick the console clock, whose free-running `ITU_TCNT2`
+  then never moved, so `LP_ClockMS()` stood still and the interpreter never
+  accrued a step. Calibration is now two-stage — after TDRE, it starts ITU2
+  and only trusts it once the counter has been seen to count; a counter that
+  does not count is an emulator, which wants the interrupt-counted mode
+  anyway. Symptom to remember it by: video init completes, the first frame
+  appears, nothing ever animates.
 - **Measure before optimising, even a well-reasoned plan.** The design here
   predicted the DMA blit would dominate the frame and that banded blitting
   would be the biggest win. It was wrong: at 10 fps the 61 KB blit was only

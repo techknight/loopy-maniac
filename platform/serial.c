@@ -71,9 +71,12 @@ void serial_begin(int baud) {
 	IPRD = (IPRD & 0xFFF0) | 0x000F;
 }
 
-// Set once TDRE has been seen to be unobservable, which is how LoopyMSE
-// behaves: its SCI read8 handler returns 0 for every register, so the transmit
-// -empty flag never appears no matter how long you wait.
+// Set once TDRE has been seen to be unobservable, which is how LoopyMSE up
+// to 0.3 behaves: its SCI read8 handler returns 0 for every register, so the
+// transmit-empty flag never appears no matter how long you wait. LoopyMSE
+// 0.5 implements TDRE, so under it this never latches and every byte is
+// paced by the real flag -- which also means the emulator/console split here
+// no longer matches the one LP_ClockCalibrate decides; they are independent.
 static int serial_blind;
 
 // Roughly one character time at 38400 baud 8N1 (~260us, ~4200 cycles at
