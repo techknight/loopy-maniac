@@ -622,8 +622,8 @@ static void draw_inventory(uint8_t *framebuffer, int pitch)
 // sentence line and the inventory are the only other things wearing it.
 //
 #define MM_STATUS_TOP    (MM_VERB_TOP + 40)
-// Four seconds at the interpreter's 15 steps a second.
-#define MM_STATUS_FRAMES 60
+// Three seconds at the interpreter's 15 steps a second.
+#define MM_STATUS_FRAMES 45
 
 void mm_set_status(const char *text)
 {
