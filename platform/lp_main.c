@@ -51,6 +51,13 @@
 //
 #include "hp_replay.h"
 
+// The mouse flavor (`make AUTOPILOT_MOUSE=<script>`) runs the same table,
+// but actuations go through the real mouse hardware -- see lp_apmouse.c,
+// which leaves only the pad decode untested instead.
+#ifdef LP_AUTOPILOT_MOUSE
+#include "lp_apmouse.h"
+#endif
+
 extern const struct replay_step mm_autopilot_steps[];
 extern const int mm_autopilot_num_steps;
 extern const char mm_autopilot_name[];
@@ -184,6 +191,12 @@ static void PollInput(void)
 		int32_t dx, dy;
 
 		LP_MouseTake(&dx, &dy, &mouse_edges);
+
+#ifdef LP_AUTOPILOT_MOUSE
+		// The mouse autopilot confirms click delivery from the same
+		// edges the dispatch below consumes.
+		LP_ApMouseNoteEdges(mouse_edges);
+#endif
 
 		// Sign, then scale with a running remainder, so a slow single
 		// count is banked rather than truncated away by the divide.
@@ -531,12 +544,52 @@ int main(void)
 				// with walking and animation rather than running
 				// ahead of them -- on the NES both were the same
 				// clock and never disagreed.
-				jacc += 60;
-				mm_set_frame_jiffies((int) (jacc / MM_LOGIC_FPS));
-				jacc %= MM_LOGIC_FPS;
+#ifdef LP_AUTOPILOT_MOUSE
+				// A mouse actuation is several steps -- chase,
+				// press, release -- where the teleporting
+				// flavor spends one. Those extra steps must
+				// not consume game time: every timed script
+				// (Edna's patrols, the tentacle's hunger) is
+				// validated against the desktop's cadence, and
+				// charging jiffies for the chase fired the
+				// tentacle cutscene mid-route where the
+				// desktop run never sees it at all. Dealing
+				// only on the actuation's entry step -- before
+				// the machine reports busy -- prices it back
+				// at exactly one step.
+				if (mm_apmouse_busy()) {
+					mm_set_frame_jiffies(0);
+				} else
+#endif
+				{
+					jacc += 60;
+					mm_set_frame_jiffies((int) (jacc / MM_LOGIC_FPS));
+					jacc %= MM_LOGIC_FPS;
+				}
 
 				PollInput();
+#ifdef LP_AUTOPILOT_MOUSE
+				// The world does not run while an actuation is
+				// mid-flight. The jiffy freeze above is not
+				// enough on its own: NES scripts also time
+				// things by stepping -- a breakHere loop counts
+				// interpreter steps, not jiffies -- so the
+				// chase's extra steps advanced those timers and
+				// the tentacle's hunger cutscene fired against
+				// a route the desktop had validated without it.
+				// Skipping mm_step_frame prices the whole
+				// actuation at its entry step: scripts, walks
+				// and timers evolve step-for-step as in the
+				// teleporting flavor, and the game only ever
+				// sees the cursor already arrived. PollInput
+				// still runs -- it is what integrates the
+				// injected motion and dispatches the button
+				// edge the machine is waiting on.
+				if (!mm_apmouse_busy())
+					mm_step_frame();
+#else
 				mm_step_frame();
+#endif
 				logic_steps++;
 
 #ifdef LP_AUTOPILOT

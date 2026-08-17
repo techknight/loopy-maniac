@@ -88,6 +88,9 @@
 #else
 #include "lp_platform.h"
 #include "hp_replay.h"
+#ifdef LP_AUTOPILOT_MOUSE
+#include "lp_apmouse.h"
+#endif
 #endif
 
 #include "gfx.h"
@@ -369,14 +372,18 @@ int mm_replay_emit_c(const char *path)
 // different fixes -- aim at something else, or walk the ego over first -- and
 // telling them apart is worth a return value, because the second one looks
 // exactly like the first from the failing line.
-static int point_at_object(int object)
+// The aiming halves are split from the cursor writes so the mouse autopilot
+// (platform/lp_apmouse.c) can reuse them: it chases the coordinates through
+// the real mouse hardware instead of teleporting, and a moving target needs
+// re-resolving without re-clicking.
+int mm_replay_resolve_object(int object, int *cx, int *cy)
 {
 	int n = mm_num_objects_in_room();
 	int i;
 
 	for (i = 1; i <= n; i++) {
 		const struct mm_object *o = mm_object_at(i);
-		int vx, vy, cx, cy;
+		int vx, vy, x, y;
 
 		if (!o || o->obj_nr != object)
 			continue;
@@ -385,18 +392,29 @@ static int point_at_object(int object)
 		vx = (o->x_pos + o->width / 2) / 8;
 		vy = (o->y_pos + o->height / 2) / 2;
 
-		cx = (vx + mm_gfx.start_strip) * 8 - mm_camera_x();
-		cy = vy * 2 + MM_ROOM_TOP;
+		x = (vx + mm_gfx.start_strip) * 8 - mm_camera_x();
+		y = vy * 2 + MM_ROOM_TOP;
 
-		if (cx < 0 || cx >= MM_SCREEN_W || cy < MM_ROOM_TOP ||
-		    cy >= MM_VERB_TOP)
+		if (x < 0 || x >= MM_SCREEN_W || y < MM_ROOM_TOP ||
+		    y >= MM_VERB_TOP)
 			return -1;
 
-		mm_set_cursor(cx, cy);
+		*cx = x;
+		*cy = y;
 		return 1;
 	}
 
 	return 0;
+}
+
+static int point_at_object(int object)
+{
+	int cx, cy;
+	int r = mm_replay_resolve_object(object, &cx, &cy);
+
+	if (r > 0)
+		mm_set_cursor(cx, cy);
+	return r;
 }
 
 //
@@ -410,10 +428,10 @@ static int point_at_object(int object)
 // row its feet stand on. The cursor goes a little above the feet, which is
 // where the sprite is.
 //
-static int point_at_actor(int number)
+int mm_replay_resolve_actor(int number, int *cx, int *cy)
 {
 	const struct mm_actor *a;
-	int cx, cy;
+	int x, y;
 
 	if (number < 1 || number >= MM_NUM_ACTORS)
 		return 0;
@@ -422,14 +440,25 @@ static int point_at_actor(int number)
 	if (!mm_actor_in_current_room(a) || !a->visible)
 		return 0;
 
-	cx = (a->x + mm_gfx.start_strip) * 8 - mm_camera_x();
-	cy = (a->y - 8) * 2 + MM_ROOM_TOP;
+	x = (a->x + mm_gfx.start_strip) * 8 - mm_camera_x();
+	y = (a->y - 8) * 2 + MM_ROOM_TOP;
 
-	if (cx < 0 || cx >= MM_SCREEN_W || cy < MM_ROOM_TOP || cy >= MM_VERB_TOP)
+	if (x < 0 || x >= MM_SCREEN_W || y < MM_ROOM_TOP || y >= MM_VERB_TOP)
 		return -1;
 
-	mm_set_cursor(cx, cy);
+	*cx = x;
+	*cy = y;
 	return 1;
+}
+
+static int point_at_actor(int number)
+{
+	int cx, cy;
+	int r = mm_replay_resolve_actor(number, &cx, &cy);
+
+	if (r > 0)
+		mm_set_cursor(cx, cy);
+	return r;
 }
 
 //
@@ -441,7 +470,7 @@ static int point_at_actor(int number)
 // not. The click itself goes through mm_handle_click, so the verb still has to
 // actually be there and actually be hit-testable.
 //
-static int click_verb(int verbid)
+int mm_replay_resolve_verb(int verbid, int *cx, int *cy)
 {
 	int slot;
 
@@ -455,12 +484,24 @@ static int click_verb(int verbid)
 		// Aim at the first glyph rather than the middle: the names are
 		// padded with '@' to a fixed width, and the padding is not
 		// part of the hit box the player sees.
-		mm_set_cursor(x + 4, y + 4);
-		mm_handle_click(1);
+		*cx = x + 4;
+		*cy = y + 4;
 		return 1;
 	}
 
 	return 0;
+}
+
+static int click_verb(int verbid)
+{
+	int cx, cy;
+
+	if (!mm_replay_resolve_verb(verbid, &cx, &cy))
+		return 0;
+
+	mm_set_cursor(cx, cy);
+	mm_handle_click(1);
+	return 1;
 }
 
 // The inventory's four slots, from initNESMouseOver. Two columns of two,
@@ -481,7 +522,7 @@ static int click_verb(int verbid)
 // for a frame before it can be clicked, because script 7 is what puts it into
 // the sentence and it only runs between frames.
 //
-static int click_item(int object)
+int mm_replay_resolve_item(int object, int *cx, int *cy)
 {
 	int ego = (int) mm_read_var(MM_VAR_EGO);
 	int count = mm_inventory_count(ego);
@@ -492,13 +533,23 @@ static int click_item(int object)
 		    object)
 			continue;
 
-		mm_set_cursor((i & 1) ? REPLAY_INV_RIGHT_X
-		                      : REPLAY_INV_LEFT_X,
-		              REPLAY_INV_TOP + (i >> 1) * REPLAY_INV_ROW_H);
+		*cx = (i & 1) ? REPLAY_INV_RIGHT_X : REPLAY_INV_LEFT_X;
+		*cy = REPLAY_INV_TOP + (i >> 1) * REPLAY_INV_ROW_H;
 		return 1;
 	}
 
 	return 0;
+}
+
+static int click_item(int object)
+{
+	int cx, cy;
+
+	if (!mm_replay_resolve_item(object, &cx, &cy))
+		return 0;
+
+	mm_set_cursor(cx, cy);
+	return 1;
 }
 
 static void fail(const struct replay_step *st, const char *fmt, ...)
@@ -569,6 +620,13 @@ static void heartbeat(const struct replay_step *st, long frame)
 void mm_replay_frame(long frame)
 {
 	const struct replay_step *st;
+
+#ifdef LP_AUTOPILOT_MOUSE
+	// The emulator reads the published registers between frames, so they
+	// are refreshed every step -- waits included, or the cursor report
+	// would freeze for the length of every cutscene.
+	mm_apmouse_tick(pc);
+#endif
 
 	if (failed || pc >= num_steps)
 		return;
@@ -667,6 +725,28 @@ void mm_replay_frame(long frame)
 		pc++;
 		return;
 	}
+
+#ifdef LP_AUTOPILOT_MOUSE
+	// Actuations go through the real mouse instead of the switch below:
+	// lp_apmouse chases the cursor to the target with the emulator
+	// injecting genuine XN-110 counts, and clicks arrive as genuine
+	// button edges. That takes logic steps, so PENDING holds the pc
+	// still, exactly as an unfinished wait does. The step kinds are laid
+	// out with the actuations first, which is what makes this one
+	// comparison.
+	if (st->kind <= STEP_SKIP) {
+		switch (mm_apmouse_step(st)) {
+		case AP_STEP_FAILED:
+			fail(st, "%s", mm_apmouse_error());
+			return;
+		case AP_STEP_DONE:
+			pc++;
+			return;
+		default:
+			return;
+		}
+	}
+#endif
 
 	switch (st->kind) {
 	case STEP_MOVE:

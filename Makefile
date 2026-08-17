@@ -175,6 +175,20 @@ endif
 # mistyped step fails the build rather than becoming a mystery in the emulator.
 # Not a shipping option: the resulting cartridge plays itself.
 AUTOPILOT ?=
+
+# The same, but the actuations go through the real mouse hardware: the
+# cartridge publishes cursor targets through unused VDP registers and a
+# cooperating LoopyMSE (--autodrive) steers the emulated XN-110 to them.
+# See platform/lp_apmouse.c.
+#
+#   make AUTOPILOT_MOUSE=test/emu/to-the-dungeon.txt
+AUTOPILOT_MOUSE ?=
+ifneq ($(AUTOPILOT_MOUSE),)
+AUTOPILOT := $(AUTOPILOT_MOUSE)
+SRCS_C    += platform/lp_apmouse.c
+CFLAGS    += -DLP_AUTOPILOT_MOUSE
+endif
+
 ifneq ($(AUTOPILOT),)
 APSTEPS   = $(BUILD)/ap_steps.c
 SRCS_C   += host/hp_replay.c $(APSTEPS)

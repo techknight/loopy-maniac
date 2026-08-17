@@ -1,0 +1,95 @@
+# A short workout for the mouse autopilot (make AUTOPILOT_MOUSE=this), for
+# driving a LoopyMSE running with --autodrive. Not a route to anywhere: it
+# exists to prove the chase machinery before trusting it with an hour of
+# playthrough, and each stretch exercises one piece of it.
+#
+#   the corner slams          a chase across the whole screen in each
+#                             direction, arriving exactly on the game's own
+#                             clamp boundary
+#   the rclick                the right button (skip-only, like pad B; it
+#                             lands outside a cutscene and must do nothing)
+#   the kid-select clicks     press, edge delivery, release -- through the
+#                             real button path, on something with a visible
+#                             consequence
+#   point 258 and the walk    a `point` target that the camera can move
+#   the start                 the pause hotspot: chase into the top-right
+#                             corner and click, which is the mouse player's
+#                             Start button
+#
+# The route into the yard is pause-menu.txt's, because `start` is only heard
+# once script 164 has built the verb grid (VAR[21] == 1) -- see the essay in
+# that file.
+#
+# It lives outside test/inputs/ because scripts/replay.sh globs that
+# directory, and on the desktop -- where there is no mouse to chase with --
+# the steps just teleport and prove nothing this file is for.
+
+log waiting for the attract sequence
+wait room 45
+wait frames 60
+expect room 45
+
+log slamming the corners
+move 0,0
+wait frames 4
+dump
+move 255,239
+wait frames 4
+dump
+move 0,239
+wait frames 4
+move 255,0
+wait frames 4
+dump
+
+log an rclick outside a cutscene, which must do nothing
+rclick
+wait frames 8
+
+log choosing Razor
+move 66,148
+wait frames 4
+click
+wait frames 40
+
+log choosing Bernard
+move 98,148
+wait frames 4
+click
+wait frames 40
+dump
+
+log pressing START
+move 225,105
+wait frames 4
+click
+
+log waiting for the mansion path
+wait room 44
+expect room 44
+wait frames 200
+wait still 3
+
+log through the gate
+wait iface
+point 258
+wait frames 4
+click
+wait room 1
+wait iface
+wait still 3
+expect room 1
+move 16,120
+wait frames 4
+click
+wait walk 3
+
+log waiting for the verb grid the save key tests
+wait var 21 == 1
+
+log opening the pause menu from the corner hotspot
+start
+wait room 50
+expect room 50
+dump
+log probe complete

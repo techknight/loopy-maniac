@@ -48,6 +48,15 @@ void mm_replay_frame(long frame);
 int mm_replay_active(void);
 int mm_replay_finished(void);
 
+// The aiming halves of point/verb/item, exposed for the mouse autopilot
+// (platform/lp_apmouse.c), which chases the coordinates through the real
+// mouse hardware instead of teleporting. Return codes as the steps document:
+// 1 found, 0 absent, -1 resolvable but off the screen.
+int mm_replay_resolve_object(int object, int *cx, int *cy);
+int mm_replay_resolve_actor(int number, int *cx, int *cy);
+int mm_replay_resolve_verb(int verbid, int *cx, int *cy);
+int mm_replay_resolve_item(int object, int *cx, int *cy);
+
 // Hand the driver a table compiled ahead of time. The table is not copied, so
 // it may live in cartridge ROM.
 void mm_replay_load_steps(const char *name, const struct replay_step *table,

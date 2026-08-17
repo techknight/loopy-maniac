@@ -321,6 +321,11 @@ int LP_MousePresent(void)
 	return mouse_present;
 }
 
+uint16_t LP_MouseHeld(void)
+{
+	return mouse_buttons;
+}
+
 void LP_MouseTake(int32_t *dx, int32_t *dy, uint16_t *edges)
 {
 	uint32_t sr = IrqBlock();
