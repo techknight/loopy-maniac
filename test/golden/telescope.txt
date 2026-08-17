@@ -11,4 +11,12 @@ the-plant-is-grown 1792EA08
 room-28 51F73E7D
 telescope-refuses 4EB1C656
 telescope-used A48E6B10
-the-doorbell-rings D23427ED
+the-doorbell-rings 2F2476FC
+the-package-is-ours D37926E9
+package-delivered 58269D2D
+bernard-in-the-dungeon AC0F7774
+dimes-taken A16508BA
+slot-fed 3DECF4F8
+room-35 A2763382
+room-54 E282FD68
+the-slot-is-empty F65D9D60

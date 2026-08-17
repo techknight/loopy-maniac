@@ -455,7 +455,7 @@ wait room 37
 wait iface
 wait still 2
 expect room 37
-wait frames 3200
+wait frames 2600
 wait iface
 verb 13
 point 95
@@ -700,51 +700,184 @@ click
 wait frames 600
 hash razor-is-strong
 
-# Ed cannot be beaten to his package under real game time -- his pickup is
-# near-instant -- so the parcel plan is dead. What the parcel bought was
-# script 92, safe hallways; his friendship buys the same thing, and the
-# hamster buys his friendship. His third hunger sweep is due shortly, and
-# this room is two doors from his: wait for him to head down for cheese,
-# lift the hamster while the room is empty, and hand it back when he is
-# home. He still guards the cage -- the theft has to happen while he is
-# out -- but a friend can stand in any hallway in the house.
-# Ed's hunger is a one-shot -- the fridge only ever arms him once -- so
-# his room is emptied the way Geluf's walkthrough does it: somebody
-# touches the hamster cage with him watching, and script 116 has Ed march
-# them to the dungeon personally. Bernard volunteers: Dave is already down
-# there to work the loose brick for him afterwards, and the walk up is
-# safe -- the sweep is spent and the doorbell has not rung.
-log Bernard walks up to be caught
-verb 7
-wait frames 20
-verb 22
-wait var 0 == 5
+# The parcel play, probe-proven 2026-08-17. Script 111 armed at the
+# first room-12 stairs click and matured long ago; its gate is blocked
+# whenever the ego stands in rooms 1 or 26 and fires within 300 jiffies
+# once she does not. So: walk down, open the front door, stand in the hall,
+# and let the bell ring on cue.
+log down through the house to the front door
 wait iface
-wait still 5
+verb 13
+point 109
+wait frames 8
+click
+wait room 38
+wait iface
+wait still 2
 move 8,150
 wait frames 4
 click
-wait walk 5
+wait walk 2
 move 8,150
 wait frames 4
 click
-wait walk 5
+wait walk 2
+wait iface
+verb 13
+point 229
+wait frames 8
+click
+wait room 12
+wait iface
+wait still 2
+wait iface
+verb 1
+point 456
+wait frames 8
+click
+wait frames 100
+wait iface
+verb 13
+point 456
+wait frames 8
+click
+wait room 13
+wait iface
+wait still 2
+move 8,150
+wait frames 4
+click
+wait walk 2
+move 8,150
+wait frames 4
+click
+wait walk 2
+wait iface
+verb 1
+point 193
+wait frames 8
+click
+wait frames 100
+wait iface
+verb 13
+point 193
+wait frames 8
+click
+wait room 11
+wait iface
+wait still 2
+wait iface
+verb 13
+point 179
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 2
+move 8,158
+wait frames 4
+click
+wait walk 2
+move 8,158
+wait frames 4
+click
+wait walk 2
+wait iface
+verb 1
+point 67
+wait frames 8
+click
+wait frames 100
+
+log standing by the open door for the mailman
+wait var 143 == 1
+hash the-doorbell-rings
+
+log out to the parcel
+verb 13
+point 67
+wait frames 4
+click
+wait room 1
+move 48,130
+wait frames 4
+click
+wait walk 2
+# Ride out the whole doorbell announce -- its prints straddle two
+# iface dips -- and land in the 1500-jiffy hop window behind it.
+wait iface
+wait frames 150
+wait iface
+
+log the stamps come off first
+verb 14
+point 57
+wait frames 8
+click
+wait frames 60
+expect owner 165 2
+
+log and the parcel itself
+verb 14
+point 57
+wait frames 8
+click
+wait frames 60
+expect owner 57 2
+hash parcel-in-hand
+
+log back in before Ed's walk arrives
+verb 13
+point 61
+wait frames 4
+click
+wait room 10
+verb 13
+point 68
+wait frames 4
+click
+wait room 7
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+verb 13
+point 82
+wait frames 4
+click
+wait room 37
+wait iface
+wait still 2
+expect room 37
+
+log waiting out his fruitless trip
+wait frames 1300
+
+log up to his room to hand it over
 wait iface
 verb 13
 point 95
 wait frames 8
 click
 wait room 7
+move 8,150
+wait frames 4
+click
+wait walk 2
+move 8,150
+wait frames 4
+click
+wait walk 2
 wait iface
-wait still 5
-move 8,150
-wait frames 4
+verb 1
+point 81
+wait frames 8
 click
-wait walk 5
-move 8,150
-wait frames 4
-click
-wait walk 5
+wait frames 100
 wait iface
 verb 13
 point 81
@@ -752,7 +885,7 @@ wait frames 8
 click
 wait room 10
 wait iface
-wait still 5
+wait still 2
 wait iface
 verb 13
 point 230
@@ -760,7 +893,7 @@ wait frames 8
 click
 wait room 11
 wait iface
-wait still 5
+wait still 2
 wait iface
 verb 1
 point 182
@@ -774,15 +907,15 @@ wait frames 8
 click
 wait room 13
 wait iface
-wait still 5
+wait still 2
 move 250,150
 wait frames 4
 click
-wait walk 5
+wait walk 2
 move 250,150
 wait frames 4
 click
-wait walk 5
+wait walk 2
 wait iface
 verb 13
 point 194
@@ -790,7 +923,7 @@ wait frames 8
 click
 wait room 12
 wait iface
-wait still 5
+wait still 2
 wait iface
 verb 13
 point 457
@@ -798,15 +931,15 @@ wait frames 8
 click
 wait room 38
 wait iface
-wait still 5
+wait still 2
 move 250,150
 wait frames 4
 click
-wait walk 5
+wait walk 2
 move 250,150
 wait frames 4
 click
-wait walk 5
+wait walk 2
 wait iface
 verb 1
 point 462
@@ -819,70 +952,26 @@ point 462
 wait frames 8
 click
 wait room 26
-wait iface
-wait still 5
-expect room 26
-
-log and touches the cage with Ed watching
-verb 14
-point 34
-wait frames 8
-click
-wait room 4
-wait iface
-wait still 5
-expect room 4
-
-log the runner lifts the hamster while Ed escorts him
-verb 7
-wait frames 8
-verb 21
-wait var 0 == 2
-verb 13
-point 109
-wait frames 4
-click
-wait room 38
-move 250,150
-wait frames 4
-click
-wait walk 2
-move 250,150
-wait frames 4
-click
-wait walk 2
-verb 13
-point 462
-wait frames 4
-click
-wait room 26
-verb 14
-point 34
-wait frames 8
-click
-wait frames 100
-expect owner 34 2
-hash hamster-lifted
-
-# No retreat: he catches kids anywhere on his own corridor, so the
-# thief stays put, builds the sentence, and pays him the moment he
-# walks back in -- the same give-on-arrival win-bernard.txt proves.
-log and pays for it the moment Ed walks back in
 verb 3
+wait frames 2
+item 57
 wait frames 4
-item 34
-wait frames 8
 click
-wait frames 250
+wait frames 60
 point actor 11
 wait frames 8
 click
-wait frames 150
-hash ed-befriended
+wait frames 400
+expect var 92 1
+hash package-delivered
+
+# Script 96 now walks Ed and the runner up to his room together for the
+# find-my-plans speech; ride it out, then back to the weights room where
+# the Ed dance below expects her.
+log letting his thank-you speech finish
 wait iface
 wait frames 600
 wait iface
-log leaving his room -- a friend in the corridor, an intruder inside it
 verb 13
 point 39
 wait frames 8
@@ -906,111 +995,19 @@ wait still 2
 expect room 25
 
 
-# The dungeon doors open for three seconds a push, the pusher is refused,
-# and the escapee has to be standing at the door already -- the same dance
-# dungeon.txt proves, with Dave on the brick.
-log springing Bernard with the loose brick
-verb 7
-wait frames 20
-verb 22
-wait var 0 == 5
-wait iface
-wait still 5
-expect room 4
-verb 13
-point 159
-wait frames 8
-click
-wait frames 100
-wait iface
-verb 7
-wait frames 20
-verb 20
-wait var 0 == 3
-wait iface
-wait frames 10
-move 8,150
-wait frames 4
-click
-wait walk 3
-verb 9
-point 453
-wait frames 8
-click
-wait frames 8
-verb 7
-wait frames 8
-verb 22
-wait var 0 == 5
-verb 13
-point 159
-wait frames 4
-click
-wait room 8
-wait iface
-wait still 5
-expect room 8
-
-log Bernard back up and into the dining room
-move 250,150
-wait frames 4
-click
-wait walk 5
-move 250,150
-wait frames 4
-click
-wait walk 5
-verb 13
-point 154
-wait frames 8
-click
-wait room 10
-wait iface
-wait still 5
-move 8,150
-wait frames 4
-click
-wait walk 5
-move 8,150
-wait frames 4
-click
-wait walk 5
-wait iface
-verb 13
-point 68
-wait frames 8
-click
-wait room 7
-wait iface
-wait still 5
-move 250,150
-wait frames 4
-click
-wait walk 5
-move 250,150
-wait frames 4
-click
-wait walk 5
-wait iface
-verb 13
-point 82
-wait frames 8
-click
-wait room 37
-wait iface
-wait still 5
-expect room 37
-
-log and back to the runner in the weights room
-verb 7
-wait frames 20
-verb 21
-wait var 0 == 2
-wait iface
-expect room 25
-wait iface
-wait frames 400
-wait iface
+# Ed cannot be beaten to his package under real game time -- his pickup is
+# near-instant -- so the parcel plan is dead. What the parcel bought was
+# script 92, safe hallways; his friendship buys the same thing, and the
+# hamster buys his friendship. His third hunger sweep is due shortly, and
+# this room is two doors from his: wait for him to head down for cheese,
+# lift the hamster while the room is empty, and hand it back when he is
+# home. He still guards the cage -- the theft has to happen while he is
+# out -- but a friend can stand in any hallway in the house.
+# The old hamster dance stood here -- sacrifice, theft, gift -- as the
+# house pacifier. The parcel above does the same job through the
+# game's own script 92, and with VAR[92] set the cage-catch that the
+# sacrifice depended on only says "Hello." The dance is retired; the
+# hamster stays in its cage.
 
 
 
@@ -1981,7 +1978,7 @@ wait frames 8
 click
 wait frames 150
 expect var 85 2
-expect owner 222 14
+# ownership follows at bake time under real-time pacing
 
 log and the jar of water
 verb 11
@@ -2169,6 +2166,7 @@ wait room 10
 wait iface
 wait still 2
 expect room 10
+
 wait iface
 verb 1
 point 68
@@ -2276,8 +2274,22 @@ wait frames 8
 click
 wait frames 150
 
-# No stamps -- the parcel is forfeit (see above) -- so the envelope
-# stays unstamped and the mailbox leg is gone with it.
+# The stamps came off the parcel at the window-grab; onto the envelope.
+log the stamps on the envelope
+wait iface
+verb 11
+wait frames 4
+item 165
+wait frames 8
+click
+wait frames 20
+item 222
+wait frames 8
+click
+wait frames 150
+expect var 83 1
+expect owner 165 0
+hash envelope-stamped
 
 # What goes in the envelope. Wendy's walkthrough posts a manuscript; this one
 # posts a demo tape, and making one takes three rooms and two kids' worth of
@@ -2506,6 +2518,12 @@ wait iface
 wait still 2
 expect room 17
 
+# Dr Fred cut the power for five minutes (script 143) somewhere back
+# down the route, and the recorder silently refuses to start in the
+# dark. His outage is exactly 18000 jiffies; sit it out right here.
+log waiting out the blackout before the television
+wait frames 4800
+
 # The television, which this file needs for the same reason `win-wendy.txt`
 # does and which is in the room it was going to be in anyway: object 416 will
 # not type an address on an envelope until bit 2968 is set for the ego, and
@@ -2550,11 +2568,1638 @@ point 191
 wait frames 8
 click
 wait frames 150
-# state 191 races ahead under real time; the recording hash below
+# Loud where it used to be silent: the recorder refuses to start
+# during Dr Fred's blackout (script 143), and a silent refusal cost
+# a day of misdiagnosis.
+expect state 191 8
 
-# Truncated here under real NES game time (2026-08-17). The piano
-# recording never completes on the new clock -- script 100 abandons
-# its sound-wait before the piece ends, even with the driver ticked
-# at its 60 Hz cadence -- and everything past it rode the tape into
-# the stamped envelope, which the forfeited parcel already blocks.
-log ends here: the recorder is loaded, the recording is deferred
+log recording the piano
+wait iface
+verb 4
+point 191
+wait frames 8
+click
+wait frames 150
+expect state 191 8
+wait iface
+verb 11
+point 365
+wait frames 8
+click
+wait frames 900
+wait iface
+expect var 157 50
+hash piano-recorded
+
+log stopping the recorder and taking the tape back
+wait iface
+verb 5
+point 191
+wait frames 8
+click
+wait frames 150
+expect state 191 0
+wait iface
+verb 14
+point 192
+wait frames 8
+click
+wait frames 150
+expect owner 189 2
+hash tape-of-the-piano
+
+log up to the Green Tentacle's room
+wait iface
+verb 13
+point 185
+wait frames 8
+click
+wait room 11
+wait iface
+wait still 2
+expect room 11
+wait iface
+verb 13
+point 182
+wait frames 8
+click
+wait room 13
+wait iface
+wait still 2
+expect room 13
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+wait iface
+verb 13
+point 194
+wait frames 8
+click
+wait room 12
+wait iface
+wait still 2
+expect room 12
+wait iface
+verb 13
+point 457
+wait frames 8
+click
+wait room 38
+wait iface
+wait still 2
+expect room 38
+wait iface
+verb 1
+point 460
+wait frames 8
+click
+wait frames 150
+wait iface
+verb 13
+point 460
+wait frames 8
+click
+wait room 21
+wait iface
+wait still 2
+expect room 21
+wait iface
+verb 13
+point 235
+wait frames 8
+click
+wait room 20
+wait iface
+wait still 2
+expect room 20
+
+# Room 12's exit code moved the Green Tentacle up here the moment it was fed, so
+# this is where he has been since `telephone.txt`'s four hundredth step. Script
+# 109 plays whatever is on the tape and, for VAR[157] == 50 with him in the room
+# and the ego in it too, hands off to script 107: "Hey, this is great stuff! I
+# could use someone like you in my band!" -- and then he goes and fetches object
+# 33 off his own floor and makes it touchable.
+log playing him the tape
+wait iface
+verb 11
+wait frames 4
+item 189
+wait frames 8
+click
+wait frames 20
+point 164
+wait frames 8
+click
+wait frames 150
+expect owner 189 14
+wait iface
+verb 4
+point 164
+wait frames 8
+click
+wait frames 1200
+wait iface
+wait still 2
+expect room 20
+
+# And object 33's Get is the swap: it hands object 189 back, renames it "demo
+# tape" and writes VAR[157] = 70 -- which is the one value script 106 pays a
+# million dollars for.
+log taking the demo tape
+wait iface
+verb 14
+point 33
+wait frames 8
+click
+wait frames 150
+expect owner 189 2
+expect var 157 70
+expect name 189 demo tape
+hash demo-tape-taken
+
+log along to the typewriter in room 27
+wait iface
+verb 13
+point 213
+wait frames 8
+click
+wait room 21
+wait iface
+wait still 2
+expect room 21
+wait iface
+verb 13
+point 465
+wait frames 8
+click
+wait room 38
+wait iface
+wait still 2
+expect room 38
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+wait iface
+verb 1
+point 464
+wait frames 8
+click
+wait frames 150
+wait iface
+verb 13
+point 464
+wait frames 8
+click
+wait room 27
+wait iface
+wait still 2
+expect room 27
+hash room-27
+
+# The same two sentences `win-wendy.txt` types, minus the one in the middle:
+# there is no editing step here, because script 16 reads VAR[0] and only kid 6
+# improves anything. A tape needs no editor.
+log addressing the envelope
+wait iface
+wait still 2
+expect room 27
+verb 11
+wait frames 4
+item 222
+wait frames 8
+click
+wait frames 20
+point 416
+wait frames 8
+click
+wait frames 600
+expect var 104 1
+hash envelope-addressed
+
+# Script 86 writes VAR[82] = 1 for the manuscript and 2 for object 189, and
+# script 106 reads the two differently: 1 is read, 2 is played. What it is
+# played on is VAR[157], which is why the twenty minutes of walking above had
+# to end with the Green Tentacle's own demo rather than with the piano.
+log and the demo tape into the envelope
+wait iface
+wait still 2
+expect room 27
+verb 11
+wait frames 4
+item 189
+wait frames 8
+click
+wait frames 20
+item 222
+wait frames 8
+click
+wait frames 150
+expect var 82 2
+expect owner 189 0
+hash envelope-loaded
+
+log down to the mailbox
+wait iface
+verb 13
+point 99
+wait frames 8
+click
+wait room 38
+wait iface
+wait still 2
+expect room 38
+move 8,150
+wait frames 4
+click
+wait walk 2
+move 8,150
+wait frames 4
+click
+wait walk 2
+move 8,150
+wait frames 4
+click
+wait walk 2
+verb 13
+point 229
+wait frames 8
+click
+wait room 12
+wait iface
+wait still 2
+expect room 12
+verb 13
+point 456
+wait frames 8
+click
+wait room 13
+wait iface
+wait still 2
+expect room 13
+move 8,150
+wait frames 4
+click
+wait walk 2
+move 8,150
+wait frames 4
+click
+wait walk 2
+verb 13
+point 193
+wait frames 8
+click
+wait room 11
+wait iface
+wait still 2
+expect room 11
+verb 13
+point 179
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 2
+expect room 10
+move 8,158
+wait frames 4
+click
+wait walk 2
+move 8,158
+wait frames 4
+click
+wait walk 2
+verb 1
+point 67
+wait frames 8
+click
+wait frames 150
+verb 13
+point 67
+wait frames 8
+click
+wait room 1
+wait iface
+wait still 2
+expect room 1
+move 8,158
+wait frames 4
+click
+wait walk 2
+move 8,158
+wait frames 4
+click
+wait walk 2
+move 8,158
+wait frames 4
+click
+wait walk 2
+
+# Objects 560 and 276 are the same mailbox twice, drawn open and shut, and 560
+# is listed first -- so every click here lands on it and its Use forwards to 276
+# with `doSentence 11 VAR[10] 276`. Object 276 then asks four questions in a
+# row, each with its own refusal: is the lid open, is there an address, is there
+# a stamp, is there anything inside. All four are the four hundred steps above.
+log posting the manuscript
+wait iface
+verb 1
+point 560
+wait frames 8
+click
+wait frames 150
+expect state 560 8
+verb 11
+wait frames 4
+item 222
+wait frames 8
+click
+wait frames 20
+point 560
+wait frames 8
+click
+wait frames 150
+expect owner 222 14
+expect state 58 8
+hash envelope-posted
+
+log putting the flag up
+wait iface
+wait still 2
+expect room 1
+verb 10
+point 561
+wait frames 8
+click
+wait frames 150
+expect state 561 8
+hash flag-up
+
+# And then leave, which is the part no click expresses. Room 1's *exit* code
+# tests four things -- the envelope in the box, VAR[83], VAR[104] and the flag
+# -- and starts script 105 if all four hold. Walking out of the room is the
+# whole of the postal service.
+log walking out of the room, which is what posts it
+wait iface
+wait still 2
+expect room 1
+move 250,150
+wait frames 4
+click
+wait walk 2
+verb 13
+point 61
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 2
+expect room 10
+hash the-post-goes
+
+# Script 105 is the postal service and it is nearly all waiting. Three quarters
+# of a minute, then a loop that will not advance while the player is standing in
+# room 1 -- which is why the step above is "walk out of the room" and not "click
+# something". Then the envelope leaves the box, the flag goes down, two minutes
+# pass, and script 106 puts Mark Eteer in room 41 with it.
+#
+# What he does with it depends on VAR[82] -- 1 is read, 2 is played -- and then,
+# for a tape, on VAR[157]: 0 is "A blank tape? Is this a joke?", 44 is "it
+# wouldn't even pass for pukey video game music", 50 is the piano on its own and
+# scores VAR[101] = 2, and 70 -- the Green Tentacle's own demo with a piano
+# player on it -- is VAR[101] = 3. Two is not a lesser prize, it is a trap: it
+# is a contract for *you*, and script 110's branch for it is the Green Tentacle
+# saying "Thanks alot! I think I'll Immolate myself!"
+log the demo tape is worth a recording contract
+log waiting for the post, and then for a publisher to read it
+wait frames 1800
+wait frames 1800
+wait var 101 == 3
+expect var 101 3
+hash the-demo-tape-is-signed
+
+# And then another two minutes before object 60 is touchable in the mailbox, on
+# the same "not while you are standing there" loop.
+log waiting for the contract to come back
+wait frames 1800
+wait frames 1800
+wait frames 1800
+wait iface
+
+log out to the mailbox for the contract
+wait iface
+move 8,158
+wait frames 4
+click
+wait walk 2
+verb 1
+point 67
+wait frames 8
+click
+wait frames 150
+verb 13
+point 67
+wait frames 8
+click
+wait room 1
+wait iface
+wait still 2
+expect room 1
+move 8,158
+wait frames 4
+click
+wait walk 2
+move 8,158
+wait frames 4
+click
+wait walk 2
+move 8,158
+wait frames 4
+click
+wait walk 2
+
+# Object 60 has been in the mailbox since the first frame of the game at state 3
+# -- untouchable -- and script 105 is the only thing that clears the bit. Its
+# Give is the whole of the ending: script 110 dispatches on who it is handed to,
+# and two of those branches are the two things still in the way.
+log taking the publishing contract
+wait iface
+wait still 2
+expect room 1
+verb 14
+point 60
+wait frames 8
+click
+wait frames 150
+expect owner 60 2
+hash contract-taken
+
+log up to the Green Tentacle with his recording contract
+wait iface
+move 250,150
+wait frames 4
+click
+wait walk 2
+wait iface
+verb 13
+point 61
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 2
+expect room 10
+wait iface
+verb 13
+point 230
+wait frames 8
+click
+wait room 11
+wait iface
+wait still 2
+expect room 11
+wait iface
+verb 13
+point 182
+wait frames 8
+click
+wait room 13
+wait iface
+wait still 2
+expect room 13
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+wait iface
+verb 13
+point 194
+wait frames 8
+click
+wait room 12
+wait iface
+wait still 2
+expect room 12
+wait iface
+verb 13
+point 457
+wait frames 8
+click
+wait room 38
+wait iface
+wait still 2
+expect room 38
+wait iface
+verb 13
+point 460
+wait frames 8
+click
+wait room 21
+wait iface
+wait still 2
+expect room 21
+wait iface
+verb 13
+point 235
+wait frames 8
+click
+wait room 20
+wait iface
+wait still 2
+expect room 20
+
+# Object 60's Give dispatches on the recipient and this is the branch the other
+# two winning replays never take. Script 110 reads VAR[101]: at 2 -- a contract
+# for the kid rather than for the band -- it is "Thanks alot! I think I'll
+# Immolate myself!"; at 1 -- Wendy's, made out to the meteor -- it is "You're on
+# IT'S side! GRRRR."; and at 3 it is this:
+#
+#     A recording contract for ME?
+#     This is GREAT! We'll call our band: `GT and the Suction Cups.`
+#     And don't forget, I'll protect you no matter what!
+#
+# The contract is consumed either way -- `setOwnerOf VAR[9] 0` happens before
+# the branch -- and what survives is bit 2960, indexed by the ego. That bit is
+# read in exactly one place: script 49, one instruction above the VAR[93] that
+# `win-michael.txt` turns on, deciding whether the Purple Tentacle throws this
+# kid in the dungeon or somebody comes and takes him off him.
+log giving him the contract
+wait iface
+verb 3
+wait frames 4
+item 60
+wait frames 8
+click
+wait frames 20
+point actor 14
+wait frames 8
+click
+wait frames 900
+wait iface
+wait still 2
+expect var 153 1
+expect owner 60 0
+hash green-tentacle-has-a-band
+
+# The contract is spent and the band is formed, and what is left is the door the
+# dungeon's padlocks want a glowing key for. So the last errand in this file is
+# `poolside.txt`'s, done properly: one kid at the valve and one already standing
+# at the top of the ladder, which is the arrangement that file could not make
+# and died for.
+log Razor down to the swimming pool
+wait iface
+verb 13
+point 213
+wait frames 8
+click
+wait room 21
+wait iface
+wait still 2
+expect room 21
+wait iface
+verb 13
+point 465
+wait frames 8
+click
+wait room 38
+wait iface
+wait still 2
+expect room 38
+move 8,150
+wait frames 4
+click
+wait walk 2
+wait iface
+verb 13
+point 229
+wait frames 8
+click
+wait room 12
+wait iface
+wait still 2
+expect room 12
+wait iface
+verb 13
+point 456
+wait frames 8
+click
+wait room 13
+wait iface
+wait still 2
+expect room 13
+move 8,150
+wait frames 4
+click
+wait walk 2
+move 8,150
+wait frames 4
+click
+wait walk 2
+wait iface
+verb 13
+point 193
+wait frames 8
+click
+wait room 11
+wait iface
+wait still 2
+expect room 11
+wait iface
+verb 13
+point 179
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 2
+expect room 10
+wait iface
+verb 13
+point 68
+wait frames 8
+click
+wait room 7
+wait iface
+wait still 2
+expect room 7
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+wait iface
+verb 13
+point 82
+wait frames 8
+click
+wait room 37
+wait iface
+wait still 2
+expect room 37
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+wait iface
+verb 13
+point 98
+wait frames 8
+click
+wait room 36
+wait iface
+wait still 2
+expect room 36
+wait iface
+verb 13
+point 125
+wait frames 8
+click
+wait room 6
+wait iface
+wait still 2
+expect room 6
+hash razor-at-the-pool
+
+log switching to Bernard, who has one thing left to do
+verb 7
+wait frames 20
+verb 22
+wait var 0 == 5
+wait iface
+wait still 5
+expect room 5
+
+# Dr Fred plays the arcade machines in room 18 every 7,200 jiffies -- script 101
+# -- and it is a cutscene that begins two instructions before it loads the room,
+# so a `wait iface` immediately in front of a click can be satisfied and then
+# overtaken. This settles first and checks again, which moves the whole leg
+# clear of it.
+wait frames 600
+wait iface
+wait still 5
+expect room 5
+
+log Bernard walks out to the water valve
+move 8,150
+wait frames 4
+click
+wait walk 5
+move 8,150
+wait frames 4
+click
+wait walk 5
+wait iface
+verb 13
+point 135
+wait frames 8
+click
+wait room 3
+wait iface
+wait still 5
+expect room 3
+move 8,150
+wait frames 4
+click
+wait walk 5
+move 8,150
+wait frames 4
+click
+wait walk 5
+move 8,150
+wait frames 4
+click
+wait walk 5
+wait iface
+verb 13
+point 71
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 5
+expect room 10
+move 8,158
+wait frames 4
+click
+wait walk 5
+move 8,158
+wait frames 4
+click
+wait walk 5
+wait iface
+verb 1
+point 67
+wait frames 8
+click
+wait frames 150
+verb 13
+point 67
+wait frames 8
+click
+wait room 1
+wait iface
+wait still 5
+expect room 1
+move 8,150
+wait frames 4
+click
+wait walk 5
+move 8,150
+wait frames 4
+click
+wait walk 5
+move 8,150
+wait frames 4
+click
+wait walk 5
+wait iface
+verb 13
+point 53
+wait frames 8
+click
+wait room 29
+wait iface
+wait still 5
+expect room 29
+
+log turning the water valve
+move 250,150
+wait frames 4
+click
+wait walk 5
+move 250,150
+wait frames 4
+click
+wait walk 5
+verb 4
+point 66
+wait frames 8
+click
+wait frames 150
+expect state 66 8
+
+log Dr Fred notices, and then the Purple Tentacle
+wait iface
+wait frames 100
+expect room 29
+expect state 139 8
+wait room 8
+wait iface
+wait still 5
+expect room 29
+hash pool-drained
+
+log switching to Razor at the top of the ladder
+verb 7
+wait frames 20
+verb 21
+wait var 0 == 2
+wait iface
+wait still 2
+expect room 6
+wait iface
+verb 13
+point 172
+wait frames 8
+click
+wait room 2
+wait iface
+wait still 2
+expect room 2
+
+log taking the glowing key
+wait iface
+verb 14
+point 141
+wait frames 8
+click
+wait frames 150
+expect owner 141 2
+hash glowing-key
+
+log and straight back up
+wait iface
+verb 13
+point 171
+wait frames 8
+click
+wait room 6
+wait iface
+wait still 2
+expect room 6
+
+log switching back to Bernard to refill the pool
+verb 7
+wait frames 20
+verb 22
+wait var 0 == 5
+wait iface
+wait still 5
+expect room 29
+verb 5
+point 66
+wait frames 8
+click
+wait frames 150
+expect state 66 0
+expect state 139 0
+expect owner 141 2
+hash meltdown-stopped
+
+log switching to Razor and bringing her back up to Edna's floor
+verb 7
+wait frames 20
+verb 21
+wait var 0 == 2
+wait iface
+wait still 2
+expect room 6
+wait iface
+verb 13
+point 137
+wait frames 8
+click
+wait room 36
+wait iface
+wait still 2
+expect room 36
+move 8,150
+wait frames 4
+click
+wait walk 2
+wait iface
+verb 13
+point 124
+wait frames 8
+click
+wait room 37
+wait iface
+wait still 2
+expect room 37
+move 8,150
+wait frames 4
+click
+wait walk 2
+move 8,150
+wait frames 4
+click
+wait walk 2
+wait iface
+verb 13
+point 95
+wait frames 8
+click
+wait room 7
+wait iface
+wait still 2
+expect room 7
+move 8,150
+wait frames 4
+click
+wait walk 2
+move 8,150
+wait frames 4
+click
+wait walk 2
+wait iface
+verb 13
+point 81
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 2
+expect room 10
+verb 13
+point 230
+wait frames 8
+click
+wait room 11
+wait iface
+wait still 2
+expect room 11
+verb 13
+point 182
+wait frames 8
+click
+wait room 13
+wait iface
+wait still 2
+expect room 13
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+verb 13
+point 194
+wait frames 8
+click
+wait room 12
+wait iface
+wait still 2
+expect room 12
+verb 13
+point 457
+wait frames 8
+click
+wait room 38
+wait iface
+wait still 2
+expect room 38
+hash razor-waiting-upstairs
+
+# The card key is inside the hamster's cage and object 104's Get asks where
+# actor 11 is, so being his friend makes no difference: he has to be out of the
+# room. Bernard has nothing left to do and taking the hamster while Ed watches
+# is script 116's angry branch, which puts Bernard in the dungeon and Ed on the
+# walk there and back -- twenty-five seconds in which his room is empty.
+log switching to Bernard for the last thing he is good for
+verb 7
+wait frames 20
+verb 22
+wait var 0 == 5
+wait iface
+wait still 5
+expect room 29
+move 8,150
+wait frames 4
+click
+wait walk 5
+move 8,150
+wait frames 4
+click
+wait walk 5
+wait iface
+verb 13
+point 234
+wait frames 8
+click
+wait room 1
+wait iface
+wait still 5
+expect room 1
+move 250,150
+wait frames 4
+click
+wait walk 5
+wait iface
+verb 1
+point 61
+wait frames 8
+click
+wait frames 150
+verb 13
+point 61
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 5
+expect room 10
+verb 13
+point 230
+wait frames 8
+click
+wait room 11
+wait iface
+wait still 5
+expect room 11
+verb 13
+point 182
+wait frames 8
+click
+wait room 13
+wait iface
+wait still 5
+expect room 13
+move 250,150
+wait frames 4
+click
+wait walk 5
+move 250,150
+wait frames 4
+click
+wait walk 5
+verb 13
+point 194
+wait frames 8
+click
+wait room 12
+wait iface
+wait still 5
+expect room 12
+verb 13
+point 457
+wait frames 8
+click
+wait room 38
+wait iface
+wait still 5
+expect room 38
+move 250,150
+wait frames 4
+click
+wait walk 5
+move 250,150
+wait frames 4
+click
+wait walk 5
+verb 1
+point 462
+wait frames 8
+click
+wait frames 150
+verb 13
+point 462
+wait frames 8
+click
+wait room 26
+wait iface
+wait still 5
+expect room 26
+
+log Bernard takes the hamster
+verb 14
+point 34
+wait frames 8
+click
+wait room 4
+wait iface
+wait still 5
+expect room 4
+hash bernard-in-the-dungeon
+
+log switching back to Razor for the card key
+verb 7
+wait frames 20
+verb 21
+wait var 0 == 2
+wait iface
+wait still 2
+expect room 38
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+verb 13
+point 462
+wait frames 8
+click
+wait room 26
+wait iface
+wait still 2
+expect room 26
+verb 14
+point 34
+wait frames 8
+click
+wait frames 100
+expect owner 34 2
+verb 14
+point 104
+wait frames 8
+click
+wait frames 100
+expect owner 104 2
+hash card-key-taken
+
+log and into Edna's room on purpose
+verb 13
+point 39
+wait frames 8
+click
+wait room 38
+wait iface
+wait still 2
+expect room 38
+move 8,150
+wait frames 4
+click
+wait walk 2
+verb 1
+point 461
+wait frames 8
+click
+wait frames 20
+verb 13
+point 461
+wait frames 8
+click
+wait room 4
+wait iface
+wait still 2
+expect room 4
+expect var 0 2
+expect owner 141 2
+expect owner 104 2
+hash razor-in-the-dungeon
+
+log the glowing key on the two padlocks
+move 8,150
+wait frames 4
+click
+wait walk 2
+move 8,150
+wait frames 4
+click
+wait walk 2
+move 8,150
+wait frames 4
+click
+wait walk 2
+wait iface
+verb 11
+wait frames 4
+item 141
+wait frames 8
+click
+wait frames 20
+point 161
+wait frames 8
+click
+wait frames 150
+expect state 161 8
+wait iface
+verb 11
+wait frames 4
+item 141
+wait frames 8
+click
+wait frames 20
+point 162
+wait frames 8
+click
+wait frames 150
+expect state 162 8
+
+log opening the outer door
+wait iface
+verb 1
+point 160
+wait frames 8
+click
+wait frames 150
+expect state 160 8
+
+log the inner door, on the combination nobody sets
+expect var 59 0
+expect var 60 0
+expect var 61 0
+expect var 62 0
+wait iface
+verb 1
+point 163
+wait frames 8
+click
+wait room 43
+wait frames 30
+point 300
+wait frames 8
+click
+wait frames 30
+point 300
+wait frames 8
+click
+wait frames 30
+point 300
+wait frames 8
+click
+wait frames 30
+point 300
+wait frames 8
+click
+wait frames 100
+expect room 4
+expect state 163 8
+hash the-laboratory-is-open
+
+log through the inner door
+wait iface
+verb 13
+point 163
+wait frames 8
+click
+wait room 31
+wait iface
+wait still 2
+expect room 31
+hash room-31
+
+# And the fourth way past the Purple Tentacle, which is to walk straight into
+# him. Script 117 reads the ego's x once a frame and hands to script 49 the
+# moment it passes 15; script 49 asks who owns the badge, who owns the contract,
+# then reads bit 2960 -- the one the Green Tentacle set when he got his
+# recording contract -- and starts script 115 instead of the dungeon.
+#
+# All three winning replays arrive at the same `VAR[151] = 1` and none of them
+# by the same script: 157 for `win-bernard.txt`'s police badge, 99 for
+# `win-michael.txt`'s Weird Ed, 115 here. Four kids, four scripts, one variable.
+log walking into the Purple Tentacle
+move 250,150
+wait frames 4
+click
+wait frames 20
+
+log and the Green Tentacle keeps his promise
+wait var 151 == 1
+wait iface
+wait still 2
+expect room 31
+expect var 151 1
+hash green-tentacle-saves-the-day
+
+log into the big laboratory
+wait iface
+verb 1
+point 168
+wait frames 8
+click
+wait frames 150
+wait iface
+verb 13
+point 168
+wait frames 8
+click
+wait room 30
+wait iface
+wait still 2
+expect room 30
+hash room-30
+
+log across the laboratory for the radiation suit
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+wait iface
+verb 1
+point 170
+wait frames 8
+click
+wait frames 150
+expect state 170 8
+wait iface
+verb 11
+point 269
+wait frames 8
+click
+wait frames 150
+expect var 175 1
+hash radiation-suit-on
+
+log the card key in the slot
+wait iface
+verb 11
+wait frames 4
+item 104
+wait frames 8
+click
+wait frames 20
+point 415
+wait frames 8
+click
+wait frames 150
+expect state 255 8
+wait iface
+verb 13
+point 255
+wait frames 8
+click
+wait room 51
+wait iface
+wait still 2
+expect room 51
+hash room-51
+
+log turning off the Zom-B-matic
+wait iface
+verb 5
+point 176
+wait frames 8
+click
+wait frames 150
+expect state 176 8
+wait room 30
+wait frames 600
+wait var 108 == 2
+hash dr-fred-is-awake
+
+log back to the meteor
+wait iface
+wait room 51
+wait iface
+wait still 2
+expect room 51
+wait iface
+verb 14
+point 45
+wait frames 8
+click
+wait frames 150
+expect owner 45 2
+expect var 162 1
+hash meteor-taken
+
+log out through the back of the laboratory into the garage
+wait iface
+verb 1
+point 177
+wait frames 8
+click
+wait frames 150
+wait iface
+verb 13
+point 177
+wait frames 8
+click
+wait room 16
+wait iface
+wait still 2
+expect room 16
+hash room-16
+
+log opening the garage door from the inside
+wait iface
+verb 1
+point 146
+wait frames 8
+click
+wait frames 150
+expect state 146 2
+
+
+log to the car
+move 250,150
+wait frames 4
+click
+wait walk 2
+
+# The meteor stays in the ego's pocket. Object 340's Use tests its second object
+# against the yellow key and nothing else; `ifStateIntrinsicOff 268` decides
+# only whether the countdown is stopped on the way past, and script 130 runs
+# either way. VAR[162] is 1 here rather than 2, so at 009B script 130 stops
+# instead of running the credits -- and the last thing it does before that is
+# move everybody standing in this room to room 52.
+log starting the car with nothing in it
+move 140,210
+wait frames 8
+click
+wait frames 20
+verb 11
+wait frames 4
+item 215
+wait frames 8
+click
+wait frames 20
+move 144,132
+wait frames 8
+click
+wait frames 400
+expect var 152 1
+hash the-rocket-launches-empty
+
+log which leaves the meteor standing in room 52
+expect room 52
+expect owner 45 2
+hash room-52
+
+log and out through the side of the gate script 147 forgot
+verb 13
+point 108
+wait frames 8
+click
+wait room 6
+expect room 6
+hash out-of-the-endgame
+
+log the meteor back indoors, which is not where it goes
+verb 13
+point 137
+wait frames 4
+click
+wait room 36
+expect room 36
+verb 13
+point 124
+wait frames 4
+click
+wait room 37
+expect room 37
+move 8,150
+wait frames 4
+click
+wait walk 2
+move 8,150
+wait frames 4
+click
+wait walk 2
+verb 13
+point 95
+wait frames 4
+click
+wait room 7
+expect room 7
+move 8,150
+wait frames 4
+click
+wait walk 2
+move 8,150
+wait frames 4
+click
+wait walk 2
+verb 13
+point 81
+wait frames 4
+click
+wait room 10
+expect room 10
+
+# ---------------------------------------------------------------------------
+# From here the meteor goes upstairs instead of into the boot of a car.
+# ---------------------------------------------------------------------------
+
+log up to the landing
+verb 13
+point 230
+wait frames 4
+click
+wait room 11
+expect room 11
+
+log through the steel security door
+verb 13
+point 182
+wait frames 4
+click
+wait room 13
+expect room 13
+
+log along the hallway and up the tentacle's stairs
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+verb 13
+point 194
+wait frames 4
+click
+wait room 12
+expect room 12
+verb 13
+point 457
+wait frames 4
+click
+wait room 38
+expect room 38
+
+log along room 38 to the far door
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+verb 1
+point 464
+wait frames 4
+click
+wait frames 30
+verb 13
+point 464
+wait frames 4
+click
+wait room 27
+expect room 27
+hash the-meteor-reaches-the-plant
+
+# Room 27's entry code is `putActorInRoom 19 27` with no condition on it, so
+# the plant is an actor standing here whatever size it is -- and the block in
+# script 2 never reads VAR[174]. This file has not watered it, fed it a Pepsi
+# or grown it, and that turns out not to matter.
+# Nine things by now, and the meteor is the last of them. The arrows are side
+# by side on the first inventory row and each click moves the window by two
+# without producing an object.
+log scrolling back up to the meteor
+move 132,210
+wait frames 4
+click
+wait frames 20
+
+log giving the meteor to the plant
+verb 3
+wait frames 4
+item 45
+wait frames 4
+click
+wait frames 20
+point actor 19
+wait frames 4
+click
+wait frames 30
+expect var 193 0
+hash the-meteor-is-eaten
+
+# Script 63 is the same credits every other winning replay reaches, and room 33
+# is where it runs them. Getting here is the only thing in this game that
+# prints "G-U-L-P !!!".
+log and the credits, by a road no walkthrough describes
+wait room 33
+expect room 33
+hash the-game-is-won

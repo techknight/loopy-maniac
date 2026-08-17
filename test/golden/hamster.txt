@@ -7,4 +7,11 @@ tentacle-fed CECFA385
 tentacle-watered 8EB0D63D
 room-23 FB12C2BF
 past-the-tentacle AEB8B293
-the-doorbell-rings 3A2BCAE8
+the-doorbell-rings 428189A3
+the-package-is-ours 69919AD8
+hamster-taken B1A6261D
+hamster-loaded 8B132C9B
+the-deed-is-done 35B55CF7
+exploded-hamster-in-hand 298E43F0
+hamster-tombstone B3D52EE1
+bernard-carries-on 26C9A789

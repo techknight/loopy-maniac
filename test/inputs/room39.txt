@@ -685,51 +685,184 @@ click
 wait frames 600
 hash wendy-is-strong
 
-# Ed cannot be beaten to his package under real game time -- his pickup is
-# near-instant -- so the parcel plan is dead. What the parcel bought was
-# script 92, safe hallways; his friendship buys the same thing, and the
-# hamster buys his friendship. His third hunger sweep is due shortly, and
-# this room is two doors from his: wait for him to head down for cheese,
-# lift the hamster while the room is empty, and hand it back when he is
-# home. He still guards the cage -- the theft has to happen while he is
-# out -- but a friend can stand in any hallway in the house.
-# Ed's hunger is a one-shot -- the fridge only ever arms him once -- so
-# his room is emptied the way Geluf's walkthrough does it: somebody
-# touches the hamster cage with him watching, and script 116 has Ed march
-# them to the dungeon personally. Bernard volunteers: Dave is already down
-# there to work the loose brick for him afterwards, and the walk up is
-# safe -- the sweep is spent and the doorbell has not rung.
-log Bernard walks up to be caught
-verb 7
-wait frames 20
-verb 22
-wait var 0 == 5
+# The parcel play, probe-proven 2026-08-17. Script 111 armed at the
+# first room-12 stairs click and matured long ago; its gate is blocked
+# whenever the ego stands in rooms 1 or 26 and fires within 300 jiffies
+# once she does not. So: walk down, open the front door, stand in the hall,
+# and let the bell ring on cue.
+log down through the house to the front door
 wait iface
-wait still 5
+verb 13
+point 109
+wait frames 8
+click
+wait room 38
+wait iface
+wait still 6
 move 8,150
 wait frames 4
 click
-wait walk 5
+wait walk 6
 move 8,150
 wait frames 4
 click
-wait walk 5
+wait walk 6
+wait iface
+verb 13
+point 229
+wait frames 8
+click
+wait room 12
+wait iface
+wait still 6
+wait iface
+verb 1
+point 456
+wait frames 8
+click
+wait frames 100
+wait iface
+verb 13
+point 456
+wait frames 8
+click
+wait room 13
+wait iface
+wait still 6
+move 8,150
+wait frames 4
+click
+wait walk 6
+move 8,150
+wait frames 4
+click
+wait walk 6
+wait iface
+verb 1
+point 193
+wait frames 8
+click
+wait frames 100
+wait iface
+verb 13
+point 193
+wait frames 8
+click
+wait room 11
+wait iface
+wait still 6
+wait iface
+verb 13
+point 179
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 6
+move 8,158
+wait frames 4
+click
+wait walk 6
+move 8,158
+wait frames 4
+click
+wait walk 6
+wait iface
+verb 1
+point 67
+wait frames 8
+click
+wait frames 100
+
+log standing by the open door for the mailman
+wait var 143 == 1
+hash the-doorbell-rings
+
+log out to the parcel
+verb 13
+point 67
+wait frames 4
+click
+wait room 1
+move 48,130
+wait frames 4
+click
+wait walk 6
+# Ride out the whole doorbell announce -- its prints straddle two
+# iface dips -- and land in the 1500-jiffy hop window behind it.
+wait iface
+wait frames 150
+wait iface
+
+log the stamps come off first
+verb 14
+point 57
+wait frames 8
+click
+wait frames 60
+expect owner 165 6
+
+log and the parcel itself
+verb 14
+point 57
+wait frames 8
+click
+wait frames 60
+expect owner 57 6
+hash parcel-in-hand
+
+log back in before Ed's walk arrives
+verb 13
+point 61
+wait frames 4
+click
+wait room 10
+verb 13
+point 68
+wait frames 4
+click
+wait room 7
+move 250,150
+wait frames 4
+click
+wait walk 6
+move 250,150
+wait frames 4
+click
+wait walk 6
+verb 13
+point 82
+wait frames 4
+click
+wait room 37
+wait iface
+wait still 6
+expect room 37
+
+log waiting out his fruitless trip
+wait frames 1500
+
+log up to his room to hand it over
 wait iface
 verb 13
 point 95
 wait frames 8
 click
 wait room 7
+move 8,150
+wait frames 4
+click
+wait walk 6
+move 8,150
+wait frames 4
+click
+wait walk 6
 wait iface
-wait still 5
-move 8,150
-wait frames 4
+verb 1
+point 81
+wait frames 8
 click
-wait walk 5
-move 8,150
-wait frames 4
-click
-wait walk 5
+wait frames 100
 wait iface
 verb 13
 point 81
@@ -737,7 +870,7 @@ wait frames 8
 click
 wait room 10
 wait iface
-wait still 5
+wait still 6
 wait iface
 verb 13
 point 230
@@ -745,7 +878,7 @@ wait frames 8
 click
 wait room 11
 wait iface
-wait still 5
+wait still 6
 wait iface
 verb 1
 point 182
@@ -759,15 +892,15 @@ wait frames 8
 click
 wait room 13
 wait iface
-wait still 5
+wait still 6
 move 250,150
 wait frames 4
 click
-wait walk 5
+wait walk 6
 move 250,150
 wait frames 4
 click
-wait walk 5
+wait walk 6
 wait iface
 verb 13
 point 194
@@ -775,7 +908,7 @@ wait frames 8
 click
 wait room 12
 wait iface
-wait still 5
+wait still 6
 wait iface
 verb 13
 point 457
@@ -783,15 +916,15 @@ wait frames 8
 click
 wait room 38
 wait iface
-wait still 5
+wait still 6
 move 250,150
 wait frames 4
 click
-wait walk 5
+wait walk 6
 move 250,150
 wait frames 4
 click
-wait walk 5
+wait walk 6
 wait iface
 verb 1
 point 462
@@ -804,70 +937,26 @@ point 462
 wait frames 8
 click
 wait room 26
-wait iface
-wait still 5
-expect room 26
-
-log and touches the cage with Ed watching
-verb 14
-point 34
-wait frames 8
-click
-wait room 4
-wait iface
-wait still 5
-expect room 4
-
-log the runner lifts the hamster while Ed escorts him
-verb 7
-wait frames 8
-verb 21
-wait var 0 == 6
-verb 13
-point 109
-wait frames 4
-click
-wait room 38
-move 250,150
-wait frames 4
-click
-wait walk 6
-move 250,150
-wait frames 4
-click
-wait walk 6
-verb 13
-point 462
-wait frames 4
-click
-wait room 26
-verb 14
-point 34
-wait frames 8
-click
-wait frames 100
-expect owner 34 6
-hash hamster-lifted
-
-# No retreat: he catches kids anywhere on his own corridor, so the
-# thief stays put, builds the sentence, and pays him the moment he
-# walks back in -- the same give-on-arrival win-bernard.txt proves.
-log and pays for it the moment Ed walks back in
 verb 3
+wait frames 2
+item 57
 wait frames 4
-item 34
-wait frames 8
 click
-wait frames 250
+wait frames 60
 point actor 11
 wait frames 8
 click
-wait frames 150
-hash ed-befriended
+wait frames 400
+expect var 92 1
+hash package-delivered
+
+# Script 96 now walks Ed and the runner up to his room together for the
+# find-my-plans speech; ride it out, then back to the weights room where
+# the Ed dance below expects her.
+log letting his thank-you speech finish
 wait iface
 wait frames 600
 wait iface
-log leaving his room -- a friend in the corridor, an intruder inside it
 verb 13
 point 39
 wait frames 8
@@ -891,111 +980,19 @@ wait still 6
 expect room 25
 
 
-# The dungeon doors open for three seconds a push, the pusher is refused,
-# and the escapee has to be standing at the door already -- the same dance
-# dungeon.txt proves, with Dave on the brick.
-log springing Bernard with the loose brick
-verb 7
-wait frames 20
-verb 22
-wait var 0 == 5
-wait iface
-wait still 5
-expect room 4
-verb 13
-point 159
-wait frames 8
-click
-wait frames 100
-wait iface
-verb 7
-wait frames 20
-verb 20
-wait var 0 == 3
-wait iface
-wait frames 10
-move 8,150
-wait frames 4
-click
-wait walk 3
-verb 9
-point 453
-wait frames 8
-click
-wait frames 8
-verb 7
-wait frames 8
-verb 22
-wait var 0 == 5
-verb 13
-point 159
-wait frames 4
-click
-wait room 8
-wait iface
-wait still 5
-expect room 8
-
-log Bernard back up and into the dining room
-move 250,150
-wait frames 4
-click
-wait walk 5
-move 250,150
-wait frames 4
-click
-wait walk 5
-verb 13
-point 154
-wait frames 8
-click
-wait room 10
-wait iface
-wait still 5
-move 8,150
-wait frames 4
-click
-wait walk 5
-move 8,150
-wait frames 4
-click
-wait walk 5
-wait iface
-verb 13
-point 68
-wait frames 8
-click
-wait room 7
-wait iface
-wait still 5
-move 250,150
-wait frames 4
-click
-wait walk 5
-move 250,150
-wait frames 4
-click
-wait walk 5
-wait iface
-verb 13
-point 82
-wait frames 8
-click
-wait room 37
-wait iface
-wait still 5
-expect room 37
-
-log and back to the runner in the weights room
-verb 7
-wait frames 20
-verb 21
-wait var 0 == 6
-wait iface
-expect room 25
-wait iface
-wait frames 400
-wait iface
+# Ed cannot be beaten to his package under real game time -- his pickup is
+# near-instant -- so the parcel plan is dead. What the parcel bought was
+# script 92, safe hallways; his friendship buys the same thing, and the
+# hamster buys his friendship. His third hunger sweep is due shortly, and
+# this room is two doors from his: wait for him to head down for cheese,
+# lift the hamster while the room is empty, and hand it back when he is
+# home. He still guards the cage -- the theft has to happen while he is
+# out -- but a friend can stand in any hallway in the house.
+# The old hamster dance stood here -- sacrifice, theft, gift -- as the
+# house pacifier. The parcel above does the same job through the
+# game's own script 92, and with VAR[92] set the cage-catch that the
+# sacrifice depended on only says "Hello." The dance is retired; the
+# hamster stays in its cage.
 
 
 
@@ -2047,6 +2044,145 @@ hash envelope-out-of-the-oven
 # outdoors, and the delivery check -- which refuses to fire while the player is
 # standing in room 1 -- is satisfied down there. Getting in needs the strength
 # bit out of the Hunk-O-Matic, which Wendy has been carrying since room 25.
+# The old batteries in the refrigerator are a sixty-second fuse that room 15
+# zeroes on sight; the new ones in the drained pool have no timer at all.
+# Bernard walks out back and waits at the top of the ladder while Wendy,
+# already headed for the grating, works the water valve below the yard.
+log switching to Bernard for the battery run
+verb 7
+wait frames 20
+verb 22
+wait var 0 == 5
+wait iface
+wait still 5
+expect room 5
+log Bernard down and across to the kitchen
+wait iface
+move 8,150
+wait frames 4
+click
+wait walk 5
+move 8,150
+wait frames 4
+click
+wait walk 5
+wait iface
+verb 13
+point 135
+wait frames 8
+click
+wait room 3
+wait iface
+wait still 5
+expect room 3
+move 8,150
+wait frames 4
+click
+wait walk 5
+move 8,150
+wait frames 4
+click
+wait walk 5
+wait iface
+verb 13
+point 71
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 5
+expect room 10
+move 8,150
+wait frames 4
+click
+wait walk 5
+move 8,150
+wait frames 4
+click
+wait walk 5
+wait iface
+verb 13
+point 68
+wait frames 8
+click
+wait room 7
+wait iface
+wait still 5
+expect room 7
+log picking up the flashlight on the way
+wait iface
+verb 14
+point 84
+wait frames 8
+click
+wait frames 150
+expect owner 84 5
+log through the dining room and pantry to the pool
+move 250,150
+wait frames 4
+click
+wait walk 5
+move 250,150
+wait frames 4
+click
+wait walk 5
+wait iface
+verb 1
+point 82
+wait frames 8
+click
+wait frames 200
+wait iface
+verb 13
+point 82
+wait frames 8
+click
+wait room 37
+wait iface
+wait still 5
+expect room 37
+move 250,150
+wait frames 4
+click
+wait walk 5
+move 250,150
+wait frames 4
+click
+wait walk 5
+wait iface
+verb 1
+point 98
+wait frames 8
+click
+wait frames 200
+wait iface
+verb 13
+point 98
+wait frames 8
+click
+wait room 36
+wait iface
+wait still 5
+expect room 36
+wait iface
+verb 13
+point 125
+wait frames 8
+click
+wait room 6
+wait iface
+wait still 5
+expect room 6
+hash bernard-at-the-pool
+log and back to Wendy in the kitchen
+verb 7
+wait frames 20
+verb 21
+wait var 0 == 6
+wait iface
+wait still 6
+expect room 7
+
 log out to the front yard while there is time
 wait iface
 verb 13
@@ -2112,6 +2248,127 @@ wait room 29
 wait iface
 wait still 6
 expect room 29
+
+
+log turning the water valve
+move 250,150
+wait frames 4
+click
+wait walk 6
+move 250,150
+wait frames 4
+click
+wait walk 6
+wait iface
+verb 4
+point 66
+wait frames 8
+click
+wait frames 400
+expect state 66 8
+
+log Dr Fred notices, in room 31
+wait iface
+wait frames 200
+wait room 29
+wait iface
+expect room 29
+expect state 139 8
+hash pool-drained
+
+log and the Purple Tentacle goes to look at the reactor
+wait room 8
+wait iface
+wait still 6
+expect room 29
+hash reactor-checked
+
+log switching to Bernard at the top of the ladder
+verb 7
+wait frames 30
+verb 22
+wait var 0 == 5
+wait iface
+wait still 5
+expect room 6
+
+log down the ladder into the empty pool
+wait iface
+verb 13
+point 172
+wait frames 8
+click
+wait room 2
+wait iface
+wait still 5
+expect room 2
+
+# The new batteries come sealed inside the radio: Get on the radio carries
+# them along at owner 14, and Open on the carried radio shakes them out.
+log taking the radio, batteries and all
+wait iface
+verb 14
+point 142
+wait frames 8
+click
+wait frames 400
+expect owner 167 14
+
+log opening it for the batteries
+wait iface
+verb 1
+wait frames 4
+item 142
+wait frames 8
+click
+wait frames 150
+expect owner 167 5
+
+log and into the flashlight, which no timer will ever drain
+wait iface
+verb 11
+wait frames 4
+item 167
+wait frames 8
+click
+wait frames 20
+item 84
+wait frames 8
+click
+wait frames 150
+expect var 50 2
+expect owner 167 0
+hash flashlight-assembled
+
+log and straight back up the ladder
+wait iface
+verb 13
+point 171
+wait frames 8
+click
+wait room 6
+wait iface
+wait still 5
+expect room 6
+
+log switching back to Wendy to refill the pool
+verb 7
+wait frames 30
+verb 21
+wait var 0 == 6
+wait iface
+wait still 6
+expect room 29
+
+log turning the valve off again
+verb 5
+point 66
+wait frames 8
+click
+wait frames 400
+expect state 66 0
+expect state 139 0
+hash meltdown-stopped
 
 # `wait var` and not `wait frames` first, which is the difference between this
 # working and not: a fixed wait that overshoots the doorbell hands Weird Ed the
@@ -2270,122 +2527,50 @@ wait frames 150
 # to the basement, because Bernard is the one who has to reach the wires.
 # ---------------------------------------------------------------------------
 
-log switching to Bernard, who is still at the telephone
-wait iface
+# Bernard has carried the assembled flashlight since the pool; all that is
+# left is the walk in from the back yard.
+log Bernard in from the pool to the entry hall
 verb 7
-wait frames 30
+wait frames 20
 verb 22
 wait var 0 == 5
 wait iface
 wait still 5
-expect room 5
-
-log Bernard out through the living room
-move 8,150
-wait frames 4
-click
-wait walk 5
-move 8,150
-wait frames 4
-click
-wait walk 5
+expect room 6
 wait iface
 verb 13
-point 135
+point 137
 wait frames 8
 click
-wait room 3
+wait room 36
 wait iface
 wait still 5
-expect room 3
-move 8,150
-wait frames 4
-click
-wait walk 5
-move 8,150
-wait frames 4
-click
-wait walk 5
-wait iface
+expect room 36
 verb 13
-point 71
+point 124
 wait frames 8
 click
-wait room 10
+wait room 37
 wait iface
 wait still 5
-expect room 10
-
-# The living room door is at room x 448 and the kitchen door at 104, which is
-# the whole width of the hall. `move 8,158` rather than `8,150`, because the
-# front door is down there too and one hop too many walks straight out of it.
-log and into the kitchen for the flashlight
-move 8,158
+expect room 37
+move 8,150
 wait frames 4
 click
 wait walk 5
-move 8,158
+move 8,150
 wait frames 4
 click
 wait walk 5
 wait iface
 verb 13
-point 68
+point 95
 wait frames 8
 click
 wait room 7
 wait iface
 wait still 5
 expect room 7
-wait iface
-verb 14
-point 84
-wait frames 8
-click
-wait frames 150
-expect owner 84 5
-
-log across to the refrigerator for the batteries
-move 250,150
-wait frames 4
-click
-wait walk 5
-move 250,150
-wait frames 4
-click
-wait walk 5
-wait frames 100
-wait iface
-verb 1
-point 89
-wait frames 8
-click
-wait frames 150
-wait iface
-verb 14
-point 133
-wait frames 8
-click
-wait frames 150
-expect owner 133 5
-
-log putting the batteries in
-wait iface
-verb 11
-wait frames 4
-item 133
-wait frames 8
-click
-wait frames 20
-item 84
-wait frames 8
-click
-wait frames 150
-expect var 50 1
-expect owner 133 0
-hash flashlight-assembled
-
-log back to the entry hall
 move 8,150
 wait frames 4
 click
@@ -2404,10 +2589,6 @@ wait iface
 wait still 5
 expect room 10
 
-# The same trick the dungeon and the loose brick are built on: script 149 opens
-# door 69 and then watches the pusher's own x and y, shutting it again the
-# moment either changes. Switching the ego does not move him, so Bernard can
-# hold this open from here while Wendy walks six rooms.
 log Bernard leans on the gargoyle
 move 250,150
 wait frames 4
@@ -2761,8 +2942,161 @@ wait iface
 wait frames 20
 hash breakers-off
 
-# Truncated here under real NES game time (2026-08-17). The finale
-# raced the old batteries' life timer, and that timer now runs four
-# times faster than the walk it was racing -- the same wall arcade.txt
-# ends against. Deferred with it.
-log ends here: room 15 is reached and dark, the wire finale deferred
+log switching to Bernard, in the dark now
+wait iface
+verb 7
+wait frames 20
+verb 22
+wait var 0 == 5
+wait iface
+expect room 15
+expect var 12 0
+
+# Script 150 zeroes the batteries the moment the flashlight's owner is standing
+# in room 15, so it cannot be lit in advance and carried in. These two
+# sentences are written tight for that and not for brevity.
+log the flashlight on, and the tools on the wires before the batteries notice
+verb 4
+wait frames 3
+item 84
+wait frames 3
+click
+wait frames 20
+expect var 156 1
+verb 11
+wait frames 3
+item 152
+wait frames 3
+click
+wait frames 3
+point 225
+wait frames 3
+click
+wait frames 100
+expect state 225 8
+hash wires-fixed
+
+log switching to Wendy to put the power back
+wait iface
+verb 7
+wait frames 20
+verb 21
+wait var 0 == 6
+wait iface
+expect room 8
+
+log the breakers on again
+wait iface
+verb 4
+point 157
+wait frames 8
+click
+wait frames 40
+
+log and straight back up the stairs, before the reactor is checked
+move 250,150
+wait frames 2
+click
+wait walk 6
+move 250,150
+wait frames 2
+click
+wait frames 30
+verb 13
+point 154
+wait frames 4
+click
+wait room 10
+wait iface
+wait still 6
+expect room 10
+hash power-restored
+
+log the Purple Tentacle checks the reactor and finds nobody
+wait frames 2000
+wait iface
+
+log and Dr Fred goes to play Meteor Mess
+wait frames 5000
+wait frames 5000
+wait iface
+
+# 3301, out of a four-way roll: which one
+# comes up is a fact about the frame `getRandomNr` lands on and moves whenever
+# anything before it moves, exactly as the telephone number does. Both numbers
+# moved when message paging landed, for that reason and no other. What both
+# files assert is that it is no longer 0000.
+log the combination he rolled
+expect var 59 3
+expect var 60 3
+expect var 61 0
+expect var 62 1
+expect state 250 8
+hash combination-rolled
+
+log Wendy up to the arcade
+wait iface
+verb 13
+point 230
+wait frames 8
+click
+wait room 11
+wait iface
+wait still 6
+expect room 11
+wait iface
+verb 13
+point 182
+wait frames 8
+click
+wait room 13
+wait iface
+wait still 6
+expect room 13
+move 250,150
+wait frames 4
+click
+wait walk 6
+wait iface
+verb 1
+point 196
+wait frames 8
+click
+wait frames 400
+wait iface
+verb 13
+point 196
+wait frames 8
+click
+wait room 18
+wait iface
+wait still 6
+expect room 18
+hash in-the-arcade
+
+# Object 442's Use wants the quarter as its second object and the wires already
+# fixed. It spends the quarter into the machine, drops one into coin return 246
+# for next time, lights object 206, and hands to script 27 -- which checks the
+# power is on and then loads room 39 for 300 jiffies, with whichever of objects
+# 248 to 251 script 102 lit still showing.
+log the quarter in the Meteor Mess machine
+wait iface
+verb 11
+wait frames 4
+item 221
+wait frames 8
+click
+wait frames 20
+point 442
+wait frames 8
+click
+wait room 39
+expect room 39
+hash room-39
+
+log and back out again
+wait frames 400
+wait iface
+expect room 18
+expect owner 221 14
+hash back-in-room-18

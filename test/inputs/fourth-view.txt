@@ -857,11 +857,1194 @@ wait frames 200
 expect owner 211 2
 hash dime-211-taken
 
-# Truncated here under real NES game time (2026-08-17). Everything past
-# this point needed Weird Ed's piggy-bank dime, and his room can no
-# longer be robbed on any schedule a replay can hold: the doorbell
-# rings at the first outdoor step and his fetch is script-instant, his
-# hunger sweep is a one-shot spent at the fridge, and the escort window
-# behind a deliberate catch closes before "I can't reach it" resolves.
-# The arcade finale is deferred until someone re-authors the dime.
-log ends here: the fourth dime is proven, the bank dime is deferred
+# The porch race needs a sprinter parked by the front door, and the bank raid
+# needs Weird Ed's walk home to be the slow, empty-handed one. Bernard leaves
+# the living room to wait by the door; Razor waits one door from the bank.
+log parking Bernard by the front door for the mailman
+verb 7
+wait frames 20
+verb 22
+wait var 0 == 5
+wait iface
+wait still 5
+expect room 3
+move 8,150
+wait frames 4
+click
+wait walk 5
+move 8,150
+wait frames 4
+click
+wait walk 5
+wait iface
+verb 13
+point 71
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 5
+expect room 10
+move 8,150
+wait frames 4
+click
+wait walk 5
+move 8,150
+wait frames 4
+click
+wait walk 5
+wait iface
+verb 1
+point 67
+wait frames 8
+click
+wait frames 150
+
+log and back to Razor on the landing
+verb 7
+wait frames 20
+verb 21
+wait var 0 == 2
+wait iface
+expect room 21
+
+log waiting for the doorbell one door from the piggy bank
+wait var 143 == 1
+expect room 21
+hash the-doorbell-rings
+
+log Bernard sprints for the porch
+verb 7
+wait frames 10
+verb 22
+wait var 0 == 5
+verb 13
+point 67
+wait frames 4
+click
+wait room 1
+
+# Script 87's "Oh, the doorbell!" lands 180 jiffies after the flip and eats
+# clicks; it honours the skip button.
+wait frames 200
+skip
+wait iface
+move 48,130
+wait frames 4
+click
+wait walk 5
+wait iface
+
+log the stamps come off first
+verb 14
+point 57
+wait frames 4
+click
+wait frames 20
+expect owner 165 5
+
+log and the package, which is what slows his walk home
+verb 14
+point 57
+wait frames 4
+click
+wait frames 60
+expect owner 57 5
+hash the-package-is-ours
+
+log back in and into the kitchen ahead of him
+verb 13
+point 61
+wait frames 4
+click
+wait room 10
+verb 1
+point 68
+wait frames 4
+click
+wait frames 60
+verb 13
+point 68
+wait frames 4
+click
+wait room 7
+wait iface
+wait still 5
+expect room 7
+hash bernard-hidden
+
+# Weird Ed walks home empty-handed -- the slow walk -- and settles back in.
+# Bernard then simply brings him what he was promised: script 92 turns every
+# catcher off, and script 96's find-my-plans speech holds VAR[106] up long
+# enough to open a piggy bank while its owner talks.
+log waiting out his empty-handed walk home
+wait frames 2500
+wait iface
+
+log Bernard takes the package up to Weird Ed's room
+verb 13
+point 81
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 5
+expect room 10
+verb 13
+point 230
+wait frames 8
+click
+wait room 11
+wait iface
+wait still 5
+expect room 11
+verb 1
+point 182
+wait frames 8
+click
+wait frames 300
+verb 13
+point 182
+wait frames 8
+click
+wait room 13
+wait iface
+wait still 5
+expect room 13
+move 250,150
+wait frames 4
+click
+wait walk 5
+move 250,150
+wait frames 4
+click
+wait walk 5
+verb 13
+point 194
+wait frames 8
+click
+wait room 12
+wait iface
+wait still 5
+expect room 12
+verb 13
+point 457
+wait frames 8
+click
+wait room 38
+wait iface
+wait still 5
+expect room 38
+move 250,150
+wait frames 4
+click
+wait walk 5
+move 250,150
+wait frames 4
+click
+wait walk 5
+verb 1
+point 462
+wait frames 8
+click
+wait frames 400
+verb 13
+point 462
+wait frames 8
+click
+wait room 26
+wait iface
+wait still 5
+expect room 26
+
+log handing Weird Ed his commando package
+verb 3
+wait frames 2
+item 57
+wait frames 4
+click
+wait frames 60
+point actor 11
+wait frames 8
+click
+wait frames 400
+expect var 92 1
+hash package-delivered
+
+# Breaking the bank in front of him is a scold and a ride to the dungeon
+# even for a friend -- and that ride is the point: it is the only thing in
+# this route that empties his room. Bernard eats the escort, Razor takes the
+# dime, and Dave's loose brick undoes the dungeon afterwards.
+log breaking the piggy bank, which even a friend may not
+verb 13
+point 35
+wait frames 4
+click
+wait walk 5
+verb 1
+point 35
+wait frames 4
+click
+wait room 4
+wait iface
+wait still 5
+expect room 4
+expect state 35 8
+hash bernard-in-the-dungeon
+
+log Razor in for the dime while Weird Ed walks him down
+verb 7
+wait frames 20
+verb 21
+wait var 0 == 2
+wait iface
+wait still 2
+expect room 21
+verb 13
+point 465
+wait frames 8
+click
+wait room 38
+wait iface
+wait still 2
+expect room 38
+move 250,150
+wait frames 4
+click
+wait walk 2
+wait iface
+verb 1
+point 462
+wait frames 4
+click
+wait frames 60
+verb 13
+point 462
+wait frames 4
+click
+wait room 26
+wait iface
+wait still 2
+expect room 26
+verb 13
+point 35
+wait frames 4
+click
+wait walk 2
+verb 14
+point 36
+wait frames 4
+click
+wait frames 60
+expect owner 36 2
+hash bank-dime-taken
+
+log and back out to the landing before they return
+verb 13
+point 39
+wait frames 4
+click
+wait room 38
+move 8,150
+wait frames 4
+click
+wait walk 2
+verb 13
+point 460
+wait frames 4
+click
+wait room 21
+wait iface
+wait still 2
+expect room 21
+
+# The dungeon has two prisoners now, and that is Bernard's way out: script
+# 137 opens both dungeon doors for 45 steps when the loose brick is pushed,
+# and door 159 lets out anyone except the pusher. Dave pushes; Bernard walks.
+log Bernard waits at the dungeon door
+verb 7
+wait frames 30
+verb 22
+wait var 0 == 5
+wait iface
+wait still 5
+expect room 4
+move 250,150
+wait frames 4
+click
+wait walk 5
+verb 13
+point 159
+wait frames 8
+click
+wait frames 200
+wait room 4
+wait iface
+expect room 4
+
+log Dave pushes the loose brick
+verb 7
+wait frames 30
+verb 20
+wait var 0 == 3
+wait frames 6
+move 8,150
+wait frames 4
+click
+wait walk 3
+verb 9
+point 453
+wait frames 8
+click
+wait frames 8
+expect var 214 3
+expect state 159 12
+
+log and Bernard walks out
+verb 7
+wait frames 8
+verb 22
+wait var 0 == 5
+verb 13
+point 159
+wait frames 4
+click
+wait room 8
+wait iface
+wait still 5
+expect room 8
+
+log up out of the basement and back to the living room
+move 250,150
+wait frames 4
+click
+wait walk 5
+move 250,150
+wait frames 4
+click
+wait walk 5
+wait iface
+verb 13
+point 154
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 5
+expect room 10
+move 250,150
+wait frames 4
+click
+wait walk 5
+wait iface
+verb 13
+point 70
+wait frames 8
+click
+wait room 3
+wait iface
+wait still 5
+expect room 3
+
+log and back to Razor
+verb 7
+wait frames 20
+verb 21
+wait var 0 == 2
+wait iface
+wait still 2
+expect room 21
+
+log and down the ladder to room 20
+verb 13
+point 235
+wait frames 8
+click
+wait room 20
+wait iface
+wait still 2
+expect room 20
+
+log taking the yellow key
+verb 14
+point 215
+wait frames 8
+click
+wait frames 400
+expect owner 215 2
+hash yellow-key-taken
+
+log back up to room 38
+verb 13
+point 213
+wait frames 8
+click
+wait room 21
+wait iface
+wait still 2
+expect room 21
+verb 13
+point 465
+wait frames 8
+click
+wait room 38
+wait iface
+wait still 2
+expect room 38
+
+# Object 144 answers Open by reading a bit out of array 2944 indexed by the
+# ego, and only a kid who has used the Hunk-O-Matic has it set -- everyone else
+# gets "Ugh! I can't budge it!" and no other clue. Room 25 is two doors from
+# where Razor is standing, so the detour is short. The same bit is what the
+# front yard's grating tests, which is why that has stayed shut through six
+# replays: `front-yard.txt` records the refusal, and this records the reason.
+log to the Hunk-O-Matic in room 25
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+verb 1
+point 463
+wait frames 8
+click
+wait frames 400
+verb 13
+point 463
+wait frames 8
+click
+wait room 25
+wait iface
+wait still 2
+expect room 25
+
+log lifting weights until it takes
+verb 11
+point 111
+wait frames 8
+click
+wait frames 600
+hash razor-is-strong
+
+log and back to room 38
+verb 13
+point 109
+wait frames 8
+click
+wait room 38
+wait iface
+wait still 2
+expect room 38
+
+log back down through the house
+move 8,150
+wait frames 4
+click
+wait walk 2
+move 8,150
+wait frames 4
+click
+wait walk 2
+verb 13
+point 229
+wait frames 8
+click
+wait room 12
+wait iface
+wait still 2
+expect room 12
+verb 13
+point 456
+wait frames 8
+click
+wait room 13
+wait iface
+wait still 2
+expect room 13
+move 8,150
+wait frames 4
+click
+wait walk 2
+move 8,150
+wait frames 4
+click
+wait walk 2
+verb 1
+point 193
+wait frames 8
+click
+wait frames 300
+verb 13
+point 193
+wait frames 8
+click
+wait room 11
+wait iface
+wait still 2
+expect room 11
+verb 13
+point 179
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 2
+expect room 10
+
+log through the kitchen and the dining room to the pantry
+verb 1
+point 68
+wait frames 8
+click
+wait frames 300
+verb 13
+point 68
+wait frames 8
+click
+wait room 7
+wait iface
+wait still 2
+expect room 7
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+verb 1
+point 82
+wait frames 8
+click
+wait frames 300
+verb 13
+point 82
+wait frames 8
+click
+wait room 37
+wait iface
+wait still 2
+expect room 37
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+verb 1
+point 98
+wait frames 8
+click
+wait frames 300
+verb 13
+point 98
+wait frames 8
+click
+wait room 36
+wait iface
+wait still 2
+expect room 36
+
+# Object 125's Use entry tests VAR[10] against 158 and, on a match, unlocks
+# itself and issues `doSentence 1 125` -- so the key opens the door as well as
+# unlocking it and no separate Open is needed. The silver key's own Use script
+# is the swap that gets there: `doSentence 11 VAR[10] VAR[9]` hands the sentence
+# to the door with the key as the second object.
+log out of the house
+verb 13
+point 125
+wait frames 8
+click
+wait room 6
+wait iface
+wait still 2
+expect room 6
+hash outdoors
+
+# The gate is one object with two destinations: its Go To reads VAR[152] and
+# sends the ego to room 52 when it is 1 and room 16 otherwise. Nothing has
+# written it, so this is room 16 -- the garage, and the Weird Edsel.
+#
+# The wait after the click is longer than a room change needs because Weird Ed
+# is on a timer of his own: script 87 rings the doorbell, takes the camera to
+# room 26 for the length of a cutscene and hands it back. It fires whenever it
+# fires, and `wait iface` is what survives that.
+log through the gate to the garage
+verb 1
+point 138
+wait frames 8
+click
+wait frames 400
+verb 13
+point 138
+wait frames 8
+click
+wait frames 60
+wait iface
+wait still 2
+wait frames 200
+expect room 16
+hash at-the-garage
+
+# The door is six objects stacked up the opening, and script 14 turns all six
+# untouchable as it raises them -- which is the only reason anything behind it
+# can be clicked. Before this the car is unreachable in the strictest sense:
+# every pixel of it hit-tests as a garage door.
+#
+# Script 14 is also what found the camera never settling. Its first three
+# instructions copy VAR[2] into VAR[110], let a frame pass and compare the two,
+# which is how the original waits for the view to stop scrolling before it
+# animates. VAR[2] is published from the camera once a frame, and in a room
+# narrower than the screen it used to alternate between the two clamp bounds
+# forever -- so those three instructions never finished, and the door never
+# opened. See the note in `camera_room_width` in `src/gfx.c`.
+log opening the garage door
+verb 1
+point 146
+wait frames 8
+click
+wait frames 400
+expect state 146 2
+hash garage-door-open
+
+# The trunk is the one place in these replays where `point` cannot be used, and
+# the reason is the object's own children: the sign and the bumper sticker are
+# drawn on it, they are listed before it, and between them they cover the
+# middle of its rectangle -- which is exactly where `point` aims. 176,108 is
+# the band between the two. It is stable because the room is narrower than the
+# screen, so the camera cannot scroll in it at all.
+log to the car
+move 250,150
+wait frames 4
+click
+wait walk 2
+
+log the yellow key on the trunk
+verb 11
+wait frames 4
+item 215
+wait frames 8
+click
+wait frames 20
+move 176,108
+wait frames 8
+click
+wait frames 400
+expect state 151 8
+
+# Opening the trunk swaps which children the hit test can see: the sign and the
+# sticker name it at state 0 and go, the tools and the meteor name it at state
+# 8 and arrive. So `point` works again here, one step after it could not.
+log taking the tools
+verb 14
+point 152
+wait frames 8
+click
+wait frames 400
+expect owner 152 2
+hash tools-taken
+
+log back indoors
+verb 13
+point 143
+wait frames 8
+click
+wait room 6
+wait iface
+wait still 2
+expect room 6
+verb 13
+point 137
+wait frames 8
+click
+wait room 36
+wait iface
+wait still 2
+expect room 36
+verb 13
+point 124
+wait frames 8
+click
+wait room 37
+wait iface
+wait still 2
+expect room 37
+move 8,150
+wait frames 4
+click
+wait walk 2
+move 8,150
+wait frames 4
+click
+wait walk 2
+verb 13
+point 95
+wait frames 8
+click
+wait room 7
+wait iface
+wait still 2
+expect room 7
+move 8,150
+wait frames 4
+click
+wait walk 2
+move 8,150
+wait frames 4
+click
+wait walk 2
+verb 13
+point 81
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 2
+expect room 10
+
+# The phone's Fix entry tests VAR[0] against 7 and 5 before it looks at the
+# tools at all -- only two of the six kids know anything about electronics, and
+# Bernard is the one in this party. So the tools change hands here. Bernard is
+# three screens along the hall and `point actor` refuses rather than guessing
+# at an actor off the side of it, so the walk comes first.
+
+# Bernard is in the living room, not at the gargoyle -- this file parked
+# him there to keep him out of Weird Ed's rounds, because he is the only
+# kid the phone's Fix script accepts and he has to survive to use it.
+log into the living room to hand Bernard the tools
+move 250,120
+wait frames 4
+click
+wait walk 2
+move 250,120
+wait frames 4
+click
+wait walk 2
+move 250,120
+wait frames 4
+click
+wait walk 2
+wait iface
+verb 13
+point 70
+wait frames 8
+click
+wait room 3
+wait iface
+wait still 2
+expect room 3
+verb 3
+wait frames 4
+item 152
+wait frames 8
+click
+wait frames 20
+point actor 5
+wait frames 8
+click
+wait frames 400
+expect owner 152 5
+hash tools-handed-over
+
+
+log Razor back out to the entry hall
+verb 13
+point 71
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 2
+expect room 10
+move 8,150
+wait frames 4
+click
+wait walk 2
+move 8,150
+wait frames 4
+click
+wait walk 2
+wait iface
+log Razor back up to room 38 to wait
+verb 13
+point 230
+wait frames 8
+click
+wait room 11
+wait iface
+wait still 2
+expect room 11
+verb 13
+point 182
+wait frames 8
+click
+wait room 13
+wait iface
+wait still 2
+expect room 13
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait walk 2
+verb 13
+point 194
+wait frames 8
+click
+wait room 12
+wait iface
+wait still 2
+expect room 12
+verb 13
+point 457
+wait frames 8
+click
+wait room 38
+wait iface
+wait still 2
+expect room 38
+hash razor-in-position
+
+
+log switching to Bernard, who has been waiting in the living room
+verb 7
+wait frames 30
+verb 22
+wait var 0 == 5
+wait iface
+wait still 5
+expect room 3
+log and through to the stairwell
+move 250,120
+wait frames 4
+click
+wait walk 5
+move 250,120
+wait frames 4
+click
+wait walk 5
+verb 1
+point 126
+wait frames 8
+click
+wait frames 400
+verb 13
+point 126
+wait frames 8
+click
+wait room 5
+wait iface
+wait still 5
+expect room 5
+
+# Room 5 arrives dark and script 2 answers every sentence in it with "It's too
+# dark to read." until VAR[134] is set. The lamp is the only thing in the room
+# that works in the dark, so it comes before the phone.
+log turning on the lamp
+verb 4
+point 328
+wait frames 8
+click
+wait frames 400
+expect var 134 1
+hash lamp-on
+
+log walking to the phone at the far end
+move 250,120
+wait frames 4
+click
+wait walk 5
+move 250,120
+wait frames 4
+click
+wait walk 5
+
+# There is no Fix button in the grid. Object 152's Use script tests the second
+# object and, for the phone alone, issues `doSentence 6 136 152` -- verb 6,
+# which script 164 never installs, reached entirely from inside the game. The
+# answer is "That should do it."
+log fixing the phone with the tools
+verb 11
+wait frames 4
+item 152
+wait frames 8
+click
+wait frames 20
+point 136
+wait frames 8
+click
+wait frames 400
+hash phone-fixed
+
+# Use on a working phone runs script 30, which hands off to script 44: cursor
+# on, load room 43, start script 7 *inside it*, and then read VAR[68] four
+# times, resetting it to 255 between digits. The keypad's twelve buttons are
+# duplicated -- 429 to 437 print the digit, 520 to 531 print a hash -- and both
+# sets write the same VAR[68], so which one the hit test picks does not matter.
+log dialling 1547
+verb 11
+point 136
+wait frames 8
+click
+wait room 43
+wait frames 60
+point 429
+wait frames 8
+click
+wait frames 60
+point 433
+wait frames 8
+click
+wait frames 60
+point 432
+wait frames 8
+click
+wait frames 60
+point 435
+wait frames 8
+click
+wait frames 120
+expect var 67 0
+hash dialled
+
+# Script 34 has been watching the dialler's x and y since the receiver came off
+# the hook, and hangs up the moment either changes. Switching the ego does not
+# move Bernard, which is the same trick the gargoyle and the loose brick are
+# built on -- the third time this game uses it, and the first where what is
+# held is a script rather than a door.
+log back to Razor while it rings
+wait iface
+verb 7
+wait frames 30
+verb 21
+wait var 0 == 2
+wait iface
+wait still 2
+expect room 38
+
+# Script 35 rings for seven seconds and then waits for Edna to be in room 19
+# before it does anything at all. She has been there since the kitchen. VAR[161]
+# going to 1 is her picking it up, and script 36 -- the one that catches people
+# -- returns immediately while it holds.
+log Edna answers it
+wait var 161 == 1
+wait iface
+wait frames 60
+expect var 161 1
+hash edna-on-the-phone
+
+log through the door she was standing in
+verb 1
+point 461
+wait frames 8
+click
+wait frames 40
+verb 13
+point 461
+wait frames 8
+click
+wait room 19
+wait iface
+wait still 2
+expect room 19
+hash in-ednas-room
+
+log up the ladder to room 9
+verb 13
+point 231
+wait frames 8
+click
+wait room 9
+wait iface
+wait still 2
+expect room 9
+hash room-nine
+
+# And what room 9 is for. The envelope is inside the wall safe, the safe is
+# behind the painting, and the safe is script 44 a second time -- the same
+# keypad, four digits from VAR[55..58] instead of VAR[51..54]. Object 421, the
+# number scrawled next to it, answers Read with "It's too tiny to read!", so
+# the combination is one the player is meant to arrive at with something this
+# map has not reached yet. Here it is asserted at the top of the file instead.
+log pulling the painting aside
+verb 10
+point 218
+wait frames 8
+click
+wait frames 400
+
+log Bernard rings her a second time
+verb 7
+wait frames 30
+verb 22
+wait var 0 == 5
+wait iface
+wait still 5
+expect room 5
+verb 11
+point 136
+wait frames 8
+click
+wait room 43
+wait frames 60
+point 429
+wait frames 8
+click
+wait frames 60
+point 433
+wait frames 8
+click
+wait frames 60
+point 432
+wait frames 8
+click
+wait frames 60
+point 435
+wait frames 8
+click
+wait frames 120
+expect var 67 0
+
+log back to Razor, who is still in room 9
+wait iface
+verb 7
+wait frames 30
+verb 21
+wait var 0 == 2
+wait iface
+wait still 2
+expect room 9
+
+log down the ladder once she answers
+wait var 161 == 1
+wait iface
+expect var 161 1
+verb 13
+point 217
+wait frames 8
+click
+wait room 19
+wait iface
+wait still 2
+expect room 19
+
+# Script 40 shuts this door behind her every time she passes through it, so it
+# is closed now even though the replay walked through it half an hour ago. Open
+# and Go To, and the walk to it is the length of the room.
+log and out through her door, which is shut again
+verb 1
+point 103
+wait frames 8
+click
+wait frames 200
+verb 13
+point 103
+wait frames 8
+click
+wait room 38
+wait iface
+wait still 2
+expect room 38
+hash out-of-room-nine
+
+
+# Everything is in place: the plant grown, two dimes in the pocket, the
+# painting off the safe. Up the hatch one more time, and pay.
+# The second hop lands on door 464 and walks through it -- the same
+# one-hop-too-many the catalogue warns about, used on purpose here
+# because the door is open and room 27 is exactly where this is going.
+log up to the hatch with both dimes
+move 250,150
+wait frames 4
+click
+wait walk 2
+move 250,150
+wait frames 4
+click
+wait room 27
+wait iface
+wait still 2
+expect room 27
+verb 13
+point 232
+wait frames 8
+click
+wait room 28
+wait iface
+wait still 2
+expect room 28
+
+log two dimes into the coin slot
+verb 11
+wait frames 4
+item 211
+wait frames 8
+click
+wait frames 20
+point 414
+wait frames 8
+click
+wait frames 90
+expect owner 211 0
+expect var 170 1
+verb 11
+wait frames 4
+item 36
+wait frames 8
+click
+wait frames 20
+point 414
+wait frames 8
+click
+wait frames 90
+expect owner 36 0
+expect var 170 2
+hash slot-fed-twice
+
+log two presses right, past home, to the fourth setting
+verb 9
+point 412
+wait frames 8
+click
+wait frames 300
+expect var 164 2
+verb 9
+point 412
+wait frames 8
+click
+wait frames 300
+expect var 164 3
+expect var 170 0
+
+# Script 23 at VAR[164] == 3 tests the painting: pulled aside, it hides
+# object 555 -- the cover over the wall safe's combination -- and the
+# eyepiece shows the four digits script 1 rolled at boot, the same 1029
+# this file asserted before the intro finished. The number on screen is
+# the point: this is the game's own way of telling a player the code,
+# and nothing had ever paid the two dimes to hear it.
+log looking: the wall safe's combination
+verb 11
+point 413
+wait frames 8
+click
+wait room 34
+wait frames 60
+expect state 555 0
+wait iface
+wait frames 200
+expect room 28
+expect var 164 3
+expect var 55 1
+expect var 56 0
+expect var 57 2
+expect var 58 9
+hash the-fourth-view
