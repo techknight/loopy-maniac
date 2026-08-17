@@ -28,6 +28,7 @@
 #include <stdint.h>
 
 #include "loopy.h"
+#include "lp_input.h"
 #include "lp_print.h"
 #include "lp_video.h"
 
@@ -59,8 +60,17 @@ int LP_PrintSticker(const uint8_t *slots)
 {
 	static uint16_t pal[256];   // must live in console RAM, not ROM
 	uint32_t guard = PRINT_STEP_GUARD;
+	int status;
 
 	LP_PrintPalette(pal);
+
+	// The printer and the controller scan share the VDP's IO expansion,
+	// and neither survives the other touching it mid-flight: the first
+	// hardware print came back with the mouse's button image dead (see
+	// LP_InputRescan). The sampler stops for the whole print and the
+	// scan is re-armed after, on every exit path -- refusals included,
+	// since the BIOS has been at the IO by the time it refuses.
+	LP_InputPause();
 
 	BIOS_PRINT_ISR_WORK = 0;
 	BIOS_PRINT_ISR_FLAG = 0;
@@ -78,17 +88,28 @@ int LP_PrintSticker(const uint8_t *slots)
 		// the player re-pressing the shutter would fight the very
 		// sensor that refused. (LoopyDOOM retries those too; its
 		// guard makes that a slow failure, this makes it a fast one.)
-		if (r != 5)
-			return r;
+		if (r != 5) {
+			status = r;
+			break;
+		}
 
 		{
 			uint32_t tg = TEMP_WAIT_GUARD;
 
 			while (bios_checkPrintTemp() != 0)
 				if (--tg == 0)
-					return 5;
+					break;
+			if (tg == 0) {
+				status = 5;
+				break;
+			}
 		}
-		if (--guard == 0)
-			return 5;
+		if (--guard == 0) {
+			status = 5;
+			break;
+		}
 	}
+
+	LP_InputRescan();
+	return status;
 }
