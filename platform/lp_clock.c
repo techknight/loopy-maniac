@@ -299,6 +299,41 @@ uint32_t LP_ClockCalDT(void)
 	return cal_hw;
 }
 
+//
+// Re-arm the console time base after the BIOS print (platform/lp_print.c).
+//
+// Hardware test 2 (2026-08-17) is the reason: after a sticker printed, the
+// cursor sprite still glided -- the ITU1 tick ISR was alive -- but the
+// reticle, the buttons and the whole interpreter were dead. The catch-up
+// loop is paced by LP_ClockMS, and LP_ClockMS was standing still: the
+// print's own head/motor timing had stopped the free-running ITU2 counter
+// this clock reads its deltas from, and a frozen counter reads delta 0
+// forever. A game paced by a frozen clock runs zero steps while rendering
+// happily, which is exactly what the console showed.
+//
+// So: restart ITU2 exactly as LP_ClockCalibrate's stage 2 started it, and
+// resynchronise the delta origin so the first ISR read after the print is
+// not a wild wrap. span_accum is deliberately kept -- the time blocked
+// inside the BIOS is forfeited, the same stall-forfeit the catch-up loop
+// applies to every other stall. Emulator mode counts interrupts, reads no
+// ITU2, and needs none of this (and must not: 16-bit TCNT reads assert in
+// a debug LoopyMSE).
+//
+void LP_ClockRearm(void)
+{
+	uint32_t sr;
+
+	if (!hw_counter)
+		return;
+
+	sr = IrqBlock();
+	ITU_TSTR &= (uint8_t) ~0x04;
+	ITU_TCR2 = TCR_CLOCK_DIV8;
+	ITU_TSTR |= 0x04;
+	tcnt_prev = ITU_TCNT2;
+	IrqRestore(sr);
+}
+
 uint32_t LP_ClockMS(void)
 {
 	// Console mode: counts at LP_CLOCK_REAL_HZ/8, converted to true ms.

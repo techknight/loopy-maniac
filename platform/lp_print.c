@@ -28,6 +28,7 @@
 #include <stdint.h>
 
 #include "loopy.h"
+#include "lp_clock.h"
 #include "lp_input.h"
 #include "lp_print.h"
 #include "lp_video.h"
@@ -110,6 +111,12 @@ int LP_PrintSticker(const uint8_t *slots)
 		}
 	}
 
+	// The print disturbs more machine state than the IO expansion: on
+	// hardware it also stopped the free-running ITU2 counter the console
+	// clock reads, and a frozen clock starves the interpreter of time --
+	// the game renders and the sprite glides while nothing else ever runs
+	// again (hardware test 2). Re-arm both before anyone notices.
+	LP_ClockRearm();
 	LP_InputRescan();
 	return status;
 }
