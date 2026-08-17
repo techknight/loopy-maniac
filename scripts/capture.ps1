@@ -3,10 +3,8 @@
 param(
     [string]$Rom = "LoopyManiac.bin",
     # LoopyMSE lives outside this repo -- it needs console BIOS dumps, which
-    # cannot be redistributed. The default is the mouse-capable 0.5.3 fork;
-    # pass -EmuDir G:\LoopyManiac\LoopyMSE for the old Rupi builds (the
-    # [VDPW]-instrumented regression canary). The script tells the two apart
-    # by which exe it finds and speaks the matching command line.
+    # cannot be redistributed. The default is the mouse-capable fork of
+    # LoopyMSE 0.5.3.
     [string]$EmuDir = "G:\LoopyManiac\LoopyMSE-mouse",
     [int]$WaitSeconds = 8,
     [string]$Out = "shot.png",
@@ -55,7 +53,7 @@ if (-not ("Win32Cap" -as [type])) {
 
 if ($Attach) {
     Set-Location $EmuDir
-    $p = Get-Process LoopyMSE, Rupi -ErrorAction SilentlyContinue | Select-Object -First 1
+    $p = Get-Process LoopyMSE -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $p) { Write-Output "no running emulator to attach to"; exit 1 }
 } else {
     # Resolve the ROM before changing directory, so a relative path is taken
@@ -67,25 +65,18 @@ if ($Attach) {
 
     Set-Location $EmuDir
 
-    # The two emulator generations take different command lines. LoopyMSE
-    # 0.5.3 takes the ROM as its only positional argument, resolves the BIOS
-    # through loopymse.ini beside the exe, and logs the serial port -- the
-    # observability channel decode_serial.py reads -- only under --verbose.
-    # The old Rupi builds take rom, BIOS, sound BIOS positionally and always
-    # log.
-    if (Test-Path .\LoopyMSE.exe) {
-        $exe = '.\LoopyMSE.exe'
-        $emuArgs = @("`"$Rom`"", '--verbose')
-        if ($Autodrive) { $emuArgs += '--autodrive' }
-    } elseif (Test-Path .\Rupi.exe) {
-        $exe = '.\Rupi.exe'
-        $emuArgs = @("`"$Rom`"", 'hd6437021.lsi302', 'hn62434fa.lsi352')
-    } else {
-        Write-Output "no emulator (LoopyMSE.exe or Rupi.exe) in $EmuDir"
+    # LoopyMSE takes the ROM as its only positional argument, resolves the
+    # BIOS through loopymse.ini beside the exe, and logs the serial port --
+    # the observability channel decode_serial.py reads -- only under
+    # --verbose.
+    if (-not (Test-Path .\LoopyMSE.exe)) {
+        Write-Output "no LoopyMSE.exe in $EmuDir"
         exit 1
     }
+    $emuArgs = @("`"$Rom`"", '--verbose')
+    if ($Autodrive) { $emuArgs += '--autodrive' }
 
-    $p = Start-Process -FilePath $exe -ArgumentList $emuArgs `
+    $p = Start-Process -FilePath .\LoopyMSE.exe -ArgumentList $emuArgs `
         -RedirectStandardOutput cap_out.txt -RedirectStandardError cap_err.txt `
         -PassThru -NoNewWindow
 

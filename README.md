@@ -1059,20 +1059,18 @@ the emulator's stdout, which `capture.ps1` already redirects to `cap_out.txt`.
 It is the only way to see what the cartridge thinks it is doing while it runs;
 the alternative is reading screenshots.
 
-The mouse can be played in the emulator too, with one patch: stock LoopyMSE
-has no mouse registers at all -- reads of them log `unmapped read16` and
-return zero, which is exactly why the driver presence-gates. Apply
-`emu/loopymse-mouse.patch` to upstream `b32ce2c` (build steps are in the
-patch's own header) and F1 captures the host mouse; capture is what plugs
-the XN-110 in, so an uncaptured window behaves byte-for-byte like a stock
-build. This is the rig every driver fix and the whole probe ROM were
-exercised on before any of it touches hardware. Since the first hardware
-probe session (2026-08-12) the patch encodes *measured* register bits and
-reproduces the measured scan-mode gating -- the delta counters only
-accumulate under mouse-only scan, so the frozen-cursor bug that gating
-causes is catchable under emulation. What it still cannot prove is axis
-polarity and counts-per-cm: those numbers are whatever the host mouse
-feeds it, which is why the calibration phase needs real hardware.
+The mouse plays in the emulator too: the LoopyMSE 0.5.3 fork at
+github.com/techknight/LoopyMSE emulates the XN-110 natively (F2 plugs it
+in, click captures, F1 restores the gamepad), with the register bits and
+the scan-mode gating carried over from the hardware probe sessions -- the
+delta counters only accumulate under mouse-only scan, so the
+frozen-cursor bug that gating causes is catchable under emulation. The
+fork's `--autodrive` flag additionally lets an `AUTOPILOT_MOUSE` cartridge
+steer the emulated mouse itself (see `platform/lp_apmouse.c`). What
+emulation still cannot prove is axis polarity and counts-per-cm: those
+numbers are whatever the host mouse feeds it, which is why the calibration
+phase needed real hardware. (The fork supersedes the Rupi-era
+`emu/loopymse-mouse.patch`, retired 2026-08-17.)
 
 Two things this measured that nothing else had. The frame numbers the autopilot
 narrates matched the desktop harness's step for step through the whole route --
@@ -1325,9 +1323,12 @@ suspect turned out to be innocent:
   frame land together. The cursor keeps its direct dirty-checked store:
   hardware showed it harmless, and routing it through the flip would have
   dropped the 100 Hz glide to the render rate. Flashed and confirmed gone.
-- The instrumented emulator stays deployed on purpose. A `[VDPW]` line in
-  `cap_out.txt` now means a mid-display VDP write has been reintroduced;
-  the expected residue is a single line when the cursor first unparks.
+- The instrumented emulator (`Rupi.exe`) served as a regression canary for
+  a while afterward -- a `[VDPW]` line in `cap_out.txt` meant a mid-display
+  VDP write had been reintroduced -- and was retired with the rest of the
+  Rupi-era tooling when the project moved to the LoopyMSE 0.5.3 fork
+  (2026-08-17). The same check can be re-instrumented in the fork if the
+  question ever reopens.
 
 **Worth verifying on hardware first, after the M7 completion pass** -- three
 of that pass's changes alter what the cartridge does, not just what the
