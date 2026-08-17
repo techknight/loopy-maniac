@@ -347,7 +347,6 @@ int main(int argc, char **argv)
 	int dumpscript = 0;
 	int dumproom = -1;
 	int dumpobjects = 0;
-	int nes_time = 0;
 	const char *midilog = NULL;
 	const char *replay = NULL;
 	const char *golden = NULL;
@@ -400,15 +399,6 @@ int main(int argc, char **argv)
 			savetest = 3;
 		} else if (!strcmp(argv[i], "--testactor")) {
 			testactor = 1;
-		} else if (!strcmp(argv[i], "--nes-time")) {
-			// Deal o2_delay jiffies exactly as the cartridge does:
-			// 60 a second over 15 steps is 4 a step, the NES's own
-			// cadence. The default stays at the harness's 1 a step
-			// -- every golden is baselined on it -- but a replay
-			// meant for the emulator has to be authored against
-			// real game time, where Weird Ed really does get
-			// hungry six minutes in.
-			nes_time = 1;
 		} else if (argv[i][0] == '-') {
 			usage();
 		} else if (!archive) {
@@ -537,8 +527,12 @@ int main(int argc, char **argv)
 	printf("stepping %d frames...\n", frames);
 	for (i = 0; i < frames; i++) {
 		mm_host_midi_frame();
-		if (nes_time)
-			mm_set_frame_jiffies(4);
+		// The cartridge's cadence, which is the NES's own: 60 jiffies a
+		// second over 15 steps is 4 a step, dealt here too so the same
+		// replay meets the same timed world on both platforms -- under
+		// the old 1-a-step timebase the desktop ran game time four
+		// times slow and no route ever met Weird Ed's hunger patrol.
+		mm_set_frame_jiffies(4);
 		mm_step_frame();
 
 		// The cartridge composes every frame, which consumes the object

@@ -704,6 +704,16 @@ void mm_step_frame(void)
 	if (mm.status_timer)
 		mm.status_timer--;
 
+	// Four ticks a step: the NES sound driver expects its 60 Hz NMI
+	// cadence, and one tick a step ran the music at quarter speed. That
+	// was tolerable while the desktop also dealt game time at quarter
+	// speed; now that o2_delay runs at real jiffies everywhere, every
+	// script that synchronizes with a piece of music -- the piano
+	// recording, the chandelier -- needs the music on the same clock.
+	// This is the tick source the audio-revival note above asks for.
+	mm_sound_frame();
+	mm_sound_frame();
+	mm_sound_frame();
 	mm_sound_frame();
 
 	// The order is ScummVM's scummLoop, and it is not interchangeable.

@@ -1,9 +1,0 @@
-dave-in-the-dungeon D1D9A05C
-past-ednas-corner 5B2E1F04
-dining-room CD4B503E
-pantry A7A0A297
-jar-taken 2574D12E
-jar-filled 0C1DD2CD
-jar-in-the-microwave E1D9440A
-microwave-running 3AD8749E
-jar-recovered B1954E65

@@ -1,6 +1,0 @@
-at-the-mansion CC658CAD
-at-the-mailbox D2B49143
-mailbox-open 479796F8
-bushes-pulled 7D5421EE
-grating-shut DF91110C
-film-refused 9E438D17

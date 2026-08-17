@@ -1,6 +1,0 @@
-kids-chosen 81A3FD03
-on-the-path C0EB626C
-the-save-screen E156F0D3
-resumed E3163200
-saved-from-the-menu 06381828
-restored-at-the-porch 755EC96E
