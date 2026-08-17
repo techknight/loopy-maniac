@@ -1,0 +1,14 @@
+dave-in-the-dungeon D4ED2404
+pepsi-taken 0ADA3501
+wax-fruit-taken 06CB18B5
+through-the-steel-door B73B5A20
+at-the-tentacle 9DC7E1FD
+tentacle-fed CECFA385
+tentacle-watered 8EB0D63D
+room-23 FB12C2BF
+past-the-tentacle AEB8B293
+room-24 D037C1E4
+room-27 DD03ED11
+room-15 EFCE9F63
+the-whole-landing 21CE2238
+razor-in-the-dungeon-too 4CC90892

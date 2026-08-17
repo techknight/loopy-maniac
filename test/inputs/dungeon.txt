@@ -289,6 +289,8 @@ point 155
 wait frames 8
 click
 wait frames 200
+wait room 8
+wait iface
 expect room 8
 
 # Script 137: sound, open door 159, open door 155, delay 180 jiffies, then
@@ -309,7 +311,10 @@ verb 9
 point 453
 wait frames 8
 click
-wait frames 30
+# Under NES time the 180 jiffies the doors stay open are 45 steps, not 180
+# -- everything from here to the far side has to fit inside them, so the
+# switch runs with the shortest waits it survives.
+wait frames 8
 # 12, not 8: bit 4 is the locked bit, which the doors carry either way.
 expect state 159 12
 expect state 155 12
@@ -317,13 +322,12 @@ expect var 214 3
 
 log Razor slips through while Dave holds the brick
 verb 7
-wait frames 30
+wait frames 8
 verb 21
 wait var 0 == 2
-wait frames 6
 verb 13
 point 155
-wait frames 8
+wait frames 4
 click
 wait room 4
 wait iface
@@ -351,6 +355,8 @@ point 159
 wait frames 8
 click
 wait frames 200
+wait room 4
+wait iface
 expect room 4
 
 log Razor takes his turn at the brick
@@ -367,19 +373,19 @@ verb 9
 point 453
 wait frames 8
 click
-wait frames 30
+# The same 45-step window in reverse.
+wait frames 8
 expect var 214 2
 expect state 159 12
 
 log and Dave walks out
 verb 7
-wait frames 30
+wait frames 8
 verb 20
 wait var 0 == 3
-wait frames 6
 verb 13
 point 159
-wait frames 8
+wait frames 4
 click
 wait room 8
 wait iface
@@ -415,6 +421,47 @@ expect room 10
 expect var 0 3
 hash dave-back-in-the-hall
 
+# The refrigerator Dave is about to open is where Ed's cheese lives, and
+# opening it is what makes him hungry -- and the kid his sweep would find
+# is Bernard, parked on the gargoyle in the middle of his path. Out to the
+# yard until the descent needs the gargoyle held again.
+log Bernard steps outside before the fridge is touched
+verb 7
+wait frames 30
+verb 22
+wait var 0 == 5
+wait iface
+wait still 5
+move 8,158
+wait frames 4
+click
+wait walk 5
+move 8,158
+wait frames 4
+click
+wait walk 5
+verb 13
+point 67
+wait frames 8
+click
+wait room 1
+wait iface
+wait still 5
+expect room 1
+move 120,150
+wait frames 4
+click
+wait walk 5
+
+log and back to Dave
+verb 7
+wait frames 30
+verb 20
+wait var 0 == 3
+wait iface
+wait still 3
+expect room 10
+
 # And back for what was behind her all along. Edna is in room 38 now -- script
 # 38 sent her there -- so the far end of the kitchen is walkable, which it has
 # not been in any replay before this one.
@@ -442,6 +489,8 @@ wait frames 4
 click
 wait walk 3
 wait frames 200
+wait room 7
+wait iface
 expect room 7
 hash past-ednas-corner
 
@@ -453,7 +502,7 @@ verb 1
 point 89
 wait frames 8
 click
-wait frames 400
+wait frames 150
 expect state 89 8
 
 log taking the old batteries
@@ -461,15 +510,55 @@ verb 14
 point 133
 wait frames 8
 click
-wait frames 400
+wait frames 150
 expect owner 133 3
 hash batteries-taken
+
+# Opening that refrigerator armed Ed's hunger, and the kitchen is where his
+# sweep ends -- clear out before he arrives and do the tinkering next door.
+# Everything the flashlight needs from here is inventory work, which cares
+# nothing for the room it happens in.
+log ducking into the dining room before Ed arrives
+wait iface
+verb 1
+point 82
+wait frames 8
+click
+wait frames 150
+wait iface
+verb 13
+point 82
+wait frames 8
+click
+wait room 37
+wait iface
+wait still 3
+expect room 37
+
+
+# And now what the flashlight is actually for, which is a room rather than an
+# object. Script 55 runs on entry to every indoor room in the game and picks
+# one of three values for VAR[12]: 11 for a lit room, 0 for a dark one, and 12
+# for a dark one with a lit flashlight in it. Room 8 is dark, and this replay
+# has already crossed it three times that way, because the route out of the
+# dungeon runs through it. The basement is what the flashlight was always for.
+#
+# With the room lights off the original draws the room into the back buffer and
+# clears the front one -- Gdi::drawBitmap picks clear8Col over copy8Col on
+# exactly that test -- so a dark room is solid black rather than a dimmed
+# picture, and the flashlight is the only thing that ever brings any of it
+# forward. What a replay can see of that is VAR[12]; the rendering is
+# apply_darkness in src/gfx.c, and telling the three values apart is a
+# screenshot rather than a hash.
+log waiting out the cheese run from the dining room
+wait frames 6000
 
 # Two carried objects in one sentence, which is the path o2_findObject's NES
 # tail exists for. The batteries are consumed -- setOwnerOf 133 0 -- so this
 # also checks that an object handed to nobody leaves the inventory instead of
 # staying in the list for good.
 log putting the batteries in the flashlight
+wait iface
 verb 11
 wait frames 4
 item 133
@@ -490,6 +579,7 @@ hash batteries-fitted
 # the opcode that changes it has to consume its own text and put the new name
 # somewhere the interface will find it.
 log turning the flashlight on
+wait iface
 verb 4
 wait frames 4
 item 84
@@ -501,6 +591,7 @@ expect name 84 lit flashlight
 hash flashlight-lit
 
 log and off again
+wait iface
 verb 5
 wait frames 4
 item 84
@@ -510,21 +601,16 @@ wait frames 400
 expect var 156 0
 expect name 84 flashlight
 hash flashlight-out
+wait iface
+verb 13
+point 95
+wait frames 8
+click
+wait room 7
+wait iface
+wait still 3
+expect room 7
 
-# And now what the flashlight is actually for, which is a room rather than an
-# object. Script 55 runs on entry to every indoor room in the game and picks
-# one of three values for VAR[12]: 11 for a lit room, 0 for a dark one, and 12
-# for a dark one with a lit flashlight in it. Room 8 is dark, and this replay
-# has already crossed it three times that way, because the route out of the
-# dungeon runs through it. The basement is what the flashlight was always for.
-#
-# With the room lights off the original draws the room into the back buffer and
-# clears the front one -- Gdi::drawBitmap picks clear8Col over copy8Col on
-# exactly that test -- so a dark room is solid black rather than a dimmed
-# picture, and the flashlight is the only thing that ever brings any of it
-# forward. What a replay can see of that is VAR[12]; the rendering is
-# apply_darkness in src/gfx.c, and telling the three values apart is a
-# screenshot rather than a hash.
 log the kitchen is lit
 expect var 12 11
 
@@ -537,6 +623,13 @@ move 8,150
 wait frames 4
 click
 wait walk 3
+wait iface
+verb 1
+point 81
+wait frames 8
+click
+wait frames 200
+wait iface
 verb 13
 point 81
 wait frames 8
@@ -547,8 +640,45 @@ wait still 3
 expect room 10
 expect var 12 11
 
-# Door 69 is still open four hundred steps later, because Bernard has not moved
-# since he pushed the gargoyle.
+# Door 69 shut when Bernard left for the yard, so he comes back in and
+# pushes the gargoyle a second time -- the push is repeatable; the door
+# only demands that somebody be standing on it.
+log Bernard back in to hold the gargoyle again
+verb 7
+wait frames 30
+verb 22
+wait var 0 == 5
+wait iface
+wait still 5
+verb 13
+point 61
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 5
+expect room 10
+move 250,150
+wait frames 4
+click
+wait walk 5
+wait iface
+verb 9
+point 351
+wait frames 8
+click
+wait frames 200
+expect state 69 8
+
+log and back to Dave
+verb 7
+wait frames 30
+verb 20
+wait var 0 == 3
+wait iface
+wait still 3
+expect room 10
+
 log down into the basement, which is not
 move 250,150
 wait frames 4

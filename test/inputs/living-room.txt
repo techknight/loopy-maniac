@@ -321,6 +321,7 @@ hash player-running
 # And it will not give the tape back while it is still running, which is the
 # same state bit read from the other side.
 log the tape cannot be taken back while it plays
+wait iface
 verb 14
 point 80
 wait frames 8
@@ -329,6 +330,7 @@ wait frames 400
 expect owner 189 14
 
 log turning the player off
+wait iface
 verb 5
 point 228
 wait frames 8

@@ -1,5 +1,21 @@
 # Winning the game: the Meteor Police ending.
 #
+# Authored against real NES game time -- 4 o2_delay jiffies a step, the
+# cadence every platform now deals -- where Weird Ed is a live hazard:
+# script 87 announces "Gee, I'm hungry" a few hundred steps after the party
+# loots the refrigerator for the Pepsi (the trigger follows the route, not
+# the clock), recurs every eight or nine minutes, and his round trip throws
+# any kid he passes into the dungeon and shuts doors behind him -- exactly
+# as Geluf's walkthrough warns ("get out of the hallways and duck into a
+# room, but NOT the kitchen").
+#
+# So this route makes two arrangements the puzzle chain alone never needed.
+# Bernard steps out to the front yard once his gargoyle duty is done,
+# before the fridge is touched, and comes back in when his radio errand is
+# due, long after Ed is home again. And Razor, the moment she has the
+# Pepsi, ducks into the dining room next door and lets the cheese run
+# happen to an empty house before heading upstairs.
+#
 # The first replay here that finishes Maniac Mansion rather than exploring it,
 # and it follows Geluf's Bernard walkthrough (nes/walkthrough-faq.txt) rather
 # than a route invented to exercise the engine. That is the point of it: the
@@ -358,6 +374,50 @@ wait iface
 wait still 2
 expect room 10
 
+# --------------------------------------------------------------------------
+# The fridge Razor is about to open is where Ed's cheese lives, and opening
+# it is what makes him hungry. Bernard's gargoyle duty is done, and the spot
+# he is standing on is the middle of Ed's walk -- it is where Ed took him,
+# every run, before this file existed. Out to the yard until the radio
+# errand needs him.
+log Bernard steps outside before the fridge is touched
+verb 7
+wait frames 30
+verb 22
+wait var 0 == 5
+wait iface
+wait still 5
+move 8,158
+wait frames 4
+click
+wait walk 5
+move 8,158
+wait frames 4
+click
+wait walk 5
+verb 13
+point 67
+wait frames 8
+click
+wait room 1
+wait iface
+wait still 5
+expect room 1
+move 120,150
+wait frames 4
+click
+wait walk 5
+
+log and back to Razor
+verb 7
+wait frames 30
+verb 21
+wait var 0 == 2
+wait iface
+wait still 2
+expect room 10
+# --------------------------------------------------------------------------
+
 log Razor into the kitchen for the can of Pepsi
 move 8,150
 wait frames 4
@@ -392,7 +452,41 @@ click
 wait frames 400
 expect owner 93 2
 
-log back out and upstairs
+# --------------------------------------------------------------------------
+# The fridge is looted and Ed is coming for his cheese. The dining room is
+# one door to the right, and his round trip never reaches it. The wait
+# guards before each click matter: his announcement cutaway lands somewhere
+# in this stretch, and a click delivered into a cutscene is simply lost.
+log Razor ducks into the dining room while Ed fetches his cheese
+wait iface
+verb 1
+point 82
+wait frames 8
+click
+wait frames 200
+wait iface
+verb 13
+point 82
+wait frames 8
+click
+wait room 37
+wait iface
+wait still 2
+expect room 37
+
+log waiting out the cheese run from the dining room
+wait frames 6000
+
+log back through the kitchen and upstairs
+wait iface
+verb 13
+point 95
+wait frames 8
+click
+wait room 7
+wait iface
+wait still 2
+expect room 7
 move 8,150
 wait frames 4
 click
@@ -401,6 +495,14 @@ move 8,150
 wait frames 4
 click
 wait walk 2
+# Ed shuts the hall door behind him on his way back from the fridge.
+wait iface
+verb 1
+point 81
+wait frames 8
+click
+wait frames 200
+wait iface
 verb 13
 point 81
 wait frames 8
@@ -417,6 +519,7 @@ wait room 11
 wait iface
 wait still 2
 expect room 11
+# --------------------------------------------------------------------------
 
 log into the art studio for the bowl of wax fruit
 verb 1
@@ -455,6 +558,13 @@ wait frames 8
 click
 wait frames 400
 expect state 182 8
+wait iface
+verb 1
+point 182
+wait frames 8
+click
+wait frames 200
+wait iface
 verb 13
 point 182
 wait frames 8
@@ -545,6 +655,13 @@ wait room 12
 wait iface
 wait still 2
 expect room 12
+wait iface
+verb 1
+point 456
+wait frames 8
+click
+wait frames 100
+wait iface
 verb 13
 point 456
 wait frames 8
@@ -561,6 +678,13 @@ move 8,150
 wait frames 4
 click
 wait walk 2
+wait iface
+verb 1
+point 193
+wait frames 8
+click
+wait frames 200
+wait iface
 verb 13
 point 193
 wait frames 8
@@ -665,6 +789,18 @@ verb 22
 wait var 0 == 5
 wait iface
 wait still 5
+# He sat out Ed's cheese run in the front yard; the original found him
+# already in the hall.
+expect room 1
+
+log Bernard back inside for his radio errand
+verb 13
+point 61
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 5
 expect room 10
 
 log Bernard to the right-hand end of the hall
@@ -747,6 +883,13 @@ wait room 11
 wait iface
 wait still 5
 expect room 11
+wait iface
+verb 1
+point 182
+wait frames 8
+click
+wait frames 200
+wait iface
 verb 13
 point 182
 wait frames 8
@@ -827,14 +970,19 @@ point 397
 wait frames 8
 click
 wait frames 400
-expect var 76 3
-expect var 77 1
-expect var 78 9
-expect var 79 7
-expect var 80 7
+# The added shelter steps shift the RNG stream, so this route's boot rolls a
+# different number than the original's: index 0, 3412.
+expect var 76 0
+expect var 77 3
+expect var 78 4
+expect var 79 1
+expect var 80 2
 hash poster-read
 
 log turning the radio on
+# Ed fetches his package around now, and the cutaway rides the camera.
+wait frames 300
+wait iface
 verb 4
 point 399
 wait frames 8
@@ -847,7 +995,18 @@ hash radio-on
 # different kid: object 53, the grating in the front yard, reads a bit out of
 # array 2944 indexed by the ego, and only the Hunk-O-Matic sets it. Bernard is
 # the one who turns the valve here, so Bernard is the one who has to lift.
+# Ed gets hungry a second time right around the radio -- the sweeps recur
+# every eight or nine minutes once the fridge has armed them -- and his
+# package arrives too, cutting to the front yard. Dr Fred's room is off his
+# path, so Bernard reads the news from the armchair, as it were, and only
+# walks once the halls are quiet again.
+log letting Ed's second cheese run pass before travelling
+wait iface
+wait frames 5000
+
 log out to the Hunk-O-Matic in room 25
+wait iface
+wait still 5
 verb 13
 point 465
 wait frames 8
@@ -911,6 +1070,13 @@ wait room 12
 wait iface
 wait still 5
 expect room 12
+wait iface
+verb 1
+point 456
+wait frames 8
+click
+wait frames 100
+wait iface
 verb 13
 point 456
 wait frames 8
@@ -927,6 +1093,21 @@ move 8,150
 wait frames 4
 click
 wait walk 5
+# The steel security door has swung shut again since the tentacle errand.
+wait iface
+verb 1
+point 193
+wait frames 8
+click
+wait frames 200
+wait iface
+wait iface
+verb 1
+point 193
+wait frames 8
+click
+wait frames 200
+wait iface
 verb 13
 point 193
 wait frames 8
@@ -953,6 +1134,14 @@ move 8,158
 wait frames 4
 click
 wait walk 5
+# The front door too has been shut in the meantime.
+wait iface
+verb 1
+point 67
+wait frames 8
+click
+wait frames 200
+wait iface
 verb 13
 point 67
 wait frames 8
@@ -1026,6 +1215,8 @@ expect state 66 8
 log Dr Fred notices, in room 31
 wait iface
 wait frames 200
+wait room 29
+wait iface
 expect room 29
 expect state 139 8
 hash pool-drained
@@ -1180,6 +1371,13 @@ wait room 11
 wait iface
 wait still 2
 expect room 11
+wait iface
+verb 1
+point 182
+wait frames 8
+click
+wait frames 200
+wait iface
 verb 13
 point 182
 wait frames 8
@@ -1262,6 +1460,13 @@ wait room 11
 wait iface
 wait still 5
 expect room 11
+wait iface
+verb 1
+point 182
+wait frames 8
+click
+wait frames 200
+wait iface
 verb 13
 point 182
 wait frames 8
@@ -1308,26 +1513,26 @@ expect room 21
 # 44. That is the same close-up keypad room the telephone and the wall safe
 # use, driven here by its third and last caller in the game. The buttons are
 # objects 429 to 437 for 1 to 9 and 300 for 0.
-log calling the Meteor Police on 1977
+log calling the Meteor Police on 3412
 verb 11
 point 399
 wait frames 8
 click
 wait room 43
 wait frames 60
+point 431
+wait frames 8
+click
+wait frames 60
+point 432
+wait frames 8
+click
+wait frames 60
 point 429
 wait frames 8
 click
 wait frames 60
-point 437
-wait frames 8
-click
-wait frames 60
-point 435
-wait frames 8
-click
-wait frames 60
-point 435
+point 430
 wait frames 8
 click
 wait frames 200
@@ -1423,22 +1628,44 @@ wait iface
 wait still 2
 expect room 26
 
+# Ed's escort run is shorter under real game time, so his empty room is a
+# genuinely short window -- Geluf's "Be quick." is literal. Both thefts go
+# back to back with the shortest waits their scripts survive: the hamster
+# first, because the card key is inside its cage, and no touching the cage
+# once Ed is back, friend or not -- script 116 throws even an ally in the
+# dungeon for that.
 log the hamster comes out first, because the card key is inside its cage
 verb 14
 point 34
 wait frames 8
 click
-wait frames 400
+wait frames 100
 expect owner 34 2
 
-log and then the card key
+log and the card key right behind it
 verb 14
 point 104
 wait frames 8
 click
-wait frames 400
+wait frames 100
 expect owner 104 2
 hash card-key-taken
+
+# Then Ed walks back in demanding to know whose side the intruder is on,
+# and the walkthrough's own answer -- "When Ed comes back in, GIVE him the
+# hamster and he will be your friend" -- doubles as the exit visa. The
+# sentence is built before he arrives; the pointing waits for him.
+log Ed returns -- the hamster buys his friendship
+verb 3
+wait frames 4
+item 34
+wait frames 8
+click
+wait frames 250
+point actor 11
+wait frames 8
+click
+wait frames 400
 
 # Room 19 is Edna's, and walking into it is the same wall `tentacle.txt` ends
 # against: door 461's Go To puts her at the top of the ladder the moment it
@@ -1561,6 +1788,8 @@ point 300
 wait frames 8
 click
 wait frames 200
+wait room 4
+wait iface
 expect room 4
 expect state 163 8
 hash the-laboratory-is-open

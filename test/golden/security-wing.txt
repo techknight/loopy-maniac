@@ -1,0 +1,4 @@
+in-the-hallway 43E23B7B
+room-22 39427267
+room-18 0B264163
+at-the-tentacle 7C3F9BF3

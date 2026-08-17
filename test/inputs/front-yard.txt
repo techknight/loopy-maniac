@@ -121,6 +121,8 @@ point 53
 wait frames 8
 click
 wait frames 400
+wait room 1
+wait iface
 expect room 1
 hash grating-shut
 

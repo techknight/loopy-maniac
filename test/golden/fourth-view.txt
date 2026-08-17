@@ -1,0 +1,11 @@
+dave-in-the-dungeon D4ED2404
+razor-in-the-hall DD55377A
+gargoyle-held B5544716
+silver-key-taken DE6C91FF
+pantry-raided 0BC307B2
+jar-of-pool-water 2DE1892A
+provisions-taken A4B394B7
+tentacle-satisfied-on-fruit-drinks 332F5636
+room-27 CBCBCAD1
+the-plant-is-grown 1792EA08
+dime-211-taken 72FBCDA2

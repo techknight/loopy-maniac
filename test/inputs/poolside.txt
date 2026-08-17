@@ -78,7 +78,7 @@ wait iface
 wait still 3
 expect room 44
 
-# 2275 to reach Edna's cousin Ted, 1230 to open the wall safe. Both are read
+# 1547 to reach Edna's cousin Ted, 1029 to open the wall safe. Both are read
 # out of the game rather than guessed: `MM_WATCH_VAR=51 ./mmhost ...` on the
 # first ninety steps of this file prints the branch of script 1 that chose
 # them. Assert them here, where the failure says what went wrong, rather than
@@ -354,6 +354,36 @@ wait frames 400
 expect owner 93 2
 
 log back out and upstairs
+# The fridge just visited is where Ed's cheese lives, and opening it is
+# what makes him hungry: his announcement is due in a few hundred steps and
+# his round trip sweeps the halls and the kitchen, shutting doors behind
+# him. The dining room next door is off his path -- Geluf's walkthrough
+# says exactly this: duck into a room, but not the kitchen.
+wait iface
+verb 1
+point 82
+wait frames 8
+click
+wait frames 200
+wait iface
+verb 13
+point 82
+wait frames 8
+click
+wait room 37
+wait iface
+wait still 2
+expect room 37
+wait frames 6000
+wait iface
+verb 13
+point 95
+wait frames 8
+click
+wait room 7
+wait iface
+wait still 2
+expect room 7
 move 8,150
 wait frames 4
 click
@@ -362,6 +392,13 @@ move 8,150
 wait frames 4
 click
 wait walk 2
+wait iface
+verb 1
+point 81
+wait frames 8
+click
+wait frames 200
+wait iface
 verb 13
 point 81
 wait frames 8
@@ -370,6 +407,7 @@ wait room 10
 wait iface
 wait still 2
 expect room 10
+wait iface
 verb 13
 point 230
 wait frames 8
@@ -416,6 +454,13 @@ wait frames 8
 click
 wait frames 400
 expect state 182 8
+wait iface
+verb 1
+point 182
+wait frames 8
+click
+wait frames 200
+wait iface
 verb 13
 point 182
 wait frames 8
@@ -601,6 +646,13 @@ wait room 12
 wait iface
 wait still 2
 expect room 12
+wait iface
+verb 1
+point 456
+wait frames 8
+click
+wait frames 100
+wait iface
 verb 13
 point 456
 wait frames 8
@@ -617,6 +669,13 @@ move 8,150
 wait frames 4
 click
 wait walk 2
+wait iface
+verb 1
+point 193
+wait frames 8
+click
+wait frames 200
+wait iface
 verb 13
 point 193
 wait frames 8
@@ -716,7 +775,7 @@ verb 4
 point 66
 wait frames 8
 click
-wait frames 400
+wait frames 100
 expect state 66 8
 
 # Script 47, from inside script 12. The camera goes to room 31 without anything
@@ -726,7 +785,9 @@ expect state 66 8
 # gets.
 log Dr Fred notices, in room 31
 wait iface
-wait frames 200
+wait frames 80
+wait room 29
+wait iface
 expect room 29
 expect state 139 8
 hash pool-drained
@@ -817,7 +878,7 @@ verb 1
 point 82
 wait frames 8
 click
-wait frames 200
+wait frames 80
 wait iface
 verb 13
 point 82
@@ -840,7 +901,7 @@ verb 1
 point 98
 wait frames 8
 click
-wait frames 200
+wait frames 80
 wait iface
 verb 13
 point 98
@@ -852,6 +913,8 @@ wait still 2
 expect room 36
 
 log out through the pantry
+wait frames 300
+wait room 36
 wait iface
 verb 11
 wait frames 4
@@ -895,7 +958,7 @@ verb 14
 point 141
 wait frames 8
 click
-wait frames 400
+wait frames 100
 expect owner 141 2
 hash glowing-key
 
@@ -915,7 +978,7 @@ verb 14
 point 142
 wait frames 8
 click
-wait frames 400
+wait frames 100
 expect owner 142 2
 hash radio-taken
 

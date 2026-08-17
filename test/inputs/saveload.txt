@@ -8,6 +8,7 @@
 log waiting for the attract sequence
 wait room 45
 wait frames 60
+wait room 45
 expect room 45
 
 # Dave is fixed; the game asks for two more. Each pick needs the cursor to
@@ -103,6 +104,8 @@ wait frames 8
 click
 wait room 1
 wait frames 30
+wait room 1
+wait iface
 expect room 1
 hash resumed
 
@@ -114,6 +117,8 @@ wait frames 8
 click
 wait room 1
 wait frames 30
+wait room 1
+wait iface
 expect room 1
 hash saved-from-the-menu
 
@@ -139,6 +144,8 @@ wait frames 8
 click
 wait room 1
 wait frames 60
+wait room 1
+wait iface
 expect room 1
 expect state 54 0
 hash restored-at-the-porch

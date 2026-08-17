@@ -1,0 +1,12 @@
+entry-hall CABBF325
+living-room 809249BC
+cabinet-open AD65C3BF
+radio-read 03E6B361
+stairwell F0537C4C
+lamp-on 798D1F23
+tape-taken C738ACC4
+back-in-the-living-room 0876279A
+tape-in-the-player 44B68107
+player-running 0FB9AFAE
+player-stopped EEAB4321
+tape-recovered 86AF1D15

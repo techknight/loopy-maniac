@@ -8,6 +8,7 @@
 log waiting for the attract sequence
 wait room 45
 wait frames 60
+wait room 45
 expect room 45
 
 # Dave is fixed; the game asks for two more. Each pick needs the cursor to
@@ -153,6 +154,13 @@ point 182
 wait frames 8
 click
 wait frames 300
+wait iface
+verb 1
+point 182
+wait frames 8
+click
+wait frames 200
+wait iface
 verb 13
 point 182
 wait frames 8
@@ -191,6 +199,8 @@ wait frames 8
 click
 wait frames 40
 wait frames 300
+wait room 13
+wait iface
 expect room 13
 expect var 192 1
 hash first-warning
@@ -224,6 +234,8 @@ wait frames 8
 click
 wait frames 40
 wait frames 300
+wait room 13
+wait iface
 expect room 13
 expect var 192 2
 hash second-warning
@@ -257,6 +269,8 @@ wait frames 8
 click
 wait frames 40
 wait frames 300
+wait room 13
+wait iface
 expect room 13
 expect var 192 3
 hash third-warning

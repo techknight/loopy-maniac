@@ -8,6 +8,7 @@
 log waiting for the attract sequence
 wait room 45
 wait frames 60
+wait room 45
 expect room 45
 
 # Dave is fixed; the game asks for two more. Each pick needs the cursor to

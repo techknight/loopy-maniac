@@ -245,6 +245,36 @@ expect owner 93 2
 hash pepsi-taken
 
 log back out of the kitchen and upstairs
+# The fridge just visited is where Ed's cheese lives, and opening it is
+# what makes him hungry: his announcement is due in a few hundred steps and
+# his round trip sweeps the halls and the kitchen, shutting doors behind
+# him. The dining room next door is off his path -- Geluf's walkthrough
+# says exactly this: duck into a room, but not the kitchen.
+wait iface
+verb 1
+point 82
+wait frames 8
+click
+wait frames 200
+wait iface
+verb 13
+point 82
+wait frames 8
+click
+wait room 37
+wait iface
+wait still 2
+expect room 37
+wait frames 6000
+wait iface
+verb 13
+point 95
+wait frames 8
+click
+wait room 7
+wait iface
+wait still 2
+expect room 7
 move 8,150
 wait frames 4
 click
@@ -253,6 +283,13 @@ move 8,150
 wait frames 4
 click
 wait walk 2
+wait iface
+verb 1
+point 81
+wait frames 8
+click
+wait frames 200
+wait iface
 verb 13
 point 81
 wait frames 8
@@ -261,6 +298,7 @@ wait room 10
 wait iface
 wait still 2
 expect room 10
+wait iface
 verb 13
 point 230
 wait frames 8
@@ -325,6 +363,13 @@ wait frames 8
 click
 wait frames 400
 expect state 182 8
+wait iface
+verb 1
+point 182
+wait frames 8
+click
+wait frames 200
+wait iface
 verb 13
 point 182
 wait frames 8
@@ -543,6 +588,8 @@ point 232
 wait frames 8
 click
 wait frames 400
+wait room 27
+wait iface
 expect room 27
 expect var 174 0
 

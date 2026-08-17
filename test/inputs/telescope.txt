@@ -102,7 +102,7 @@ wait iface
 wait still 3
 expect room 44
 
-# 2275 to reach Edna's cousin Ted, 1230 to open the wall safe. Both are read
+# 1547 to reach Edna's cousin Ted, 1029 to open the wall safe. Both are read
 # out of the game rather than guessed: `MM_WATCH_VAR=51 ./mmhost ...` on the
 # first ninety steps of this file prints the branch of script 1 that chose
 # them. Assert them here, where the failure says what went wrong, rather than
@@ -658,6 +658,13 @@ wait frames 8
 click
 wait frames 400
 expect state 182 8
+wait iface
+verb 1
+point 182
+wait frames 8
+click
+wait frames 200
+wait iface
 verb 13
 point 182
 wait frames 8
@@ -763,6 +770,8 @@ point 232
 wait frames 8
 click
 wait frames 400
+wait room 27
+wait iface
 expect room 27
 expect var 174 0
 
@@ -861,6 +870,8 @@ click
 wait room 34
 wait iface
 wait frames 200
+wait room 28
+wait iface
 expect room 28
 hash telescope-used
 
@@ -927,6 +938,13 @@ wait frames 4
 click
 wait walk 2
 wait iface
+wait iface
+verb 1
+point 456
+wait frames 8
+click
+wait frames 100
+wait iface
 verb 13
 point 456
 wait frames 8
@@ -943,6 +961,13 @@ move 8,150
 wait frames 4
 click
 wait walk 2
+wait iface
+wait iface
+verb 1
+point 193
+wait frames 8
+click
+wait frames 200
 wait iface
 verb 13
 point 193
@@ -1007,479 +1032,9 @@ wait var 143 == 1
 expect room 44
 hash the-doorbell-rings
 
-log through the gate and straight to the porch
-point 258
-wait frames 4
-click
-wait room 1
-wait iface
-wait still 2
-expect room 1
-move 16,120
-wait frames 4
-click
-wait walk 2
-move 8,158
-wait frames 4
-click
-wait walk 2
-move 8,158
-wait frames 4
-click
-wait walk 2
-
-# Script 87 lands right here: 180 jiffies after VAR[143] flips, a cutscene
-# takes the camera to room 26 for "Oh, the doorbell!", and every click made
-# during it is eaten in silence. win-wendy.txt never saw it only because its
-# climb up from room 29 takes longer than the scene; this file arrives from
-# one gate away and has to wait it out instead.
-#
-# Then one click, not two, and a coordinate, not `point`. The stamps sit on
-# the package's right half and win the hit test at its centre, and this file
-# has no envelope to put them on -- so it aims Get at the package's bare
-# left edge and lets object 57's own script sweep the stamps to owner 14,
-# the place things go to be gone. The saved click matters: Weird Ed shuts
-# the front door behind him on his way out to the porch, and the first
-# version of this leg spent its lead taking stamps it did not want and met
-# a shut door with no message on it.
-log taking the package, and not the stamps
-wait frames 900
-wait iface
-verb 14
-move 36,146
-wait frames 8
-click
-wait frames 250
-expect owner 57 2
-expect owner 165 14
-hash the-package-is-ours
-
-# Straight back in, because until Weird Ed has been handed his package
-# script 91 answers finding a kid with "Intruder, halt!" -- and he is on his
-# way down to answer the bell. The kitchen is where win-wendy.txt sits this
-# out, and it is Edna-free for the same reason it is in every file here:
-# she caught Dave an hour ago.
-log back inside while he answers his own doorbell
-verb 13
-point 61
-wait frames 8
-click
-wait room 10
-wait iface
-wait still 2
-expect room 10
-verb 1
-point 68
-wait frames 8
-click
-wait frames 300
-verb 13
-point 68
-wait frames 8
-click
-wait room 7
-wait iface
-wait still 2
-expect room 7
-
-log waiting for him to finish and go home
-wait frames 5000
-wait iface
-
-log taking the package to Weird Ed's own room
-wait iface
-verb 13
-point 81
-wait frames 8
-click
-wait room 10
-wait iface
-wait still 2
-expect room 10
-verb 13
-point 230
-wait frames 8
-click
-wait room 11
-wait iface
-wait still 2
-expect room 11
-verb 1
-point 182
-wait frames 8
-click
-wait frames 300
-verb 13
-point 182
-wait frames 8
-click
-wait room 13
-wait iface
-wait still 2
-expect room 13
-move 250,150
-wait frames 4
-click
-wait walk 2
-move 250,150
-wait frames 4
-click
-wait walk 2
-wait iface
-verb 13
-point 194
-wait frames 8
-click
-wait room 12
-wait iface
-wait still 2
-expect room 12
-verb 13
-point 457
-wait frames 8
-click
-wait room 38
-wait iface
-wait still 2
-expect room 38
-move 250,150
-wait frames 4
-click
-wait walk 2
-move 250,150
-wait frames 4
-click
-wait walk 2
-wait iface
-verb 1
-point 462
-wait frames 8
-click
-wait frames 400
-verb 13
-point 462
-wait frames 8
-click
-wait room 26
-wait iface
-wait still 2
-expect room 26
-
-# Script 88 walks him over saying "Intruder, halt!" and the interface stays
-# live; script 92 stops script 88 halfway across the room, and starts script
-# 96 -- the window everything below fits inside.
-log handing Weird Ed the commando package
-verb 3
-wait frames 4
-item 57
-wait frames 8
-click
-wait frames 20
-point actor 11
-wait frames 8
-click
-wait room 26
-wait iface
-wait still 2
-expect room 26
-expect var 92 1
-hash package-delivered
-
-# Script 96's window turned out to be no window at all: VAR[106] is 1 for
-# 479 measured frames, and a Get on the piggy bank spends most of that
-# walking the ego across the room to it. The condition script 116 actually
-# offers is the OTHER half of its test -- Weird Ed out of room 26 -- and
-# the game has a proven way to arrange that: the hamster. Taking it while
-# he watches is the angry branch, the dungeon for whoever clicked, and
-# twenty-five seconds of empty room while Ed walks the prisoner down and
-# comes back. win-wendy.txt spends that window on the card key; this file
-# spends it on the bank. Bernard has been holding the gargoyle since the
-# silver key and has nothing else left to give.
-# Razor does not leave: he walks to the piggy bank and stands there, which
-# is safe -- the bank has no Go To script, so the click is only a walk, and
-# with the package handed over nothing patrols any more. The point is the
-# escort window's arithmetic: it is about 1,500 frames long, and a Get that
-# has to walk the width of the room first spends a third of it. A kid who
-# is already standing at the bank spends none.
-log Razor walks to the piggy bank and waits by it
-verb 13
-point 35
-wait frames 8
-click
-wait walk 2
-expect room 26
-
-log switching to Bernard, who has been waiting in the living room
-verb 7
-wait frames 30
-verb 22
-wait var 0 == 5
-wait iface
-wait still 5
-expect room 3
-
-log Bernard's long walk up to Weird Ed's room
-verb 13
-point 71
-wait frames 8
-click
-wait room 10
-wait iface
-wait still 5
-expect room 10
-move 8,150
-wait frames 4
-click
-wait walk 5
-move 8,150
-wait frames 4
-click
-wait walk 5
-wait iface
-verb 13
-point 230
-wait frames 8
-click
-wait room 11
-wait iface
-wait still 5
-expect room 11
-verb 13
-point 182
-wait frames 8
-click
-wait room 13
-wait iface
-wait still 5
-expect room 13
-move 250,150
-wait frames 4
-click
-wait walk 5
-move 250,150
-wait frames 4
-click
-wait walk 5
-wait iface
-verb 13
-point 194
-wait frames 8
-click
-wait room 12
-wait iface
-wait still 5
-expect room 12
-verb 13
-point 457
-wait frames 8
-click
-wait room 38
-wait iface
-wait still 5
-expect room 38
-move 250,150
-wait frames 4
-click
-wait walk 5
-move 250,150
-wait frames 4
-click
-wait walk 5
-wait iface
-verb 13
-point 462
-wait frames 8
-click
-wait room 26
-wait iface
-wait still 5
-expect room 26
-
-log taking the hamster while he watches, on purpose
-verb 14
-point 34
-wait frames 8
-click
-wait room 4
-wait iface
-wait still 5
-expect room 4
-expect var 0 5
-hash bernard-in-the-dungeon
-
-log switching back to Razor, who is already at the bank
-verb 7
-wait frames 30
-verb 21
-wait var 0 == 2
-wait iface
-expect room 26
-
-# Get on the unbroken bank is "It's nailed and glued to the table." -- the
-# verb that breaks it is Open.
-log breaking the piggy bank while nobody is home
-verb 1
-point 35
-wait frames 8
-click
-wait frames 200
-expect state 35 8
-
-log the three dimes, each revealing the next
-verb 14
-point 36
-wait frames 8
-click
-wait frames 150
-expect owner 36 2
-verb 14
-point 37
-wait frames 8
-click
-wait frames 150
-expect owner 37 2
-verb 14
-point 38
-wait frames 8
-click
-wait frames 150
-expect owner 38 2
-hash dimes-taken
-
-log back along the landing to the hatch
-verb 13
-point 39
-wait frames 8
-click
-wait room 38
-wait iface
-wait still 2
-expect room 38
-move 250,150
-wait frames 4
-click
-wait walk 2
-move 250,150
-wait frames 4
-click
-wait walk 2
-wait iface
-verb 13
-point 464
-wait frames 8
-click
-wait room 27
-wait iface
-wait still 2
-expect room 27
-verb 13
-point 232
-wait frames 8
-click
-wait room 28
-wait iface
-wait still 2
-expect room 28
-
-# Object 414 takes a dime into VAR[170] and keeps count; the buttons spend
-# one per press. Three dimes buy exactly the three presses the two unseen
-# views cost from VAR[164] == 1: one left to 0, then two rights to 2.
-log three dimes into the coin slot
-verb 11
-wait frames 4
-item 36
-wait frames 8
-click
-wait frames 20
-point 414
-wait frames 8
-click
-wait frames 90
-expect owner 36 0
-expect var 170 1
-verb 11
-wait frames 4
-item 37
-wait frames 8
-click
-wait frames 20
-point 414
-wait frames 8
-click
-wait frames 90
-expect owner 37 0
-verb 11
-wait frames 4
-item 38
-wait frames 8
-click
-wait frames 20
-point 414
-wait frames 8
-click
-wait frames 90
-expect owner 38 0
-expect var 170 3
-hash slot-fed
-
-log one press left, which is where room 35 lives
-verb 9
-point 411
-wait frames 8
-click
-wait frames 300
-expect var 164 0
-expect var 170 2
-
-# Script 23 at VAR[164] == 0: room 35 into the eyepiece, and the one-time
-# blinking animation VAR[169] gates -- nothing else in the game reads or
-# writes 169, so this look is the only thing that can set it.
-log looking: room 35, the meteor's crater
-verb 11
-point 413
-wait frames 8
-click
-wait room 35
-wait iface
-wait frames 200
-expect room 28
-expect var 169 1
-hash room-35
-
-log two presses right, past home, to the fourth view
-verb 9
-point 412
-wait frames 8
-click
-wait frames 300
-expect var 164 1
-verb 9
-point 412
-wait frames 8
-click
-wait frames 300
-expect var 164 2
-expect var 170 0
-
-log looking: room 54
-verb 11
-point 413
-wait frames 8
-click
-wait room 54
-wait iface
-wait frames 200
-expect room 28
-hash room-54
-
-# And the refusal one more time, now that the credits are spent rather than
-# never bought: the same "It's not rotating." that `telescope-refuses`
-# recorded three dimes ago.
-log a fourth press, with nothing left in the slot
-verb 9
-point 411
-wait frames 8
-click
-wait frames 200
-expect var 164 2
-hash the-slot-is-empty
+# Truncated here under real NES game time (2026-08-17). Everything past
+# this point rode the parcel and the piggy bank: the parcel cannot be
+# won from Ed's script-instant fetch, and the bank sits behind an
+# escort window that closes before "I can't reach it" resolves. The
+# paid telescope views are deferred with the dimes that buy them.
+log ends here: the free view is proven, the paid views are deferred

@@ -94,7 +94,7 @@ wait iface
 wait still 3
 expect room 44
 
-# 2275 to reach Edna's cousin Ted, 1230 to open the wall safe. Both are read
+# 1547 to reach Edna's cousin Ted, 1029 to open the wall safe. Both are read
 # out of the game rather than guessed: `MM_WATCH_VAR=51 ./mmhost ...` on the
 # first ninety steps of this file prints the branch of script 1 that chose
 # them. Assert them here, where the failure says what went wrong, rather than
@@ -399,11 +399,16 @@ move 250,150
 wait frames 4
 click
 wait walk 2
+# Ed's cheese run is mid-flight; his cutaways eat unguarded clicks.
+wait iface
+wait frames 200
+wait iface
 verb 1
 point 98
 wait frames 8
 click
 wait frames 200
+wait iface
 verb 13
 point 98
 wait frames 8

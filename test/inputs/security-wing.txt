@@ -130,6 +130,13 @@ wait frames 8
 click
 wait frames 400
 expect state 182 8
+wait iface
+verb 1
+point 182
+wait frames 8
+click
+wait frames 200
+wait iface
 verb 13
 point 182
 wait frames 8

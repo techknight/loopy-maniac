@@ -1,0 +1,10 @@
+dave-in-the-dungeon D4ED2404
+razor-in-the-hall DD55377A
+gargoyle-held B5544716
+silver-key-taken DE6C91FF
+pantry-raided 8A0FC112
+jar-of-pool-water 227BB0DE
+radioactive-jar-loaded 4B7EDCE8
+the-oven-runs 4E5B78EA
+steam-tombstone A7940DFA
+bernard-carries-on 185918D9

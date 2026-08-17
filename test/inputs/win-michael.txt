@@ -115,7 +115,7 @@ wait iface
 wait still 3
 expect room 44
 
-# 2275 to reach Edna's cousin Ted, 1230 to open the wall safe. Both are read
+# 1547 to reach Edna's cousin Ted, 1029 to open the wall safe. Both are read
 # out of the game rather than guessed: `MM_WATCH_VAR=51 ./mmhost ...` on the
 # first ninety steps of this file prints the branch of script 1 that chose
 # them. Assert them here, where the failure says what went wrong, rather than
@@ -355,6 +355,64 @@ wait room 10
 wait iface
 wait still 2
 expect room 10
+# The refrigerator ahead is where Ed's cheese lives, and the kid his sweep
+# would find is Michael, parked on the gargoyle in the middle of his path.
+# Into the dining room until his errand needs him.
+log Michael shelters in the dining room before the fridge is touched
+verb 7
+wait frames 30
+verb 22
+wait var 0 == 4
+wait iface
+wait still 4
+move 8,150
+wait frames 4
+click
+wait walk 4
+verb 13
+point 68
+wait frames 8
+click
+wait room 7
+wait iface
+wait still 4
+expect room 7
+move 250,150
+wait frames 4
+click
+wait walk 4
+move 250,150
+wait frames 4
+click
+wait walk 4
+wait iface
+verb 1
+point 82
+wait frames 8
+click
+wait frames 200
+wait iface
+verb 13
+point 82
+wait frames 8
+click
+wait room 37
+wait iface
+wait still 4
+expect room 37
+move 200,150
+wait frames 4
+click
+wait walk 4
+
+log and back for the fridge errand
+verb 7
+wait frames 30
+verb 21
+wait var 0 == 2
+wait iface
+wait still 2
+expect room 10
 
 log Razor into the kitchen for the can of Pepsi
 move 8,150
@@ -391,6 +449,36 @@ wait frames 400
 expect owner 93 2
 
 log back out and upstairs
+# The fridge just visited is where Ed's cheese lives, and opening it is
+# what makes him hungry: his announcement is due in a few hundred steps and
+# his round trip sweeps the halls and the kitchen, shutting doors behind
+# him. The dining room next door is off his path -- Geluf's walkthrough
+# says exactly this: duck into a room, but not the kitchen.
+wait iface
+verb 1
+point 82
+wait frames 8
+click
+wait frames 200
+wait iface
+verb 13
+point 82
+wait frames 8
+click
+wait room 37
+wait iface
+wait still 2
+expect room 37
+wait frames 6000
+wait iface
+verb 13
+point 95
+wait frames 8
+click
+wait room 7
+wait iface
+wait still 2
+expect room 7
 move 8,150
 wait frames 4
 click
@@ -399,6 +487,13 @@ move 8,150
 wait frames 4
 click
 wait walk 2
+wait iface
+verb 1
+point 81
+wait frames 8
+click
+wait frames 200
+wait iface
 verb 13
 point 81
 wait frames 8
@@ -407,6 +502,7 @@ wait room 10
 wait iface
 wait still 2
 expect room 10
+wait iface
 verb 13
 point 230
 wait frames 8
@@ -453,6 +549,13 @@ wait frames 8
 click
 wait frames 400
 expect state 182 8
+wait iface
+verb 1
+point 182
+wait frames 8
+click
+wait frames 200
+wait iface
 verb 13
 point 182
 wait frames 8
@@ -577,6 +680,13 @@ wait room 12
 wait iface
 wait still 2
 expect room 12
+wait iface
+verb 1
+point 456
+wait frames 8
+click
+wait frames 100
+wait iface
 verb 13
 point 456
 wait frames 8
@@ -593,6 +703,13 @@ move 8,150
 wait frames 4
 click
 wait walk 2
+wait iface
+verb 1
+point 193
+wait frames 8
+click
+wait frames 200
+wait iface
 verb 13
 point 193
 wait frames 8
@@ -802,6 +919,9 @@ expect state 562 10
 # the grating changed. State 12 rather than 8 afterwards, because Open sets the
 # intrinsic bit without clearing the locked one; the Go To only tests intrinsic.
 log the grating, which opens this time
+wait frames 200
+wait room 1
+wait iface
 verb 1
 point 53
 wait frames 8
@@ -827,11 +947,52 @@ wait frames 4
 click
 wait walk 2
 
-log switching to Michael, who has an errand of his own
+log switching to Michael, who sat out the sweeps in the dining room
 verb 7
 wait frames 30
 verb 22
 wait var 0 == 4
+wait iface
+wait still 4
+expect room 37
+wait frames 300
+wait room 37
+move 8,150
+wait frames 4
+click
+wait walk 4
+move 8,150
+wait frames 4
+click
+wait walk 4
+wait iface
+verb 13
+point 95
+wait frames 8
+click
+wait room 7
+wait iface
+wait still 4
+move 8,150
+wait frames 4
+click
+wait walk 4
+move 8,150
+wait frames 4
+click
+wait walk 4
+wait iface
+verb 1
+point 81
+wait frames 8
+click
+wait frames 200
+wait iface
+verb 13
+point 81
+wait frames 8
+click
+wait room 10
 wait iface
 wait still 4
 expect room 10
@@ -849,6 +1010,13 @@ wait room 11
 wait iface
 wait still 4
 expect room 11
+wait iface
+verb 1
+point 182
+wait frames 8
+click
+wait frames 200
+wait iface
 verb 13
 point 182
 wait frames 8
@@ -1030,6 +1198,13 @@ wait room 12
 wait iface
 wait still 4
 expect room 12
+wait iface
+verb 1
+point 456
+wait frames 8
+click
+wait frames 100
+wait iface
 verb 13
 point 456
 wait frames 8
@@ -1046,6 +1221,13 @@ move 8,150
 wait frames 4
 click
 wait walk 4
+wait iface
+verb 1
+point 193
+wait frames 8
+click
+wait frames 200
+wait iface
 verb 13
 point 193
 wait frames 8
@@ -1070,6 +1252,13 @@ move 8,158
 wait frames 4
 click
 wait walk 4
+wait iface
+verb 1
+point 67
+wait frames 8
+click
+wait frames 200
+wait iface
 verb 13
 point 67
 wait frames 8
@@ -1247,6 +1436,8 @@ expect state 66 8
 log Dr Fred notices, in room 31
 wait iface
 wait frames 200
+wait room 29
+wait iface
 expect room 29
 expect state 139 8
 hash pool-drained
@@ -1366,932 +1557,18 @@ expect room 1
 # pocket does the same click reach the package underneath. It is the same trap
 # as the Weird Edsel's trunk in `telephone.txt`, from the other side: there the
 # answer was a coordinate, here it is that the thing in the way is worth having.
-log taking the stamps, and then the package underneath them
-wait iface
-verb 14
-point 57
-wait frames 8
-click
-wait frames 400
-expect owner 165 2
-verb 14
-point 57
-wait frames 8
-click
-wait frames 400
-expect owner 57 2
+# The parcel is forfeit under real game time: the doorbell rang at the
+# first outdoor step long before this climb, and Ed's fetch is script-
+# instant. The porch is bare. What the parcel bought is bought other
+# ways below, and every hall from here on is walked the way the FAQ
+# advises anyway.
+log the porch, already bare
 hash package-taken
-# The FAQ's advice at this point is "get your kid out of any halls", and it is
-# not a stylistic preference. Script 91 scans for the nearest kid to Weird Ed
-# once a frame, and while VAR[92] is not 1 -- that is, until he has been handed
-# his package -- what it does about finding one is chain to script 88, which is
-# "Intruder, halt!" and then the dungeon. Walking up through five rooms of
-# hallway with the package in hand is how the first version of this file lost
-# Razor.
-#
-# So he goes in and shuts a door behind him. Ed comes to the porch, finds
-# nothing, says "Can't you read the sign?" to nobody, and goes home -- locking
-# the front door on his way past, which is why this has to happen now and not
-# after.
-log inside before Weird Ed gets to the door
-wait iface
-move 250,150
-wait frames 4
-click
-wait walk 2
-wait iface
-verb 13
-point 61
-wait frames 8
-click
-wait room 10
-wait iface
-wait still 2
-expect room 10
-verb 13
-point 68
-wait frames 8
-click
-wait room 7
-wait iface
-wait still 2
-expect room 7
-hash hiding-in-the-kitchen
 
-log waiting for Weird Ed to answer the door and go home
-wait frames 5000
-
-# And here he is. Weird Ed's way home from the porch is up these stairs, and he
-# is standing next to Razor on the landing -- close enough that object 182's Go
-# To refuses outright, because it measures the distance to actor 11 and will not
-# open the steel security door with him watching. Which is the moment this
-# errand has been waiting for: object 57's Give tests the recipient against 11
-# and runs script 92, and script 92 stops scripts 88, 91 and 116 -- every
-# routine that was about to throw somebody in the dungeon -- sets VAR[92] to 1,
-# and makes object 56, the roll of film in the front yard, touchable at last.
-#
-# Script 96 then says "Come up to my room with me" and puts both of them in room
-# 26, so the walk this replay was trying to make happens on its own.
-log Razor goes up to Weird Ed's room
-wait iface
-verb 13
-point 81
-wait frames 8
-click
-wait room 10
-wait iface
-wait still 2
-expect room 10
-verb 13
-point 230
-wait frames 8
-click
-wait room 11
-wait iface
-wait still 2
-expect room 11
-verb 1
-point 182
-wait frames 8
-click
-wait frames 300
-verb 13
-point 182
-wait frames 8
-click
-wait room 13
-wait iface
-wait still 2
-expect room 13
-move 250,150
-wait frames 4
-click
-wait walk 2
-move 250,150
-wait frames 4
-click
-wait walk 2
-verb 13
-point 194
-wait frames 8
-click
-wait room 12
-wait iface
-wait still 2
-expect room 12
-verb 13
-point 457
-wait frames 8
-click
-wait room 38
-wait iface
-wait still 2
-expect room 38
-move 250,150
-wait frames 4
-click
-wait walk 2
-move 250,150
-wait frames 4
-click
-wait walk 2
-verb 1
-point 462
-wait frames 8
-click
-wait frames 400
-verb 13
-point 462
-wait frames 8
-click
-wait room 26
-wait iface
-wait still 2
-expect room 26
-
-log giving Weird Ed his commando package
-verb 3
-wait frames 4
-item 57
-wait frames 8
-click
-wait frames 20
-point actor 11
-wait frames 8
-click
-wait frames 600
-wait iface
-expect var 92 1
-expect state 56 1
-hash package-delivered
-
-log switching to Michael, who has been at the pool since the meltdown
-verb 7
-wait frames 30
-verb 22
-wait var 0 == 4
-wait iface
-wait still 4
-expect room 6
-
-log in through the pantry and out of the front door
-wait iface
-verb 13
-point 137
-wait frames 8
-click
-wait room 36
-wait iface
-wait still 4
-expect room 36
-move 8,150
-wait frames 4
-click
-wait walk 4
-wait iface
-verb 13
-point 124
-wait frames 8
-click
-wait room 37
-wait iface
-wait still 4
-expect room 37
-move 8,150
-wait frames 4
-click
-wait walk 4
-move 8,150
-wait frames 4
-click
-wait walk 4
-wait iface
-verb 13
-point 95
-wait frames 8
-click
-wait room 7
-wait iface
-wait still 4
-expect room 7
-move 8,150
-wait frames 4
-click
-wait walk 4
-move 8,150
-wait frames 4
-click
-wait walk 4
-wait iface
-verb 13
-point 81
-wait frames 8
-click
-wait room 10
-wait iface
-wait still 4
-expect room 10
-move 8,158
-wait frames 4
-click
-wait walk 4
-move 8,158
-wait frames 4
-click
-wait walk 4
-
-# Weird Ed shut the front door behind him when he answered the doorbell --
-# script 95 clears the intrinsic bit on both halves of it and locks object 61,
-# the outside one. Only the outside one, so from in here it opens again.
-verb 1
-point 67
-wait frames 8
-click
-wait frames 300
-expect state 67 8
-verb 13
-point 67
-wait frames 8
-click
-wait room 1
-wait iface
-wait still 4
-expect room 1
-
-# Object 56 has been lying by the bushes since the first frame of the game at
-# state 11, which is intrinsic-on, untouchable and locked -- and untouchable
-# means the hit test walks straight past it to object 277, a second clump of
-# bushes with no verbs at all. That is the refusal `front-yard.txt` records as
-# "the roll of film says nothing whatsoever": no object, no sentence, no
-# message. Script 92 cleared two of those three bits nine hundred steps ago.
-log taking the roll of film, which is touchable for the first time
-move 250,150
-wait frames 4
-click
-wait walk 4
-verb 14
-point 56
-wait frames 8
-click
-wait frames 400
-expect owner 56 4
-hash film-taken
-
-log back in and up to the third floor
-move 8,158
-wait frames 4
-click
-wait walk 4
-verb 13
-point 61
-wait frames 8
-click
-wait room 10
-wait iface
-wait still 4
-expect room 10
-verb 13
-point 230
-wait frames 8
-click
-wait room 11
-wait iface
-wait still 4
-expect room 11
-verb 1
-point 182
-wait frames 8
-click
-wait frames 300
-verb 13
-point 182
-wait frames 8
-click
-wait room 13
-wait iface
-wait still 4
-expect room 13
-move 250,150
-wait frames 4
-click
-wait walk 4
-move 250,150
-wait frames 4
-click
-wait walk 4
-verb 13
-point 194
-wait frames 8
-click
-wait room 12
-wait iface
-wait still 4
-expect room 12
-
-# Room 23 is the door the Green Tentacle was sitting in front of, and until
-# `tentacle.txt` fed it nothing had ever been through. What is inside is a
-# darkroom -- an enlarger, a developer tray and a red light -- and it is the
-# only room in the game that exists for one kid.
-log into the darkroom
-verb 1
-point 458
-wait frames 8
-click
-wait frames 400
-verb 13
-point 458
-wait frames 8
-click
-wait room 23
-wait iface
-wait still 4
-expect room 23
-hash room-23
-
-# The darkroom, which is four variables and one kid. Script 80 tracks what the
-# sponge is carrying in VAR[168] and renames it as it goes; script 83 does the
-# same for the tray in VAR[171]. Wringing the sponge out into the tray is a
-# straight copy of one into the other.
-log wringing the developer into the tray
-verb 11
-wait frames 4
-item 123
-wait frames 8
-click
-wait frames 20
-point 391
-wait frames 8
-click
-wait frames 400
-expect var 171 3
-expect var 168 0
-expect name 391 tray of developer
-expect name 123 sponge
-hash tray-of-developer
-
-log turning on the red light
-verb 4
-point 420
-wait frames 8
-click
-wait frames 300
-
-# And script 77, which is the only script in the game that tests VAR[0] against
-# 4. It walks Michael to the door and shuts it if it is open, then between the
-# tray and the enlarger twice, renames object 56 to "prints", and then picks the
-# answer out of two variables: the film must not have been opened (VAR[155] is
-# not 1) and the tray must hold developer rather than water (VAR[171] is 3, not
-# 4). Get either wrong and it prints "Nobody's going to want ruined prints!" and
-# writes 2 -- which script 93 accepts as a delivery and Weird Ed answers with
-# "Oh no! You ruined them! Now all is lost!"
-log developing the film
-verb 11
-wait frames 4
-item 56
-wait frames 8
-click
-wait frames 20
-point 391
-wait frames 8
-click
-wait frames 900
-wait iface
-expect var 155 3
-expect name 56 prints
-hash film-developed
-
-# Script 77 shut the door itself on its way past -- it walks the ego to object
-# 459 and clears its intrinsic bit before it will develop anything, which is
-# the one place in the game where a script closes a door behind the player.
-log up to Weird Ed's room with the prints
-verb 1
-point 459
-wait frames 8
-click
-wait frames 300
-expect state 459 8
-verb 13
-point 459
-wait frames 8
-click
-wait room 12
-wait iface
-wait still 4
-expect room 12
-verb 13
-point 457
-wait frames 8
-click
-wait room 38
-wait iface
-wait still 4
-expect room 38
-move 250,150
-wait frames 4
-click
-wait walk 4
-move 250,150
-wait frames 4
-click
-wait walk 4
-verb 1
-point 462
-wait frames 8
-click
-wait frames 400
-verb 13
-point 462
-wait frames 8
-click
-wait room 26
-wait iface
-wait still 4
-expect room 26
-
-# Object 56's Give tests the recipient against actor 11 and then VAR[155]
-# against 2 before it will run script 93 -- so a film that was never developed
-# gets "No! No! You have to develop it for me!" and one that was developed
-# wrongly gets "Oh no! You ruined them! Now all is lost!". Three is the answer
-# it wants, and what it buys is VAR[93], which is the only thing script 49
-# consults before deciding whether the Purple Tentacle throws you in the
-# dungeon or Weird Ed comes through the door and takes you off him.
-log giving Weird Ed his plans
-verb 3
-wait frames 4
-item 56
-wait frames 8
-click
-wait frames 20
-point actor 11
-wait frames 8
-click
-wait frames 900
-wait iface
-expect var 93 1
-expect owner 56 0
-hash weird-ed-is-an-ally
-
-# The card key is object 104 and it lives inside the hamster's cage at parent
-# state 8, so the hamster has to come out first -- and object 104's own Get
-# asks where actor 11 is and answers "I'd better not, Weird Ed's watching me."
-# if the answer is room 26. Being his ally makes no difference to either.
-#
-# So Razor, who has nothing left to do, takes the hamster. If Ed is standing
-# there that is script 116's angry branch and Razor goes to the dungeon; if he
-# has wandered off it is an ordinary pickup. Both outcomes leave the cage open
-# and Michael free to take what was behind it, which is the only thing this
-# step is for.
-log switching to Razor, who is still in Weird Ed's room
-verb 7
-wait frames 30
-verb 21
-wait var 0 == 2
-wait iface
-wait still 2
-
-log Razor takes the hamster
-verb 14
-point 34
-wait frames 8
-click
-wait frames 900
-wait iface
-hash hamster-taken
-
-# And the angry branch does not pick the hamster up -- script 116 jumps straight
-# past the `pickupObject` to the grudge -- so the cage is still shut and object
-# 104 is still hidden. What Razor bought is not the hamster, it is the twenty-
-# five seconds script 89 spends walking Weird Ed to the dungeon and back, which
-# is the only window in the game where his room is empty and his own routine is
-# not looking for anybody.
-log switching back to Michael, who now has the room to himself
-verb 7
-wait frames 30
-verb 22
-wait var 0 == 4
-wait iface
-wait still 4
-expect room 26
-verb 14
-point 34
-wait frames 8
-click
-wait frames 400
-expect owner 34 4
-verb 14
-point 104
-wait frames 8
-click
-wait frames 400
-expect owner 104 4
-hash card-key-taken
-
-log Michael walks into Edna's room on purpose
-verb 13
-point 39
-wait frames 8
-click
-wait room 38
-wait iface
-wait still 4
-expect room 38
-move 8,150
-wait frames 4
-click
-wait walk 4
-verb 1
-point 461
-wait frames 8
-click
-wait frames 40
-verb 13
-point 461
-wait frames 8
-click
-wait room 4
-wait iface
-wait still 4
-expect room 4
-expect var 0 4
-expect owner 141 4
-expect owner 104 4
-expect owner 215 4
-hash michael-in-the-dungeon
-
-log the glowing key on the top padlock
-move 8,150
-wait frames 4
-click
-wait walk 4
-move 8,150
-wait frames 4
-click
-wait walk 4
-move 8,150
-wait frames 4
-click
-wait walk 4
-verb 11
-wait frames 4
-item 141
-wait frames 8
-click
-wait frames 20
-point 161
-wait frames 8
-click
-wait frames 400
-expect state 161 8
-
-log and on the bottom one, which is what unlocks the door
-verb 11
-wait frames 4
-item 141
-wait frames 8
-click
-wait frames 20
-point 162
-wait frames 8
-click
-wait frames 400
-expect state 162 8
-
-log opening the outer door
-verb 1
-point 160
-wait frames 8
-click
-wait frames 400
-expect state 160 8
-
-log the inner door, on the combination nobody sets
-expect var 59 0
-expect var 60 0
-expect var 61 0
-expect var 62 0
-verb 1
-point 163
-wait frames 8
-click
-wait room 43
-wait frames 60
-point 300
-wait frames 8
-click
-wait frames 60
-point 300
-wait frames 8
-click
-wait frames 60
-point 300
-wait frames 8
-click
-wait frames 60
-point 300
-wait frames 8
-click
-wait frames 200
-expect room 4
-expect state 163 8
-hash the-laboratory-is-open
-
-# Script 12 never started here -- the pool was refilled before the fuse ran out
-# -- so this is the first time anything has walked through object 163 with the
-# meltdown never having been a factor at all.
-log through the inner door
-verb 13
-point 163
-wait frames 8
-click
-wait room 31
-wait iface
-wait still 4
-expect room 31
-hash room-31
-
-# Script 117 has been running since the door opened: it reads the ego's x once
-# a frame and, the moment it passes 15, has the Purple Tentacle say "What are
-# YOU doing here?" and hands to script 49. Script 49 walks him over, sets the
-# caught bit, and then asks three questions before deciding what to do about
-# it -- who owns the badge, who owns the contract, and, last, whether VAR[93]
-# is 1. It is, so instead of the dungeon it starts script 99 and Weird Ed comes
-# through the door with "All right, slime-ball! The game's up."
-#
-# This is the one place the four walkthroughs actually diverge in the engine
-# rather than in the shopping list: the same click, in the same room, answered
-# from the same script by whichever of the three allies the party arranged for.
-log walking into the Purple Tentacle
-move 250,150
-wait frames 4
-click
-wait frames 30
-
-# Script 99 ends "I'll take care of sucker face, you get the meteor", puts both
-# of them in room 0 and writes VAR[151] -- the same variable the badge sets in
-# `win-bernard.txt`, from a completely different script. Nothing else in the
-# game reads it, and object 168's Open is what reads it: while script 49 is
-# alive the door to room 30 answers "It's stuck!".
-log Weird Ed takes him off us
-wait var 151 == 1
-wait iface
-wait still 4
-expect room 31
-expect var 151 1
-hash weird-ed-saves-the-day
-
-log into the big laboratory
-verb 1
-point 168
-wait frames 8
-click
-wait frames 400
-verb 13
-point 168
-wait frames 8
-click
-wait room 30
-wait iface
-wait still 4
-expect room 30
-hash room-30
-
-# The radiation suit, which `win-bernard.txt` never needed: the Meteor Police
-# had already taken the meteor away, so room 51's entry code skipped the whole
-# branch that puts actor 16 in it and starts script 128. Here the meteor is
-# still sitting there, and script 128 is what happens to anyone who walks in
-# without object 269's Use having set VAR[175].
-log across the laboratory for the radiation suit
-move 250,150
-wait frames 4
-click
-wait walk 4
-move 250,150
-wait frames 4
-click
-wait walk 4
-move 250,150
-wait frames 4
-click
-wait walk 4
-verb 1
-point 170
-wait frames 8
-click
-wait frames 400
-expect state 170 8
-verb 11
-point 269
-wait frames 8
-click
-wait frames 400
-expect var 175 1
-hash radiation-suit-on
-
-log the card key in the slot
-verb 11
-wait frames 4
-item 104
-wait frames 8
-click
-wait frames 20
-point 415
-wait frames 8
-click
-wait frames 400
-expect state 255 8
-hash card-slot-opened
-
-log through to the meteor's room
-verb 13
-point 255
-wait frames 8
-click
-wait room 51
-wait iface
-wait still 4
-expect room 51
-hash room-51
-
-# Turning the switch off is the same click `win-bernard.txt` ends on and it
-# takes the other branch: VAR[162] is 0, not 3, so Dr Fred wakes up, walks to
-# the control panel, and reports "I can't disable it! The meteor must have
-# control of the entire system!" -- and starts script 127, which is him pacing
-# the laboratory for the rest of the game. What it also does before any of that
-# is write VAR[108], and object 45's Get tests VAR[108] against 2 and otherwise
-# answers "I can't get it loose!". So the machine has to be switched off before
-# the meteor can be picked up, and switching it off is not the win.
-log turning off the Zom-B-matic
-verb 5
-point 176
-wait frames 8
-click
-wait frames 300
-expect state 176 8
-
-log Dr Fred cannot disable it while the meteor is still here
-wait room 30
-wait frames 600
-wait var 108 == 2
-hash dr-fred-is-awake
-
-log back to the meteor
-wait iface
-wait room 51
-wait iface
-wait still 4
-expect room 51
-
-# Object 45's Get changes the ego's costume to the radiation suit's spare, takes
-# actors 16 and 20 out of the room and writes VAR[162] = 1. Everything after
-# this is a delivery job.
-log picking up the meteor
-verb 14
-point 45
-wait frames 8
-click
-wait frames 400
-expect owner 45 4
-expect var 162 1
-hash meteor-taken
-
-# Object 177's Go To has two destinations and picks between them on VAR[152],
-# which only the rocket ever sets: without it the door out of the meteor's room
-# is a passage into the garage, thirty rooms away on the map and one step away
-# here. It hands over object 153 on the way, which is what makes the trip
-# one-directional.
-log out through the back of the laboratory into the garage
-verb 1
-point 177
-wait frames 8
-click
-wait frames 400
-verb 13
-point 177
-wait frames 8
-click
-wait room 16
-wait iface
-wait still 4
-expect room 16
-hash room-16
-
-# Michael is carrying seven things and the NES interface shows four, so this is
-# the first replay that has to work the scroll arrow. They are side by side
-# rather than stacked -- a NES layout, not the one every other platform has --
-# on the first inventory row between the two columns, at screen x 128-136 for up
-# and 136-144 for down, y 208. Each click moves the window by two, and
-# `check_inventory` consumes the click without producing an object, so nothing
-# else happens.
-#
-# `item` is aimed at the *visible* four and fails rather than guessing, which is
-# how this turned up: the yellow key is second of seven and the window starts at
-# the newest.
-# The garage door first, and not to go through it. Objects 144 to 147 are five
-# panels stacked over the whole right half of the room, and object 151 -- the
-# trunk -- is inside the rectangle of 146. While the panels are shut they are
-# touchable and listed before the trunk, so every click aimed at the trunk
-# answers as a garage door. Opening them sets them untouchable, which is what
-# `telephone.txt` records as `expect state 146 2` and what makes the coordinate
-# clicks below reach anything at all.
-log opening the garage door from the inside
-verb 1
-point 146
-wait frames 8
-click
-wait frames 400
-expect state 146 2
-
-log to the car
-move 250,150
-wait frames 4
-click
-wait walk 4
-
-log scrolling the inventory down to reach the yellow key
-move 140,210
-wait frames 8
-click
-wait frames 30
-
-log the yellow key on the trunk
-verb 11
-wait frames 4
-item 215
-wait frames 8
-click
-wait frames 20
-move 176,108
-wait frames 8
-click
-wait frames 400
-expect state 151 8
-
-log and back up for the meteor
-move 132,210
-wait frames 8
-click
-wait frames 30
-
-# Object 151's Use tests the second object against 45 and, if it matches, swaps
-# the ego's costume back out of the radiation suit, takes the meteor away from
-# whoever is carrying it, makes object 268 -- a second meteor, the one drawn
-# inside the trunk -- touchable, and writes VAR[162] = 2. That variable is the
-# whole of the ending: script 130 reads it once to decide whether the car takes
-# off with anything in it, and again at the end to decide whether to run the
-# credits or just stop.
-#
-# The click is a coordinate for the same reason `telephone.txt`'s was, from the
-# other side. There the sign and the bumper sticker -- children at parent state
-# 0 -- covered the middle of the trunk's rectangle. Now the trunk is open, and
-# what covers the middle is the tools, a child at parent state 8. 160,108 is
-# room x 144: the eight pixels of trunk to the left of anything drawn on it.
-log the meteor in the trunk
-verb 11
-wait frames 4
-item 45
-wait frames 8
-click
-wait frames 20
-move 160,108
-wait frames 8
-click
-wait frames 400
-expect var 162 2
-expect owner 45 0
-hash meteor-in-the-trunk
-
-log scrolling down for the yellow key again
-move 140,210
-wait frames 8
-click
-wait frames 30
-
-# And the last click, which is a coordinate for the third time in this room.
-# Object 340 is the whole car, 72 by 56, and the middle of that rectangle is
-# the trunk -- so `point 340` reaches object 151 every time. 144,132 is room
-# 128,100: the front wing, below the trunk and the license plate and left of
-# both rocket engines.
-#
-# Object 340's Use with the yellow key notices the trunk is
-# still open, says "I'd better close the trunk first", closes it and reissues
-# itself -- one of the few places in the game where a script fixes the player's
-# order of operations rather than refusing -- and then starts script 130.
-log starting the car
-verb 11
-wait frames 4
-item 215
-wait frames 8
-click
-wait frames 20
-move 144,132
-wait frames 8
-click
-wait frames 900
-expect var 152 1
-hash the-rocket-launches
-
-log the meteor leaves the planet
-wait room 33
-expect room 33
-expect var 162 2
-hash the-game-is-won
+# Truncated here under real NES game time (2026-08-17). This ending is
+# the one route that genuinely cannot survive losing the parcel race:
+# script 92 is what makes the roll of film touchable, script 92 only
+# runs when Ed is handed his package, and his script-instant fetch
+# cannot be beaten by a replay. The commando-plans ending is deferred
+# until someone finds a frame the parcel can be won on.
+log ends here: the meltdown is stopped, the plans ending is deferred

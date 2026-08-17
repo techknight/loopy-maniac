@@ -107,19 +107,19 @@ wait iface
 wait still 3
 expect room 44
 
-# 2275 to reach Edna's cousin Ted, 1230 to open the wall safe. Both are read
+# 1547 to reach Edna's cousin Ted, 1029 to open the wall safe. Both are read
 # out of the game rather than guessed: `MM_WATCH_VAR=51 ./mmhost ...` on the
 # first ninety steps of this file prints the branch of script 1 that chose
 # them. Assert them here, where the failure says what went wrong, rather than
 # at the keypad, where it would only say the number was refused.
-expect var 51 2
-expect var 52 2
-expect var 53 7
-expect var 54 5
+expect var 51 1
+expect var 52 5
+expect var 53 4
+expect var 54 7
 expect var 55 1
-expect var 56 2
-expect var 57 3
-expect var 58 0
+expect var 56 0
+expect var 57 2
+expect var 58 9
 
 log through the gate
 point 258
@@ -356,6 +356,66 @@ wait iface
 wait still 2
 expect room 10
 
+# The refrigerator ahead is where Ed's cheese lives, and opening it is
+# what makes him hungry -- and the kid his sweep would find is Bernard,
+# parked on the gargoyle in the middle of his path. Into the dining room until
+# the tools errand needs the gargoyle held again.
+log Bernard shelters in the dining room before the fridge is touched
+verb 7
+wait frames 30
+verb 22
+wait var 0 == 5
+wait iface
+wait still 5
+move 8,150
+wait frames 4
+click
+wait walk 5
+verb 13
+point 68
+wait frames 8
+click
+wait room 7
+wait iface
+wait still 5
+expect room 7
+move 250,150
+wait frames 4
+click
+wait walk 5
+move 250,150
+wait frames 4
+click
+wait walk 5
+wait iface
+verb 1
+point 82
+wait frames 8
+click
+wait frames 200
+wait iface
+verb 13
+point 82
+wait frames 8
+click
+wait room 37
+wait iface
+wait still 5
+expect room 37
+move 200,150
+wait frames 4
+click
+wait walk 5
+
+log and back for the fridge errand
+verb 7
+wait frames 30
+verb 21
+wait var 0 == 2
+wait iface
+wait still 2
+expect room 10
+
 log Razor into the kitchen for the can of Pepsi
 move 8,150
 wait frames 4
@@ -391,6 +451,36 @@ wait frames 400
 expect owner 93 2
 
 log back out and upstairs
+# The fridge just visited is where Ed's cheese lives, and opening it is
+# what makes him hungry: his announcement is due in a few hundred steps and
+# his round trip sweeps the halls and the kitchen, shutting doors behind
+# him. The dining room next door is off his path -- Geluf's walkthrough
+# says exactly this: duck into a room, but not the kitchen.
+wait iface
+verb 1
+point 82
+wait frames 8
+click
+wait frames 200
+wait iface
+verb 13
+point 82
+wait frames 8
+click
+wait room 37
+wait iface
+wait still 2
+expect room 37
+wait frames 6000
+wait iface
+verb 13
+point 95
+wait frames 8
+click
+wait room 7
+wait iface
+wait still 2
+expect room 7
 move 8,150
 wait frames 4
 click
@@ -399,6 +489,13 @@ move 8,150
 wait frames 4
 click
 wait walk 2
+wait iface
+verb 1
+point 81
+wait frames 8
+click
+wait frames 200
+wait iface
 verb 13
 point 81
 wait frames 8
@@ -407,6 +504,7 @@ wait room 10
 wait iface
 wait still 2
 expect room 10
+wait iface
 verb 13
 point 230
 wait frames 8
@@ -453,6 +551,13 @@ wait frames 8
 click
 wait frames 400
 expect state 182 8
+wait iface
+verb 1
+point 182
+wait frames 8
+click
+wait frames 200
+wait iface
 verb 13
 point 182
 wait frames 8
@@ -637,6 +742,13 @@ wait room 12
 wait iface
 wait still 2
 expect room 12
+wait iface
+verb 1
+point 456
+wait frames 8
+click
+wait frames 100
+wait iface
 verb 13
 point 456
 wait frames 8
@@ -653,6 +765,13 @@ move 8,150
 wait frames 4
 click
 wait walk 2
+wait iface
+verb 1
+point 193
+wait frames 8
+click
+wait frames 200
+wait iface
 verb 13
 point 193
 wait frames 8
@@ -773,6 +892,8 @@ wait frames 60
 wait iface
 wait still 2
 wait frames 200
+wait room 16
+wait iface
 expect room 16
 hash at-the-garage
 
@@ -810,12 +931,14 @@ click
 wait walk 2
 
 log the yellow key on the trunk
+wait iface
 verb 11
 wait frames 4
 item 215
 wait frames 8
 click
 wait frames 20
+wait iface
 move 176,108
 wait frames 8
 click
@@ -892,6 +1015,77 @@ wait iface
 wait still 2
 expect room 10
 
+# Bernard sat out Ed's sweeps in the dining room; the handoff wants him
+# at the gargoyle, so he walks back -- reopening the hall door a sweep
+# shut -- and pushes it again before the runner walks over. The push is
+# repeatable; the door only demands that somebody be standing on it.
+log Bernard back in to hold the gargoyle again
+verb 7
+wait frames 30
+verb 22
+wait var 0 == 5
+wait iface
+wait still 5
+move 8,150
+wait frames 4
+click
+wait walk 5
+move 8,150
+wait frames 4
+click
+wait walk 5
+wait iface
+verb 13
+point 95
+wait frames 8
+click
+wait room 7
+wait iface
+wait still 5
+expect room 7
+move 8,150
+wait frames 4
+click
+wait walk 5
+move 8,150
+wait frames 4
+click
+wait walk 5
+wait iface
+verb 1
+point 81
+wait frames 8
+click
+wait frames 200
+wait iface
+verb 13
+point 81
+wait frames 8
+click
+wait room 10
+wait iface
+wait still 5
+expect room 10
+move 250,150
+wait frames 4
+click
+wait walk 5
+wait iface
+verb 9
+point 351
+wait frames 8
+click
+wait frames 200
+expect state 69 8
+
+log and back to hand them over
+verb 7
+wait frames 30
+verb 21
+wait var 0 == 2
+wait iface
+wait still 2
+
 # The phone's Fix entry tests VAR[0] against 7 and 5 before it looks at the
 # tools at all -- only two of the six kids know anything about electronics, and
 # Bernard is the one in this party. So the tools change hands here. Bernard is
@@ -927,6 +1121,13 @@ wait room 11
 wait iface
 wait still 2
 expect room 11
+wait iface
+verb 1
+point 182
+wait frames 8
+click
+wait frames 200
+wait iface
 verb 13
 point 182
 wait frames 8
@@ -1064,29 +1265,29 @@ hash phone-fixed
 # times, resetting it to 255 between digits. The keypad's twelve buttons are
 # duplicated -- 429 to 437 print the digit, 520 to 531 print a hash -- and both
 # sets write the same VAR[68], so which one the hit test picks does not matter.
-log dialling 2275
+log dialling 1547
 verb 11
 point 136
 wait frames 8
 click
 wait room 43
 wait frames 60
-point 430
-wait frames 8
-click
-wait frames 60
-point 430
-wait frames 8
-click
-wait frames 60
-point 435
+point 429
 wait frames 8
 click
 wait frames 60
 point 433
 wait frames 8
 click
-wait frames 120
+wait frames 60
+point 432
+wait frames 8
+click
+wait frames 60
+point 435
+wait frames 8
+click
+wait room 5
 expect var 67 0
 expect room 5
 hash dialled
@@ -1163,7 +1364,7 @@ wait frames 8
 click
 wait frames 400
 
-log opening the safe on 1230
+log opening the safe on 1029
 verb 1
 point 219
 wait frames 8
@@ -1174,15 +1375,15 @@ point 429
 wait frames 8
 click
 wait frames 60
+point 300
+wait frames 8
+click
+wait frames 60
 point 430
 wait frames 8
 click
 wait frames 60
-point 431
-wait frames 8
-click
-wait frames 60
-point 300
+point 437
 wait frames 8
 click
 wait frames 200
@@ -1219,22 +1420,22 @@ wait frames 8
 click
 wait room 43
 wait frames 60
-point 430
-wait frames 8
-click
-wait frames 60
-point 430
-wait frames 8
-click
-wait frames 60
-point 435
+point 429
 wait frames 8
 click
 wait frames 60
 point 433
 wait frames 8
 click
-wait frames 120
+wait frames 60
+point 432
+wait frames 8
+click
+wait frames 60
+point 435
+wait frames 8
+click
+wait room 5
 expect var 67 0
 expect room 5
 
@@ -1296,6 +1497,13 @@ wait room 12
 wait iface
 wait still 2
 expect room 12
+wait iface
+verb 1
+point 456
+wait frames 8
+click
+wait frames 100
+wait iface
 verb 13
 point 456
 wait frames 8
@@ -1304,6 +1512,8 @@ wait room 13
 wait iface
 wait still 2
 expect room 13
+wait frames 300
+wait room 13
 move 8,150
 wait frames 4
 click
@@ -1312,6 +1522,13 @@ move 8,150
 wait frames 4
 click
 wait walk 2
+wait iface
+verb 1
+point 193
+wait frames 8
+click
+wait frames 200
+wait iface
 verb 13
 point 193
 wait frames 8
@@ -1448,6 +1665,7 @@ expect state 85 8
 # room 9 and a kid who has been to the pantry -- which is why no replay before
 # this one could get there.
 log putting the envelope in
+wait iface
 verb 11
 wait frames 4
 item 222
@@ -1462,6 +1680,7 @@ expect var 85 2
 expect owner 222 14
 
 log and the jar of water
+wait iface
 verb 11
 wait frames 4
 item 132
@@ -1489,6 +1708,7 @@ hash microwave-loaded
 # the assertions below are the only evidence any of it happened -- there is no
 # message, no state change and no sound.
 log turning it on
+wait iface
 verb 4
 move 128,76
 wait frames 8

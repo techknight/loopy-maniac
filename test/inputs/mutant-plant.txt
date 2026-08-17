@@ -94,7 +94,7 @@ wait iface
 wait still 3
 expect room 44
 
-# 2275 to reach Edna's cousin Ted, 1230 to open the wall safe. Both are read
+# 1547 to reach Edna's cousin Ted, 1029 to open the wall safe. Both are read
 # out of the game rather than guessed: `MM_WATCH_VAR=51 ./mmhost ...` on the
 # first ninety steps of this file prints the branch of script 1 that chose
 # them. Assert them here, where the failure says what went wrong, rather than
@@ -399,11 +399,16 @@ move 250,150
 wait frames 4
 click
 wait walk 2
+# Ed's cheese run is mid-flight; his cutaways eat unguarded clicks.
+wait iface
+wait frames 200
+wait iface
 verb 1
 point 98
 wait frames 8
 click
 wait frames 200
+wait iface
 verb 13
 point 98
 wait frames 8
@@ -524,6 +529,36 @@ wait iface
 wait still 2
 expect room 7
 log back out and upstairs
+# The fridge just visited is where Ed's cheese lives, and opening it is
+# what makes him hungry: his announcement is due in a few hundred steps and
+# his round trip sweeps the halls and the kitchen, shutting doors behind
+# him. The dining room next door is off his path -- Geluf's walkthrough
+# says exactly this: duck into a room, but not the kitchen.
+wait iface
+verb 1
+point 82
+wait frames 8
+click
+wait frames 200
+wait iface
+verb 13
+point 82
+wait frames 8
+click
+wait room 37
+wait iface
+wait still 2
+expect room 37
+wait frames 6000
+wait iface
+verb 13
+point 95
+wait frames 8
+click
+wait room 7
+wait iface
+wait still 2
+expect room 7
 move 8,150
 wait frames 4
 click
@@ -532,6 +567,13 @@ move 8,150
 wait frames 4
 click
 wait walk 2
+wait iface
+verb 1
+point 81
+wait frames 8
+click
+wait frames 200
+wait iface
 verb 13
 point 81
 wait frames 8
@@ -540,6 +582,10 @@ wait room 10
 wait iface
 wait still 2
 expect room 10
+# Ed fetches his package around now; his cutaways eat clicks.
+wait frames 300
+wait room 10
+wait iface
 verb 13
 point 230
 wait frames 8
@@ -585,6 +631,13 @@ wait frames 8
 click
 wait frames 400
 expect state 182 8
+wait iface
+verb 1
+point 182
+wait frames 8
+click
+wait frames 200
+wait iface
 verb 13
 point 182
 wait frames 8
@@ -690,6 +743,8 @@ point 232
 wait frames 8
 click
 wait frames 400
+wait room 27
+wait iface
 expect room 27
 expect var 174 0
 
@@ -788,5 +843,7 @@ click
 wait room 34
 wait iface
 wait frames 200
+wait room 28
+wait iface
 expect room 28
 hash telescope-used

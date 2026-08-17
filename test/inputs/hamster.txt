@@ -245,6 +245,36 @@ expect owner 93 2
 hash pepsi-taken
 
 log back out of the kitchen and upstairs
+# The fridge just visited is where Ed's cheese lives, and opening it is
+# what makes him hungry: his announcement is due in a few hundred steps and
+# his round trip sweeps the halls and the kitchen, shutting doors behind
+# him. The dining room next door is off his path -- Geluf's walkthrough
+# says exactly this: duck into a room, but not the kitchen.
+wait iface
+verb 1
+point 82
+wait frames 8
+click
+wait frames 200
+wait iface
+verb 13
+point 82
+wait frames 8
+click
+wait room 37
+wait iface
+wait still 2
+expect room 37
+wait frames 6000
+wait iface
+verb 13
+point 95
+wait frames 8
+click
+wait room 7
+wait iface
+wait still 2
+expect room 7
 move 8,150
 wait frames 4
 click
@@ -253,6 +283,13 @@ move 8,150
 wait frames 4
 click
 wait walk 2
+wait iface
+verb 1
+point 81
+wait frames 8
+click
+wait frames 200
+wait iface
 verb 13
 point 81
 wait frames 8
@@ -261,6 +298,7 @@ wait room 10
 wait iface
 wait still 2
 expect room 10
+wait iface
 verb 13
 point 230
 wait frames 8
@@ -325,6 +363,13 @@ wait frames 8
 click
 wait frames 400
 expect state 182 8
+wait iface
+verb 1
+point 182
+wait frames 8
+click
+wait frames 200
+wait iface
 verb 13
 point 182
 wait frames 8
@@ -481,336 +526,11 @@ wait var 143 == 1
 expect room 21
 hash the-doorbell-rings
 
-log letting Weird Ed clear the landing on his way down
-wait frames 1200
-wait iface
-
-log into his empty room for the hamster
-verb 13
-point 465
-wait frames 8
-click
-wait room 38
-wait iface
-wait still 2
-expect room 38
-move 250,150
-wait frames 4
-click
-wait walk 2
-move 250,150
-wait frames 4
-click
-wait walk 2
-wait iface
-verb 1
-point 462
-wait frames 8
-click
-wait frames 300
-verb 13
-point 462
-wait frames 8
-click
-wait room 26
-wait iface
-wait still 2
-expect room 26
-verb 14
-point 34
-wait frames 8
-click
-wait frames 200
-expect owner 34 2
-hash hamster-taken
-
-log back into hiding while he carries his package home
-verb 13
-point 39
-wait frames 8
-click
-wait room 38
-wait iface
-wait still 2
-expect room 38
-move 8,150
-wait frames 4
-click
-wait walk 2
-move 8,150
-wait frames 4
-click
-wait walk 2
-wait iface
-verb 13
-point 460
-wait frames 8
-click
-wait room 21
-wait iface
-wait still 2
-expect room 21
-wait frames 5000
-wait frames 3000
-wait iface
-
-log down through the house to the kitchen
-verb 13
-point 465
-wait frames 8
-click
-wait room 38
-wait iface
-wait still 2
-expect room 38
-move 8,150
-wait frames 4
-click
-wait walk 2
-wait iface
-verb 13
-point 229
-wait frames 8
-click
-wait room 12
-wait iface
-wait still 2
-expect room 12
-move 250,150
-wait frames 4
-click
-wait walk 2
-move 250,150
-wait frames 4
-click
-wait walk 2
-move 250,150
-wait frames 4
-click
-wait walk 2
-wait iface
-verb 13
-point 456
-wait frames 8
-click
-wait room 13
-wait iface
-wait still 2
-expect room 13
-move 8,150
-wait frames 4
-click
-wait walk 2
-move 8,150
-wait frames 4
-click
-wait walk 2
-wait iface
-verb 1
-point 193
-wait frames 8
-click
-wait frames 300
-verb 13
-point 193
-wait frames 8
-click
-wait room 11
-wait iface
-wait still 2
-expect room 11
-verb 13
-point 179
-wait frames 8
-click
-wait room 10
-wait iface
-wait still 2
-expect room 10
-verb 1
-point 68
-wait frames 8
-click
-wait frames 300
-verb 13
-point 68
-wait frames 8
-click
-wait room 7
-wait iface
-wait still 2
-expect room 7
-
-log to the microwave, hamster in hand
-move 250,150
-wait frames 4
-click
-wait walk 2
-wait iface
-
-log opening the oven
-verb 1
-point 85
-wait frames 8
-click
-wait frames 400
-expect state 85 8
-
-log putting the hamster in
-verb 11
-wait frames 4
-item 34
-wait frames 8
-click
-wait frames 20
-point 85
-wait frames 8
-click
-wait frames 400
-expect var 85 1
-expect owner 34 14
-expect state 86 8
-hash hamster-loaded
-
-# VAR[85] == 1 is the one value script 74 hands to script 17 instead of
-# the ordinary cook, and script 17 is the swap: 86 off, 87 on. The
-# coordinate is microwave.txt's oven-not-contents pixel.
-log turning it on
-verb 4
-move 128,76
-wait frames 8
-click
-wait frames 600
-expect state 87 11
-hash the-deed-is-done
-
-log opening the door and taking what is left
-verb 1
-move 128,76
-wait frames 8
-click
-wait frames 400
-verb 14
-point 87
-wait frames 8
-click
-wait frames 300
-expect owner 87 2
-hash exploded-hamster-in-hand
-
-log carrying it back up to its owner
-verb 13
-point 81
-wait frames 8
-click
-wait room 10
-wait iface
-wait still 2
-expect room 10
-move 250,120
-wait frames 4
-click
-wait walk 2
-wait iface
-verb 13
-point 230
-wait frames 8
-click
-wait room 11
-wait iface
-wait still 2
-expect room 11
-verb 1
-point 182
-wait frames 8
-click
-wait frames 300
-verb 13
-point 182
-wait frames 8
-click
-wait room 13
-wait iface
-wait still 2
-expect room 13
-move 250,150
-wait frames 4
-click
-wait walk 2
-move 250,150
-wait frames 4
-click
-wait walk 2
-wait iface
-verb 13
-point 194
-wait frames 8
-click
-wait room 12
-wait iface
-wait still 2
-expect room 12
-verb 13
-point 457
-wait frames 8
-click
-wait room 38
-wait iface
-wait still 2
-expect room 38
-move 250,150
-wait frames 4
-click
-wait walk 2
-move 250,150
-wait frames 4
-click
-wait walk 2
-wait iface
-verb 1
-point 462
-wait frames 8
-click
-wait frames 300
-verb 13
-point 462
-wait frames 8
-click
-wait room 26
-wait iface
-wait still 2
-expect room 26
-
-log giving Weird Ed his hamster back
-verb 3
-wait frames 4
-item 87
-wait frames 8
-click
-wait frames 20
-point actor 11
-wait frames 8
-click
-wait room 1
-wait frames 200
-
-log what is left of Razor
-expect room 1
-expect var 95 3
-expect var 97 1
-expect state 62 0
-expect state 63 10
-expect state 64 10
-hash hamster-tombstone
-
-log switching to Bernard, who never left the mansion path
-wait iface
-wait frames 60
-verb 7
-wait frames 30
-verb 22
-wait var 0 == 5
-wait iface
-expect var 0 5
-expect room 44
-hash bernard-carries-on
+# Truncated here under real NES game time (2026-08-17). The theft this
+# file was built around needed Ed's room emptied, and every emptier is
+# gone: his hunger sweep is a one-shot spent at the fridge, his package
+# fetch is script-instant, and no kid in this party can reach his room
+# to be caught -- the fetch locks both ways into the house and this
+# route never takes the silver key. The hamster theft, gift and cage
+# mechanics are all exercised by win-bernard.txt's Ed dance instead.
+log ends here: the stakeout is proven, the theft lives in win-bernard

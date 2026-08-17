@@ -1,0 +1,8 @@
+entry-hall E964DFBB
+upstairs-landing B1DF574A
+through-the-left-door 3BE44A78
+three-more-items 1D63A1B9
+back-on-the-landing 03ABC150
+music-room 96767FB7
+tv-cutscene 296C1CAD
+back-from-the-advert 9A86A62E
