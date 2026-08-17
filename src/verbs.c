@@ -575,13 +575,21 @@ static void draw_inventory(uint8_t *framebuffer, int pitch)
 
 	// The arrows are side by side on NES, not stacked, and both sit on the
 	// first row between the two columns.
+	//
+	// The down arrow's condition is a deliberate divergence from the NES
+	// (see NES-CHANGES.md): the original shows it as soon as a second row
+	// exists -- offset + 2 < count, ScummVM's `isNES ? 2 : 4` -- so a
+	// third item puts an arrow on screen with nothing hidden behind it.
+	// Every other SCUMM v2 platform waits for a genuinely hidden item,
+	// and that is what the arrow means, so this port does too.
+	// check_inventory() guards the click with the same test.
 	if (mm.inventory_offset > 0) {
 		uint8_t up[2] = { MM_INV_ARROW_UP, 0 };
 
 		mm_draw_string(framebuffer, pitch, MM_INV_ARROW_UP_X,
 		               MM_VERB_TOP + MM_INV_AREA_TOP, up, 0);
 	}
-	if (mm.inventory_offset + 2 < count) {
+	if (mm.inventory_offset + MM_INV_VISIBLE < count) {
 		uint8_t down[2] = { MM_INV_ARROW_DOWN, 0 };
 
 		mm_draw_string(framebuffer, pitch, MM_INV_ARROW_DOWN_X,

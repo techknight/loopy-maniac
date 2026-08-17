@@ -138,7 +138,7 @@ int mm_mouse_over_inventory(void)
 // is why the index is counted back from the total rather than forward from
 // zero -- get this wrong and the player picks up the wrong item.
 //
-// A deliberate divergence from ScummVM, and the only one in the interface:
+// A deliberate divergence from ScummVM (NES-CHANGES.md keeps the list):
 // redrawV2Inventory walks the list backwards for NES, but checkV2Inventory
 // walks it forwards for every platform. With more than one item carried those
 // two disagree, so clicking the first slot picks the last item. Matching the
@@ -169,7 +169,11 @@ static int check_inventory(int x, int y, int primary)
 			return 0;
 		}
 		if (x >= INV_ARROW_DN_L && x < INV_ARROW_DN_R) {
-			if (mm.inventory_offset + 2 < count)
+			// + 4, not the NES's + 2: the arrow only appears when
+			// an item is actually hidden, and the guard must match
+			// what draw_inventory() shows or an invisible arrow
+			// would still take clicks. See NES-CHANGES.md.
+			if (mm.inventory_offset + 4 < count)
 				mm.inventory_offset += 2;
 			return 0;
 		}

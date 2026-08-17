@@ -14,6 +14,9 @@ SNES-SuperMonkeyIsland. That is tractable because the genuinely NES-specific
 logic in ScummVM is only ~3,600 lines and the v1/v2 virtual machine another
 ~4–5k.
 
+Fidelity to the NES original is the default; every place the port deliberately
+behaves differently is recorded in [NES-CHANGES.md](NES-CHANGES.md).
+
 Two things make the target unusually well suited to this game:
 
 - **The video model matches almost exactly.** ScummVM renders Maniac Mansion NES
