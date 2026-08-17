@@ -790,6 +790,38 @@ pointer: the inventory scroll arrows are clickable, and the corner hotspot
 opens the same menu Start would, which is also where saving lives. Only the
 quicksave gestures stay pad-only.
 
+While the LOOPY CAM's viewfinder is up (see below), the map changes: the
+cursor aims the reticle, **R**/**L** zoom it (or click **ZOOM IN** /
+**ZOOM OUT** where Turn On / Turn Off normally sit), **A** or a click in the
+scene prints, **B** or a right click resumes the game. Everything else is
+disconnected until the camera is put away.
+
+## Printing stickers
+
+Jeff carries a **LOOPY CAM** — the one object in the game the NES ROM knows
+nothing about, and the reason a Loopy port of an adventure game gets to use
+the console's defining peripheral. USE it and the world freezes under a
+viewfinder; frame anything on screen and print it to the sticker printer.
+The engine answers READ with a different line depending on who is asking —
+ask Michael, the college paper's ace photographer, for his review — and the
+cam can be handed between kids with GIVE like any other object.
+
+The print window is the BIOS's 256×241 dots through the standard **XS-11**
+cassette (40×30 mm, the one this was tested against). The **XS-14** four-up
+cassette prints the same window as four small stickers. The **XS-31** VHS
+spine cassette is refused with a status message — its long format is
+undocumented and untestable from here. No cassette at all is reported the
+moment the viewfinder opens.
+
+The whole path works in LoopyMSE 0.5.3, which hooks the BIOS print call and
+writes `print_YYYYMMDD_*.png` beside the ROM (see the `[printer]` section of
+`loopymse.ini`); `test/emu/loopy-cam.txt` is an autopilot route that proves
+it end to end. On the desktop harness a print lands as `build/print-NNN.png`,
+and two environment knobs stand in for hardware: `MM_PRINT_SEAL` overrides
+the cassette answer (0 none, 3 VHS) and `MM_PRINT_STATUS` forces the BIOS
+status code (say, 4 for a jam). `test/inputs/loopy-cam.txt` drives the item,
+the viewfinder and a print in the replay suite.
+
 ## Building
 
 Requires an `sh-elf` GCC from the [Wonderful Toolchain](https://wonderful.asie.pl/)

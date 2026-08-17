@@ -22,6 +22,7 @@
 #include <string.h>
 
 #include "gfx.h"
+#include "loopycam.h"
 #include "lp_res.h"
 #include "mm.h"
 #include "vm/vars.h"
@@ -721,6 +722,11 @@ static uint32_t ui_hash(const uint8_t *framebuffer)
 		h = ui_hash_bytes(h, v->name, (unsigned) sizeof v->name);
 	}
 
+	// The camera mode replaces the whole band, so its state is band
+	// state: without this fold the replaced band would draw once and
+	// freeze, its inputs invisible to everything hashed above.
+	h = mm_loopycam_ui_hash(h);
+
 	h = ui_hash_bytes(h, &ego, sizeof ego);
 	h = ui_hash_bytes(h, &count, sizeof count);
 	h = ui_hash_bytes(h, &mm.inventory_offset, sizeof mm.inventory_offset);
@@ -748,6 +754,14 @@ void mm_draw_verbs(uint8_t *framebuffer, int pitch)
 	for (y = 0; y < MM_VERB_H; y++)
 		memset(framebuffer + (MM_VERB_TOP + y) * pitch,
 		       MM_SLOT_NES_BASE + MM_NES_BLACK, MM_SCREEN_W);
+
+	// The camera mode takes the whole band: instructions where the verbs
+	// were, status where the inventory was. The game's own band state is
+	// untouched underneath and comes back exactly as it was on exit.
+	if (mm_loopycam_active()) {
+		mm_loopycam_draw_band(framebuffer, pitch);
+		return;
+	}
 
 	if (mm.user_state & MM_USERSTATE_IFACE_ALL)
 		mm_draw_string(framebuffer, pitch, MM_SENTENCE_LEFT,

@@ -27,6 +27,7 @@
 #include <string.h>
 
 #include "lp_res.h"
+#include "loopycam.h"
 #include "mm.h"
 #include "gfx.h"
 #include "vm/vars.h"
@@ -659,6 +660,16 @@ void mm_set_frame_jiffies(int jiffies)
 //
 void mm_step_frame(void)
 {
+	// The LOOPY CAM's tick runs first and unconditionally -- it is what
+	// finishes a print -- and while the camera is up the step ends here,
+	// the room wipe's precedent (below) applied to a different pause:
+	// scripts do not run, actors do not move, messages and timers do not
+	// age, sound does not advance. The renderer keeps presenting the
+	// frozen scene; only the reticle moves.
+	mm_loopycam_frame();
+	if (mm_loopycam_active())
+		return;
+
 	// Retire an outstanding message once its stand-in timer expires -- or,
 	// if the speech has more pages, turn to the next one. A page break
 	// leaves VAR_HAVE_MSG set, exactly as ScummVM's control code 3 does, so

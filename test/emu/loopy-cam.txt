@@ -1,0 +1,75 @@
+# The LOOPY CAM in the emulator: pick Jeff, open the viewfinder, print one
+# sticker through the real BIOS entry point. LoopyMSE 0.5.3 hooks
+# bios_printParts and writes print_YYYYMMDD_*.png beside the ROM -- that file
+# appearing is this route's PASS. Needs a [printer] section in loopymse.ini;
+# the emulator always reports the standard XS-11 cassette.
+#
+# Build: make clean && make AUTOPILOT=test/emu/loopy-cam.txt NESROM=...
+# (clean is mandatory when toggling AUTOPILOT; see the README.)
+
+log waiting for the attract sequence
+wait room 45
+wait frames 60
+
+log choosing Jeff
+move 192,148
+wait frames 4
+click
+wait frames 40
+
+log choosing Michael
+move 224,148
+wait frames 4
+click
+wait frames 40
+
+log pressing START
+move 225,105
+wait frames 4
+click
+
+log waiting out the intro cutscene
+wait room 44
+wait iface
+wait still 3
+
+log switching to Jeff
+verb 7
+wait frames 30
+verb 21
+wait var 0 == 7
+wait iface
+wait frames 8
+
+log READ first, for the serial log
+verb 12
+wait frames 4
+item 700
+wait frames 8
+click
+wait frames 220
+
+log USE opens the viewfinder
+verb 11
+wait frames 4
+item 700
+wait frames 8
+click
+wait frames 12
+cam expect active 1
+
+log frame the porch and print
+cam zoom in
+move 128,96
+wait frames 4
+cam print
+wait frames 8
+cam expect prints 1
+
+log holding the viewfinder open so a capture can see it
+wait frames 300
+
+log done; exit and stand around so the capture can see the world resumed
+cam exit
+cam expect active 0
+wait frames 150

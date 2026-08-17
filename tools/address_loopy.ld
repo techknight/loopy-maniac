@@ -38,6 +38,9 @@ _bios_printDirect = 0x0FD6;
 _bios_print15bpp = 0x101C;
 _bios_print8bpp = 0x1064;
 _bios_measurePrintTemp = 0x13B0;
+/* Returns 0 once the head is warm enough to print; LoopyDOOM's
+   hardware-confirmed address, absent from the original listing. */
+_bios_checkPrintTemp = 0x1408;
 
 
 /*** BIOS interrupt handlers (use in vector table) ***/

@@ -26,6 +26,7 @@
 #include "lp_sound.h"
 #include "lp_video.h"
 #include "gfx.h"
+#include "loopycam.h"
 #include "mm.h"
 #include "vm/vars.h"
 
@@ -224,7 +225,7 @@ static void PollInput(void)
 	// that L behaves like a modifier and not like a button that happens to
 	// coincide with one.
 	//
-	if (pad & GAMEPAD_BTN_LTRIG) {
+	if ((pad & GAMEPAD_BTN_LTRIG) && !mm_loopycam_active()) {
 		if (edges & GAMEPAD_BTN_LEFT)
 			mm_set_status(mm_quick_save() ? "quicksave"
 			                              : "quicksave failed");
@@ -256,6 +257,39 @@ static void PollInput(void)
 
 	if (moved)
 		mm_set_cursor(x, y);
+
+	//
+	// The camera mode claims every button while it is up. Cursor motion
+	// stays live above -- the cursor IS the aim, mouse and pad speed
+	// policy included -- but every edge is consumed here and nothing
+	// below runs: no clicks reach the game, no verb cycling, no Start,
+	// and with the L chord guarded above, no quicksave. Two quirks worth
+	// the note: holding L freezes d-pad aiming (the ISR swallows the
+	// direction while L is a modifier -- L is a tap here), and R still
+	// selects the turbo cursor speed in the ISR, which while aiming is a
+	// feature.
+	//
+	if (mm_loopycam_active()) {
+		if (mouse_edges & MOUSE_BTN_LEFT) {
+			if (mm_cursor_y() < MM_VERB_TOP)
+				mm_loopycam_print_request();
+			else
+				mm_loopycam_band_click(mm_cursor_x(),
+				                       mm_cursor_y());
+		}
+		if (mouse_edges & MOUSE_BTN_RIGHT)
+			mm_loopycam_exit();
+		if (edges & GAMEPAD_BTN_A)
+			mm_loopycam_print_request();
+		if (edges & GAMEPAD_BTN_B)
+			mm_loopycam_exit();
+		if (edges & GAMEPAD_BTN_RTRIG)
+			mm_loopycam_zoom(1);
+		if (edges & GAMEPAD_BTN_LTRIG)
+			mm_loopycam_zoom(-1);
+		mm_update_virtual_mouse();
+		return;
+	}
 
 	// Mouse clicks, on press edges exactly like the pad's A and B below.
 	if (mouse_edges & MOUSE_BTN_LEFT) {
@@ -661,6 +695,19 @@ int main(void)
 
 			LP_PROF_ENTER(LP_PHASE_DRAW);
 			mm_draw_screen(LP_Framebuffer(), MM_SCREEN_W);
+
+			// The camera's render half, over the clean compose in
+			// this order exactly: the capture must never contain
+			// the reticle it is being aimed with. The room repaint
+			// erases the outline again next frame, so this is a
+			// per-frame overlay like the profile clock below, not
+			// retained state.
+			if (mm_loopycam_active()) {
+				mm_loopycam_after_compose(LP_Framebuffer(),
+				                          MM_SCREEN_W);
+				mm_loopycam_draw_overlay(LP_Framebuffer(),
+				                         MM_SCREEN_W);
+			}
 			LP_PROF_LEAVE(LP_PHASE_DRAW);
 
 #ifdef LP_PROFILE

@@ -33,7 +33,15 @@ enum {
 	STEP_WAIT_WALK, STEP_WAIT_IFACE,
 	STEP_EXPECT_ROOM, STEP_EXPECT_VAR, STEP_EXPECT_OWNER,
 	STEP_EXPECT_STATE, STEP_EXPECT_NAME,
-	STEP_HASH, STEP_LOG, STEP_DUMP
+	STEP_HASH, STEP_LOG, STEP_DUMP,
+	// The LOOPY CAM's controls, appended: the dispatcher tests
+	// `<= STEP_SKIP` for mouse-actuated steps and the contiguous
+	// STEP_WAIT_* range for waits, so new kinds may only grow the tail.
+	// These call the camera's own API rather than acting through the
+	// cursor -- entering the mode is the real path (verb 11 + item 700 +
+	// click), but zoom and shutter are pad buttons, which replays have no
+	// vocabulary for.
+	STEP_CAM_ZOOM, STEP_CAM_PRINT, STEP_CAM_EXIT, STEP_CAM_EXPECT
 };
 
 struct replay_step {

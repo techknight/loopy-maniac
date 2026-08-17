@@ -126,6 +126,24 @@ void LP_SetNESPalette(const uint8_t *bg16, const uint8_t *spr16)
 	}
 }
 
+// The printer's palette: every slot a framebuffer byte can hold, resolved to
+// RGB555 the way the screen resolves it. pal_shadow covers only the staged
+// 32 screen slots and the absolute mirror lives only in VDP registers, so
+// the table is built here rather than snapshotted from either. Entry 0 is
+// pal_shadow[0], which is also what BACKDROP_A shows for a zero pixel -- the
+// sticker agrees with the screen by construction.
+void LP_PrintPalette(uint16_t out[256])
+{
+	int i;
+
+	for (i = 0; i < 256; i++)
+		out[i] = NESColour(MM_NES_BLACK);
+	for (i = 0; i < 32; i++)
+		out[i] = pal_shadow[i];
+	for (i = 0; i < 64; i++)
+		out[MM_SLOT_NES_BASE + i] = NESColour(i);
+}
+
 // The absolute-colour escape hatch: slots 64-127 mirror the NES palette
 // one-for-one, so code that names a real NES colour can do so directly.
 static void LoadAbsolutePalette(void)

@@ -83,6 +83,7 @@ exists in an old one, and the prefixes are long.
 | `hamster.txt` | 663 | the hamster microwaved and returned: VAR[95] = 3, and nobody sacrificed for it |
 | `alarm.txt` | 224 | the security keypad used four times: script 62 by the only road that is not the meltdown |
 | `fourth-view.txt` | 1409 | the wall safe's combination through the eyepiece, and the renderer defect it flushed out |
+| `loopy-cam.txt` | 120 | the synthetic item: Jeff's camera seeded, read three ways, a sticker printed, given twice |
 
 `telephone.txt` is the trunk: `poolside.txt` is its first six hundred steps with
 a different ending. That was assembled with a throwaway Python script rather
