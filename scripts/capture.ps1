@@ -3,8 +3,11 @@
 param(
     [string]$Rom = "LoopyManiac.bin",
     # LoopyMSE lives outside this repo -- it needs console BIOS dumps, which
-    # cannot be redistributed. Override if yours is elsewhere.
-    [string]$EmuDir = "G:\LoopySopwith\LoopyMSE",
+    # cannot be redistributed. The default is the mouse-capable 0.5.3 fork;
+    # pass -EmuDir G:\LoopyManiac\LoopyMSE for the old Rupi builds (the
+    # [VDPW]-instrumented regression canary). The script tells the two apart
+    # by which exe it finds and speaks the matching command line.
+    [string]$EmuDir = "G:\LoopyManiac\LoopyMSE-mouse",
     [int]$WaitSeconds = 8,
     [string]$Out = "shot.png",
     [string]$Keys = "",
@@ -22,7 +25,12 @@ param(
     [switch]$KeepRunning,
     # Attach to an emulator that is already running instead of starting one.
     # Screenshots only -- no ROM is loaded and no keys are sent.
-    [switch]$Attach
+    [switch]$Attach,
+    # Pass --autodrive: the emulator plugs in the Loopy mouse and lets an
+    # AUTOPILOT_MOUSE cartridge steer it (see platform/lp_apmouse.c). Only
+    # meaningful with LoopyMSE.exe, and only for such a cartridge -- the
+    # plugged mouse disconnects the pad, so keyboard pad keys stop working.
+    [switch]$Autodrive
 )
 
 Add-Type -AssemblyName System.Drawing
@@ -47,7 +55,7 @@ if (-not ("Win32Cap" -as [type])) {
 
 if ($Attach) {
     Set-Location $EmuDir
-    $p = Get-Process Rupi -ErrorAction SilentlyContinue | Select-Object -First 1
+    $p = Get-Process LoopyMSE, Rupi -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $p) { Write-Output "no running emulator to attach to"; exit 1 }
 } else {
     # Resolve the ROM before changing directory, so a relative path is taken
@@ -59,8 +67,25 @@ if ($Attach) {
 
     Set-Location $EmuDir
 
-    $p = Start-Process -FilePath .\Rupi.exe `
-        -ArgumentList "`"$Rom`"", 'hd6437021.lsi302', 'hn62434fa.lsi352' `
+    # The two emulator generations take different command lines. LoopyMSE
+    # 0.5.3 takes the ROM as its only positional argument, resolves the BIOS
+    # through loopymse.ini beside the exe, and logs the serial port -- the
+    # observability channel decode_serial.py reads -- only under --verbose.
+    # The old Rupi builds take rom, BIOS, sound BIOS positionally and always
+    # log.
+    if (Test-Path .\LoopyMSE.exe) {
+        $exe = '.\LoopyMSE.exe'
+        $emuArgs = @("`"$Rom`"", '--verbose')
+        if ($Autodrive) { $emuArgs += '--autodrive' }
+    } elseif (Test-Path .\Rupi.exe) {
+        $exe = '.\Rupi.exe'
+        $emuArgs = @("`"$Rom`"", 'hd6437021.lsi302', 'hn62434fa.lsi352')
+    } else {
+        Write-Output "no emulator (LoopyMSE.exe or Rupi.exe) in $EmuDir"
+        exit 1
+    }
+
+    $p = Start-Process -FilePath $exe -ArgumentList $emuArgs `
         -RedirectStandardOutput cap_out.txt -RedirectStandardError cap_err.txt `
         -PassThru -NoNewWindow
 
@@ -117,6 +142,10 @@ Start-Sleep -Milliseconds 700
 $vk = @{
     'ENTER' = 0x0D; 'UP' = 0x26; 'DOWN' = 0x28; 'LEFT' = 0x25; 'RIGHT' = 0x27
     'Z' = 0x5A; 'X' = 0x58; 'A' = 0x41; 'S' = 0x53; 'Q' = 0x51; 'W' = 0x57
+    # 0.5.3 additions: C/V are the Loopy C and D buttons; F1/F2 plug in the
+    # gamepad/mouse, F10 screenshots, F12 reboots the console.
+    'C' = 0x43; 'V' = 0x56
+    'F1' = 0x70; 'F2' = 0x71; 'F10' = 0x79; 'F12' = 0x7B
 }
 $KEYEVENTF_KEYUP = 0x2
 $KEYEVENTF_EXTENDEDKEY = 0x1
