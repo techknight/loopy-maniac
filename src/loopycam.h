@@ -33,6 +33,11 @@ void mm_loopycam_frame(void);
 // cam's READ or USE and has been handled, in which case script 2 must not run.
 int  mm_loopycam_sentence(int verb, int object);
 
+// Which device the band speaks to: nonzero for the mouse layout. The
+// platform calls this whenever it knows -- the cartridge on every input
+// poll, so a hot-swap flips the band mid-mode.
+void mm_loopycam_set_mouse(int present);
+
 void mm_loopycam_enter(void);
 void mm_loopycam_exit(void);
 void mm_loopycam_zoom(int dir);

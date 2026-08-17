@@ -60,6 +60,7 @@ static struct {
 	uint8_t size;              // index into cam_sizes
 	uint8_t captured;          // cam_capture holds a rect awaiting print
 	uint8_t cap_w, cap_h;      // dimensions captured, fixed at capture time
+	uint8_t mouse_ui;          // which band to draw; see mm_loopycam_set_mouse
 	char status[32];           // drawn on the inventory rows while active
 	uint16_t prints;           // successful prints since boot, for replays
 } cam;
@@ -81,6 +82,18 @@ int mm_loopycam_active(void)
 int mm_loopycam_prints(void)
 {
 	return cam.prints;
+}
+
+//
+// Which device the band should speak to. The platform reports it -- the
+// cartridge from mouse presence on every poll (one port, so a present mouse
+// means no pad), the desktop harness from an environment knob -- and it
+// lives in the cam struct so the whole-struct ui_hash repaints the band the
+// moment a hot-swap flips it, mid-mode included.
+//
+void mm_loopycam_set_mouse(int present)
+{
+	cam.mouse_ui = (uint8_t) !!present;
 }
 
 // ---------------------------------------------------------------------------
@@ -341,10 +354,16 @@ void mm_loopycam_print_request(void)
 //
 // A left click below the room: the two pseudo-verbs, drawn where TURN ON and
 // TURN OFF normally sit (168,184 and 168,192 -- script 164's grid). The hit
-// boxes follow find_verb_at()'s rule: the name's width in glyphs.
+// boxes follow find_verb_at()'s rule: the name's width in glyphs. The pad
+// band draws no buttons, so it takes no clicks either -- unreachable anyway
+// without a mouse, but the guard keeps what is clickable and what is drawn
+// the same fact.
 //
 void mm_loopycam_band_click(int x, int y)
 {
+	if (!cam.mouse_ui)
+		return;
+
 	if (y >= MM_VERB_TOP + 24 && y < MM_VERB_TOP + 32 &&
 	    x >= 168 && x < 168 + 7 * MM_GLYPH_W)
 		mm_loopycam_zoom(1);    // ZOOM IN
@@ -483,33 +502,45 @@ void mm_loopycam_draw_overlay(uint8_t *framebuffer, int pitch)
 
 //
 // The interface band while the camera is up: instructions where the verbs
-// were, the two pseudo-verbs in TURN ON / TURN OFF's cells, the status
-// centred on the inventory rows. mm_draw_verbs() has already cleared the
-// band; everything here is layout, no state.
+// were, the status centred on the inventory rows, and a layout per device --
+// one port, so exactly one of the two is ever plugged in. mm_draw_verbs()
+// has already cleared the band; everything here is layout, no state.
 //
-// The instruction lines stop short of x=168 (20 glyphs from x=8), where the
-// pseudo-verb column starts.
+// The mouse band names the two buttons on the left and keeps the clickable
+// ZOOM IN / ZOOM OUT labels in TURN ON / TURN OFF's cells, each legend line
+// on the same row as the button it sits beside. The pad band has no pointer,
+// so nothing is clickable and the labels go: the controls read as two
+// columns, R over A and L over B, the two shoulder buttons above the two
+// face buttons that pair with them.
 //
 void mm_loopycam_draw_band(uint8_t *framebuffer, int pitch)
 {
-	static const char *rows[3] = {
-		"MOVE CURSOR TO AIM",
-		"R GROWS  L SHRINKS",
-		"A PRINTS  B EXITS",
-	};
-	int i, n, x;
+	int n, x;
 
 	mm_draw_string(framebuffer, pitch, 16, MM_VERB_TOP,
 	               (const uint8_t *) "LOOPY CAM", 1);
 
-	for (i = 0; i < 3; i++)
-		mm_draw_string(framebuffer, pitch, 8, MM_VERB_TOP + 16 + i * 8,
-		               (const uint8_t *) rows[i], 0);
-
-	mm_draw_string(framebuffer, pitch, 168, MM_VERB_TOP + 24,
-	               (const uint8_t *) "ZOOM IN", 1);
-	mm_draw_string(framebuffer, pitch, 168, MM_VERB_TOP + 32,
-	               (const uint8_t *) "ZOOM OUT", 1);
+	if (cam.mouse_ui) {
+		mm_draw_string(framebuffer, pitch, 8, MM_VERB_TOP + 24,
+		               (const uint8_t *) "LEFT BTN  PRINT", 0);
+		mm_draw_string(framebuffer, pitch, 8, MM_VERB_TOP + 32,
+		               (const uint8_t *) "RIGHT BTN EXIT", 0);
+		mm_draw_string(framebuffer, pitch, 168, MM_VERB_TOP + 24,
+		               (const uint8_t *) "ZOOM IN", 1);
+		mm_draw_string(framebuffer, pitch, 168, MM_VERB_TOP + 32,
+		               (const uint8_t *) "ZOOM OUT", 1);
+	} else {
+		mm_draw_string(framebuffer, pitch, 8, MM_VERB_TOP + 16,
+		               (const uint8_t *) "MOVE CURSOR TO AIM", 0);
+		mm_draw_string(framebuffer, pitch, 8, MM_VERB_TOP + 24,
+		               (const uint8_t *) "R ZOOM IN", 0);
+		mm_draw_string(framebuffer, pitch, 104, MM_VERB_TOP + 24,
+		               (const uint8_t *) "L ZOOM OUT", 0);
+		mm_draw_string(framebuffer, pitch, 8, MM_VERB_TOP + 32,
+		               (const uint8_t *) "A PRINT", 0);
+		mm_draw_string(framebuffer, pitch, 104, MM_VERB_TOP + 32,
+		               (const uint8_t *) "B EXIT", 0);
+	}
 
 	if (!cam.status[0])
 		return;

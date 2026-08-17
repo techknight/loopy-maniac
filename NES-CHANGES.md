@@ -64,7 +64,9 @@ section. The pieces with no NES counterpart at all:
   resize it through four framings, A or a click in the scene prints the
   framed region to the sticker printer, B or a right click resumes play
   exactly where it stopped. While the viewfinder is up the verb grid shows
-  its instructions, the inventory rows its status, and every other control —
+  its instructions — matched to the plugged-in device, since a mouse player
+  has no R or L and a pad player nothing to click — the inventory rows its
+  status, and every other control —
   Start, quicksave, verb and inventory cycling — is disconnected. GIVE works
   through the game's own script, so the other kids can hold and READ it.
   Printing supports the standard XS-11 cassette (the XS-14 four-up prints

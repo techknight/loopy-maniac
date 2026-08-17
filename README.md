@@ -794,7 +794,10 @@ While the LOOPY CAM's viewfinder is up (see below), the map changes: the
 cursor aims the reticle, **R**/**L** zoom it (or click **ZOOM IN** /
 **ZOOM OUT** where Turn On / Turn Off normally sit), **A** or a click in the
 scene prints, **B** or a right click resumes the game. Everything else is
-disconnected until the camera is put away.
+disconnected until the camera is put away. The on-screen instructions follow
+the plugged-in device — the pad band lists the buttons and draws nothing
+clickable, the mouse band names the two mouse buttons and keeps the ZOOM
+labels clickable — and flip live if the device is swapped mid-viewfinder.
 
 ## Printing stickers
 

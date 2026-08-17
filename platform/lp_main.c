@@ -184,6 +184,10 @@ static void PollInput(void)
 		             VIDEO_HEIGHT_240P);
 	}
 
+	// The camera band shows pad or mouse instructions to match; told every
+	// poll so plugging or unplugging mid-viewfinder flips the band too.
+	mm_loopycam_set_mouse(LP_MousePresent());
+
 	// Mouse first: it reports relative motion, so a still mouse contributes
 	// nothing and the D-pad keeps working. Clicks are dispatched further
 	// down, after mm_set_cursor, so a click made mid-motion lands where the

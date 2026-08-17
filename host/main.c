@@ -525,6 +525,12 @@ int main(int argc, char **argv)
 	if (replay && !mm_replay_load(replay))
 		return 1;
 
+	// Which band the camera mode draws. The desktop has no controller
+	// port, so the device is an environment knob in the hp_print.c style;
+	// unset means the pad band, and a screenshot run sets it to see the
+	// mouse one.
+	mm_loopycam_set_mouse(getenv("MM_INPUT_MOUSE") != NULL);
+
 	printf("stepping %d frames...\n", frames);
 	for (i = 0; i < frames; i++) {
 		mm_host_midi_frame();
