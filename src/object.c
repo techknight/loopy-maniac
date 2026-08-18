@@ -665,11 +665,13 @@ const uint8_t *mm_object_or_actor_name(int object)
 	const uint8_t *objptr;
 	int i;
 
-	// The LOOPY CAM has no code block for the name to live in -- the
-	// object is synthesized by the engine (see loopycam.c) -- so the name
-	// lives here.
+	// The LOOPY CAM and its sticker have no code blocks for their names
+	// to live in -- both objects are synthesized by the engine (see
+	// loopycam.c) -- so the names live here.
 	if (object == MM_OBJ_LOOPY_CAM)
 		return (const uint8_t *) "LOOPY CAM";
+	if (object == MM_OBJ_STICKER)
+		return (const uint8_t *) "sticker";
 
 	if (object < MM_NUM_ACTORS) {
 		const struct mm_actor *a = &mm.actors[object];

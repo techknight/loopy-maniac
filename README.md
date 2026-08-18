@@ -825,6 +825,17 @@ the cassette answer (0 none, 3 VHS) and `MM_PRINT_STATUS` forces the BIOS
 status code (say, 4 for a jam). `test/inputs/loopy-cam.txt` drives the item,
 the viewfinder and a print in the replay suite.
 
+And the camera is not only a toy: **it is Jeff's way past the Purple
+Tentacle** — the door that Geluf's FAQ flatly says Jeff has no way through.
+Photograph the monster, print (the sticker the route costs is a real one, on
+real hardware), and give him his own portrait; vanity does the rest, with a
+thought he will not finish having for another five years. The scene is
+script 199, the first script the NES ROM never shipped: custom SCUMM
+bytecode assembled by `tools/asm_script.py` from `gamescripts/199.txt` into
+an empty slot of the archive's script directory — a pipeline any future
+scene can reuse. `test/inputs/win-jeff.txt` finishes the game this way, and
+it is the shortest win in the suite.
+
 ## Building
 
 Requires an `sh-elf` GCC from the [Wonderful Toolchain](https://wonderful.asie.pl/)

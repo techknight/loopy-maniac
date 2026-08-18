@@ -237,14 +237,19 @@ assets: $(MMRES)
 ART_FILES := $(wildcard art/*.png) $(wildcard art/*.psd)
 ART_LIST  := $(BUILD)/art.list
 
+# Custom SCUMM scripts (gamescripts/NNN.txt), assembled into the empty
+# script slots by extract_nes.py --script-dir. Same stamp trick as the art.
+SCRIPT_FILES := $(wildcard gamescripts/*.txt)
+
 $(ART_LIST): FORCE
 	@mkdir -p $(BUILD)
-	@printf '%s\n' $(ART_FILES) > $@.tmp
+	@printf '%s\n' $(ART_FILES) $(SCRIPT_FILES) > $@.tmp
 	@if cmp -s $@.tmp $@; then rm -f $@.tmp; else mv $@.tmp $@; fi
 
 $(MMRES): tools/extract_nes.py tools/nesrom_tables.py tools/nes_palette.py \
           tools/import_room.py tools/export_room.py tools/dump_rooms.py \
-          tools/psd.py $(ART_LIST) $(ART_FILES)
+          tools/psd.py tools/asm_script.py $(ART_LIST) $(ART_FILES) \
+          $(SCRIPT_FILES)
 	@if [ ! -f "$(NESROM)" ]; then \
 		echo "ERROR: game ROM not found: $(NESROM)"; \
 		echo "Supply your own headerless 256 KB PRG dump of Maniac Mansion (USA):"; \
@@ -252,7 +257,7 @@ $(MMRES): tools/extract_nes.py tools/nesrom_tables.py tools/nes_palette.py \
 		exit 1; \
 	fi
 	@mkdir -p $(BUILD)
-	$(EXTRACT) "$(NESROM)" --archive $@ --art-dir art
+	$(EXTRACT) "$(NESROM)" --archive $@ --art-dir art --script-dir gamescripts
 
 $(ELF): $(OBJS)
 	$(CC) $(LDFLAGS) $^ $(LIBS) -o $@

@@ -84,6 +84,7 @@ exists in an old one, and the prefixes are long.
 | `alarm.txt` | 224 | the security keypad used four times: script 62 by the only road that is not the meltdown |
 | `fourth-view.txt` | 1409 | the wall safe's combination through the eyepiece, and the renderer defect it flushed out |
 | `loopy-cam.txt` | 120 | the synthetic item: Jeff's camera seeded, read three ways, a sticker printed, given twice |
+| `win-jeff.txt` | 1615 | **finishes the game** a fifth way past the tentacle: his own sticker, printed by the LOOPY CAM -- the shortest win in the suite |
 
 `telephone.txt` is the trunk: `poolside.txt` is its first six hundred steps with
 a different ending. That was assembled with a throwaway Python script rather

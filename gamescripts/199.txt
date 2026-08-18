@@ -1,0 +1,41 @@
+# Script 199: the Purple Tentacle is handed a sticker of himself.
+#
+# Jeff's way past the door, and the fifth answer to VAR[151] -- see
+# NES-CHANGES.md and the four ROM precedents this is shaped on: script 119
+# (the contract, whose skeleton this follows almost line for line), 157
+# (the badge), 99 and 115 (the rescues). Started by the engine's sentence
+# intercept when the sticker (object 701, minted by the LOOPY CAM) is
+# given to actor 13 in room 31.
+#
+# The override lands on the cleanup block, so a player who skips with B
+# still gets the owner transfer, the open door and the empty room -- the
+# same shape as 119, where the skip lands directly on VAR[151] = 1.
+#
+# He keeps the sticker, obviously.
+
+cutscene
+follow-camera 13
+stop-script 117               # the "What are YOU doing here?" greeter
+stop-script 49                # the chase, wherever it had got to
+stop-script 42                # the Meteor Police timer, as 119/157 do
+override -> CLEANUP
+
+print 13 "An instant camera that{1}prints stickers?{3}What will they think{1}of next?"
+wait-message
+delay 60
+print 13 "Look at those suction cups.{1}Look at that GLARE.{3}I look^ MAGNIFICENT."
+wait-message
+delay 60
+print 13 "Why guard this{1}stupid rock^{3}^when I could take over{1}the world MYSELF?{3}I QUIT!"
+wait-message
+
+label CLEANUP
+set-owner 701 13              # the sticker is his now
+set VAR[151] = 1              # the door stops being guarded
+set-bit 2952 VAR[0] 0         # release the ego if he was mid-grab
+print 255 " "                 # clear the text band, as 119 does
+walk-to-object 13 166         # out through the lab door
+wait-actor 13
+put-in-room 13 0
+endcutscene
+stop
