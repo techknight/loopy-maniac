@@ -1,0 +1,162 @@
+# The LOOPY CAM, end to end: the one object in the game the ROM knows nothing
+# about (see loopycam.c and NES-CHANGES.md).
+#
+# The party is Jeff, Michael and Dave -- chosen because the cam speaks with
+# three voices: Jeff's (it is his camera), Michael's (the photographer is not
+# impressed), and everyone else's. The route proves:
+#
+#   - the lazy seed: the cam belongs to nobody until Jeff is first the ego,
+#     and then it is his (the CD Player is already in his pocket, so the cam
+#     lands in slot two);
+#   - READ, three ways, through the engine's own mm_say -- no ROM script runs;
+#   - USE: the camera mode freezes the interpreter, the reticle zooms and
+#     aims, a print lands (on the desktop, as build/print-NNN.png), and B
+#     hands back a world exactly as it was left;
+#   - GIVE: the stock script-2 transfer, unmodified, which is how the other
+#     two kids ever hold it.
+#
+# The camera's own controls are `cam` steps -- zoom and shutter are pad
+# buttons, which replays have no vocabulary for -- but entering the mode is
+# the real sentence path: verb 11, item 700, click.
+
+log waiting for the attract sequence
+wait room 45
+wait frames 60
+
+log choosing Jeff
+move 192,148
+wait frames 4
+click
+wait frames 40
+
+log choosing Michael
+move 224,148
+wait frames 4
+click
+wait frames 40
+
+log pressing START
+move 225,105
+wait frames 4
+click
+
+log waiting out the intro cutscene
+wait room 44
+wait iface
+wait still 3
+expect room 44
+
+# Nobody owns the cam until Jeff is the ego. Dave is the ego now.
+expect owner 700 0
+
+log switching to Jeff
+verb 7
+wait frames 30
+verb 21
+wait var 0 == 7
+wait iface
+wait frames 8
+
+expect owner 700 7
+expect name 700 LOOPY CAM
+hash cam-seeded
+
+log READ, Jeff's answer
+verb 12
+wait frames 4
+item 700
+wait frames 8
+click
+wait frames 220
+hash cam-read-jeff
+
+log USE opens the viewfinder
+verb 11
+wait frames 4
+item 700
+wait frames 8
+click
+wait frames 12
+cam expect active 1
+
+log zoom out to the smallest frame and back up one
+cam zoom out
+cam zoom out
+cam zoom in
+move 128,96
+wait frames 2
+
+log the shutter
+cam print
+wait frames 6
+cam expect prints 1
+
+log B resumes the world
+cam exit
+cam expect active 0
+wait frames 8
+hash cam-print
+
+log GIVE the cam to Michael
+verb 3
+wait frames 4
+item 700
+wait frames 8
+click
+wait frames 20
+point actor 4
+wait frames 8
+click
+wait frames 60
+expect owner 700 4
+hash cam-given-michael
+
+log switching to Michael for his review
+verb 7
+wait frames 30
+verb 22
+wait var 0 == 4
+wait iface
+wait frames 8
+
+verb 12
+wait frames 4
+item 700
+wait frames 8
+click
+wait frames 240
+hash cam-read-michael
+
+log GIVE it on to Dave, whose answer is everyone else's
+verb 3
+wait frames 4
+item 700
+wait frames 8
+click
+wait frames 20
+point actor 3
+wait frames 8
+click
+wait frames 60
+expect owner 700 3
+
+log switching to Dave
+verb 7
+wait frames 30
+verb 20
+wait var 0 == 3
+wait iface
+wait frames 8
+
+verb 12
+wait frames 4
+item 700
+wait frames 8
+click
+wait frames 220
+hash cam-read-dave
+
+# Still exactly one print, and the mode long gone.
+cam expect prints 1
+cam expect active 0
+hash cam-final

@@ -38,6 +38,14 @@
 // Call once scanning is enabled (i.e. after LP_VideoInit).
 void LP_InputInit(void);
 
+// Bracket anything that hands the VDP's IO expansion to the BIOS -- the
+// sticker print is the one such thing. Pause stops the sampler; Rescan
+// re-arms the controller scan for the attached device, drops every latched
+// sample (the print leaves the button image reading "all held", which would
+// otherwise block edges forever) and resumes sampling.
+void LP_InputPause(void);
+void LP_InputRescan(void);
+
 // Current button mask, GAMEPAD_BTN_* from loopy/constants.h. Active high.
 uint32_t LP_PadState(void);
 

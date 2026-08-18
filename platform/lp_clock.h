@@ -26,6 +26,14 @@ void LP_ClockInit(void);
 // Instant; needs only LP_ClockInit.
 void LP_ClockCalibrate(void);
 
+// Re-arm the console time base after the BIOS has owned the machine -- the
+// sticker print is the one caller. The print stops (or retimes) the
+// free-running ITU2 counter the console clock reads deltas from, and a
+// frozen counter freezes LP_ClockMS, which starves the interpreter's
+// catch-up loop of time: the game renders, the sprite glides, and nothing
+// else ever runs again. No-op under emulation.
+void LP_ClockRearm(void);
+
 // Milliseconds since LP_ClockInit(). Counts real elapsed time whatever the
 // CPU is doing, which is the whole point -- see lp_clock.c. Wall-true only
 // after LP_ClockCalibrate has run.

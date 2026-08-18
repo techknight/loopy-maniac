@@ -33,6 +33,12 @@ uint8_t *LP_Framebuffer(void);
 // live slots. Cheap enough to call on every room change.
 void LP_SetNESPalette(const uint8_t *bg16, const uint8_t *spr16);
 
+// Fill a 256-entry RGB555 table resolving every framebuffer palette slot,
+// for the printer: 0-31 from the staged screen palette, 64-127 the absolute
+// NES mirror, everything else black. Built rather than snapshotted because
+// the absolute slots live only in VDP registers.
+void LP_PrintPalette(uint16_t out[256]);
+
 // Blit the framebuffer to the back page, wait for vblank, flip.
 void LP_Present(void);
 

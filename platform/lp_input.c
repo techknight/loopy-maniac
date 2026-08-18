@@ -118,6 +118,54 @@ void LP_InputInit(void)
 }
 
 //
+// Hold and release of the sampler around the BIOS print
+// (platform/lp_print.c), which drives the printer through the same VDP IO
+// expansion the controller scan uses.
+//
+// The first hardware test (2026-08-17, mouse) showed why both halves are
+// needed: a sticker printed, and then nothing could ever be clicked again,
+// though the cursor still moved. The print had come back with the scan
+// disturbed -- the mouse's delta counters are free-running hardware and
+// kept counting, but the button image read idle, and idle through
+// MOUSE_BUTTONS's active-low inversion is "every button held". With the
+// previous-state latch stuck at held, no real press could make an edge
+// again. So: stop sampling before the print (the ISR's counter-clearing
+// reads are also a hazard to the BIOS's own IO timing), and afterwards
+// re-arm the scan for whichever device is attached and forget everything
+// latched -- the stuck "held" image, and any clicks the player banked
+// against a print that blocks for seconds.
+//
+void LP_InputPause(void)
+{
+	sample_enabled = 0;
+}
+
+void LP_InputRescan(void)
+{
+	uint32_t sr;
+
+	bios_vdpMode(mouse_present
+	                     ? CONTROL_MODE_MOUSE
+	                     : CONTROL_MODE_GAMEPAD | CONTROL_MODE_MOUSE,
+	             VIDEO_HEIGHT_240P);
+
+	sr = IrqBlock();
+	mouse_accum_x = 0;
+	mouse_accum_y = 0;
+	mouse_buttons = 0;
+	mouse_edges = 0;
+	pad_state = 0;
+	pad_edges = 0;
+	pad_cursor_accum_x = 0;
+	pad_cursor_accum_y = 0;
+	pad_fx = 0;
+	pad_fy = 0;
+	pad_held_samples = 0;
+	sample_enabled = 1;
+	IrqRestore(sr);
+}
+
+//
 // Called from the timer interrupt every 10 ms -- on every fifth 2 ms tick.
 // See lp_clock.c.
 //

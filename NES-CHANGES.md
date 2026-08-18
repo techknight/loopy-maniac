@@ -54,6 +54,28 @@ section. The pieces with no NES counterpart at all:
   inventory — a row the layout has and the game never writes. It carries
   engine messages (quicksave/quickload confirmations) for about three
   seconds.
+- **The LOOPY CAM.** A new inventory item — object 700, a number the ROM's
+  data never uses — that Jeff carries by default, added because the Loopy has
+  a sticker printer and Maniac Mansion has an ace photographer to be
+  unimpressed by it. The engine seeds it the first time Jeff is the ego,
+  answers READ with a per-kid line of its own (no ROM script runs), and
+  answers USE by freezing the game under a camera viewfinder: the cursor
+  aims a reticle, R/L (or the ZOOM IN / ZOOM OUT labels, for the mouse)
+  resize it through four framings, A or a click in the scene prints the
+  framed region to the sticker printer, B or a right click resumes play
+  exactly where it stopped. While the viewfinder is up the verb grid shows
+  its instructions — matched to the plugged-in device, since a mouse player
+  has no R or L and a pad player nothing to click — the inventory rows its
+  status, and every other control —
+  Start, quicksave, verb and inventory cycling — is disconnected. GIVE works
+  through the game's own script, so the other kids can hold and READ it.
+  Printing supports the standard XS-11 cassette (the XS-14 four-up prints
+  the same window as four small stickers); the XS-31 VHS cassette is
+  refused by name. Two quirks are deliberate: in a dark room the flashlight
+  follows the cursor even while frozen (the viewfinder sees what the player
+  sees), and holding L freezes d-pad aiming because L is elsewhere a
+  modifier — L is a tap. Music pauses with the world, and the whole mode is
+  transient: never saved, invisible to the replay state hash.
 
 ## Omissions, and things deliberately deferred
 

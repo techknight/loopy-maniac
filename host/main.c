@@ -18,6 +18,7 @@
 
 #include "gfx.h"
 #include "host.h"
+#include "loopycam.h"
 #include "lp_res.h"
 #include "lp_save.h"
 #include "mm.h"
@@ -524,6 +525,12 @@ int main(int argc, char **argv)
 	if (replay && !mm_replay_load(replay))
 		return 1;
 
+	// Which band the camera mode draws. The desktop has no controller
+	// port, so the device is an environment knob in the hp_print.c style;
+	// unset means the pad band, and a screenshot run sets it to see the
+	// mouse one.
+	mm_loopycam_set_mouse(getenv("MM_INPUT_MOUSE") != NULL);
+
 	printf("stepping %d frames...\n", frames);
 	for (i = 0; i < frames; i++) {
 		mm_host_midi_frame();
@@ -553,6 +560,20 @@ int main(int argc, char **argv)
 			mm_update_virtual_mouse();
 			if (mm_replay_finished())
 				break;
+		}
+
+		// The camera mode's render half. The cartridge captures from
+		// the frame it composes anyway; a headless run composes
+		// nothing, so an armed print would wait forever without this
+		// stand-in. One extra compose per frame, and only while the
+		// mode is active in a replay.
+		if (mm_loopycam_active()) {
+			static uint8_t camfb[MM_SCREEN_W * MM_SCREEN_H];
+
+			memset(camfb, MM_SLOT_NES_BASE + MM_NES_BLACK,
+			       sizeof camfb);
+			mm_draw_screen(camfb, MM_SCREEN_W);
+			mm_loopycam_after_compose(camfb, MM_SCREEN_W);
 		}
 	}
 
@@ -606,6 +627,9 @@ int main(int argc, char **argv)
 
 		memset(fb, MM_SLOT_NES_BASE + MM_NES_BLACK, sizeof fb);
 		mm_draw_screen(fb, MM_SCREEN_W);
+		// The reticle is drawn over the compose, exactly as the
+		// cartridge's render loop layers it.
+		mm_loopycam_draw_overlay(fb, MM_SCREEN_W);
 
 		{
 			int a;

@@ -22,6 +22,7 @@
 
 #include "lp_res.h"
 #include "gfx.h"
+#include "loopycam.h"
 #include "mm.h"
 #include "vm/vars.h"
 
@@ -664,6 +665,12 @@ const uint8_t *mm_object_or_actor_name(int object)
 	const uint8_t *objptr;
 	int i;
 
+	// The LOOPY CAM has no code block for the name to live in -- the
+	// object is synthesized by the engine (see loopycam.c) -- so the name
+	// lives here.
+	if (object == MM_OBJ_LOOPY_CAM)
+		return (const uint8_t *) "LOOPY CAM";
+
 	if (object < MM_NUM_ACTORS) {
 		const struct mm_actor *a = &mm.actors[object];
 
@@ -785,6 +792,15 @@ int mm_get_object_class_byte(int object)
 int mm_get_object_preposition(int object)
 {
 	int idx = mm_get_object_index(object);
+
+	// The LOOPY CAM must answer 0, and the answer is load-bearing: script
+	// 4 only executes a one-object sentence when the preposition is 0,
+	// and every carried object falls out of this function as 0xFF (the
+	// room-table lookup below fails for inventory items). Without this,
+	// USE on the cam composes "Use LOOPY CAM with" and waits forever for
+	// a second object.
+	if (object == MM_OBJ_LOOPY_CAM)
+		return 0;
 
 	if (idx < 0 || !mm.room_ptr)
 		return 0xFF;

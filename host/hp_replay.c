@@ -94,6 +94,7 @@
 #endif
 
 #include "gfx.h"
+#include "loopycam.h"
 #include "mm.h"
 #include "vm/vars.h"
 
@@ -236,6 +237,22 @@ static int parse_line(char *s, int line)
 		st->kind = STEP_START;
 	else if (!strcmp(s, "skip"))
 		st->kind = STEP_SKIP;
+	else if (!strcmp(s, "cam zoom in")) {
+		st->kind = STEP_CAM_ZOOM;
+		st->a = 1;
+	} else if (!strcmp(s, "cam zoom out")) {
+		st->kind = STEP_CAM_ZOOM;
+		st->a = -1;
+	} else if (!strcmp(s, "cam print"))
+		st->kind = STEP_CAM_PRINT;
+	else if (!strcmp(s, "cam exit"))
+		st->kind = STEP_CAM_EXIT;
+	else if (sscanf(s, "cam expect active %d", &st->b) == 1)
+		st->kind = STEP_CAM_EXPECT;   // a == 0: the mode flag
+	else if (sscanf(s, "cam expect prints %d", &st->b) == 1) {
+		st->kind = STEP_CAM_EXPECT;
+		st->a = 1;                    // a == 1: the print counter
+	}
 	else if (sscanf(s, "wait frames %d", &st->a) == 1)
 		st->kind = STEP_WAIT_FRAMES;
 	else if (sscanf(s, "wait room %d", &st->a) == 1)
@@ -794,6 +811,26 @@ void mm_replay_frame(long frame)
 	case STEP_START:
 		mm_write_var(MM_VAR_KEYPRESS, 16);
 		mm_run_input_script(MM_CLICK_KEY, 16, 1);
+		break;
+	case STEP_CAM_ZOOM:
+		mm_loopycam_zoom(st->a);
+		break;
+	case STEP_CAM_PRINT:
+		// Arms the print; the render side captures on the next compose
+		// and the print lands the step after -- follow with a short
+		// `wait frames` before asserting the counter.
+		mm_loopycam_print_request();
+		break;
+	case STEP_CAM_EXIT:
+		mm_loopycam_exit();
+		break;
+	case STEP_CAM_EXPECT:
+		if (st->a == 0 && !!mm_loopycam_active() != st->b)
+			fail(st, "expected cam active %d, got %d", st->b,
+			     !!mm_loopycam_active());
+		else if (st->a == 1 && mm_loopycam_prints() != st->b)
+			fail(st, "expected %d prints, got %d", st->b,
+			     mm_loopycam_prints());
 		break;
 	case STEP_EXPECT_ROOM:
 		if (mm.current_room != (uint16_t) st->a)
