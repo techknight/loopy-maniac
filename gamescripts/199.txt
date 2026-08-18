@@ -23,7 +23,7 @@ override -> CLEANUP
 print 13 "An instant camera that{1}prints stickers?{3}What will they think{1}of next?"
 wait-message
 delay 60
-print 13 "Look at those suction cups.{1}Look at that GLARE.{3}I look^ MAGNIFICENT."
+print 13 "Look at those suction cups.{1}Look at that GLARE.{3}I'm^ MAGNIFICENT."
 wait-message
 delay 60
 print 13 "Why guard this{1}stupid rock^{3}^when I could take over{1}the world MYSELF?{3}I QUIT!"
