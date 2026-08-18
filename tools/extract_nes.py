@@ -30,6 +30,7 @@
 import argparse
 import hashlib
 import os
+import re
 import struct
 import sys
 import zlib
@@ -571,7 +572,7 @@ def build_pattern_tables(rom):
     return base_tiles, bg_tables, sprite_tables
 
 
-def build_archive(rom, art_dir=None, preview_dir=None):
+def build_archive(rom, art_dir=None, preview_dir=None, script_dir=None):
     """Lay out the cartridge resource archive. All header/index fields are
     big-endian and 4-byte aligned, which is what the SH-1 wants natively.
 
@@ -579,6 +580,15 @@ def build_archive(rom, art_dir=None, preview_dir=None):
     into the room resources and pattern tables first; an edited room may
     append pattern tables beyond the ROM's 40, which the header's count field
     and lp_res.c's generic directory handling already accommodate.
+
+    With script_dir set, NNN.txt sources are assembled (tools/asm_script.py)
+    into global script slots the ROM leaves empty -- the ROM supplies 179
+    scripts against a 200-slot directory, so 179..199 are free (199 is the
+    ceiling: mm_run_script treats 200+ as room-local). The blobs are appended
+    at the payload's very end, after every ROM resource, so every existing
+    offset stays byte-identical -- offsets are serialised into savegames
+    (actor and object name pointers), and a mid-payload insertion would
+    silently break every existing .sav.
     """
     from nes_palette import NES_NTSC_RGB555
 
@@ -655,6 +665,29 @@ def build_archive(rom, art_dir=None, preview_dir=None):
     for note in nes_period_to_midi(pulse=False):
         tables.append(note)
     tables_ref = add(bytes(tables))
+
+    # Custom scripts go last so nothing that exists moves (see the docstring).
+    if script_dir:
+        import asm_script
+
+        for name in sorted(os.listdir(script_dir)):
+            m = re.match(r"^(\d+)\.txt$", name)
+            if not m:
+                continue
+            num = int(m.group(1))
+            if num >= NUM_SCRIPTS:
+                raise ExtractError(
+                    "custom script %d: global scripts end at %d"
+                    % (num, NUM_SCRIPTS - 1))
+            if directories["scripts"][num] != (0, 0):
+                raise ExtractError(
+                    "custom script %d would overwrite a ROM script" % num)
+            try:
+                blob = asm_script.assemble_file(
+                    os.path.join(script_dir, name))
+            except asm_script.AsmError as e:
+                raise ExtractError("custom script %d: %s" % (num, e))
+            directories["scripts"][num] = add(blob)
 
     # Directories follow the header; payload offsets are relative to the start
     # of the archive, so shift them once the directory size is known.
@@ -779,6 +812,12 @@ def main():
              "tools/import_room.py) into the archive; previews land next to "
              "the archive in art-preview/",
     )
+    ap.add_argument(
+        "--script-dir", metavar="DIR",
+        help="assemble NNN.txt custom-script sources (tools/asm_script.py) "
+             "into empty global script slots (the ROM uses 1..178; 199 is "
+             "the ceiling)",
+    )
     ap.add_argument("--lfl", metavar="DIR", help="write 00.LFL..54.LFL")
     ap.add_argument("--dump", metavar="DIR", help="write one .dmp per resource")
     ap.add_argument(
@@ -814,7 +853,8 @@ def main():
         image, stats = build_archive(
             rom, art_dir=args.art_dir,
             preview_dir=os.path.join(parent, "art-preview")
-            if args.art_dir else None)
+            if args.art_dir else None,
+            script_dir=args.script_dir)
         os.makedirs(parent, exist_ok=True)
         with open(args.archive, "wb") as f:
             f.write(image)

@@ -60,6 +60,7 @@ static struct {
 	uint8_t size;              // index into cam_sizes
 	uint8_t captured;          // cam_capture holds a rect awaiting print
 	uint8_t cap_w, cap_h;      // dimensions captured, fixed at capture time
+	uint8_t framed;            // the capture contained the Purple Tentacle
 	uint8_t mouse_ui;          // which band to draw; see mm_loopycam_set_mouse
 	char status[32];           // drawn on the inventory rows while active
 	uint16_t prints;           // successful prints since boot, for replays
@@ -172,21 +173,21 @@ void mm_say(int actor, const char *text)
 // ---------------------------------------------------------------------------
 
 //
-// Put the cam in Jeff's inventory, by hand. mm_pickup_object() is the wrong
-// tool twice over: it derives the code-block offset from the current room's
-// table (the cam is in no room's table) and it credits the object to the
-// current ego (the cam is Jeff's whoever is playing). A zero obcd offset is
-// the synthetic object's signature -- mm_inventory_address() returns NULL for
-// it, and every downstream path treats NULL as "no data", which is exactly
-// right.
+// Put a synthetic object in a kid's inventory, by hand. mm_pickup_object()
+// is the wrong tool twice over: it derives the code-block offset from the
+// current room's table (a synthetic object is in no room's table) and it
+// credits the object to the current ego (the cam is Jeff's whoever is
+// playing). A zero obcd offset is the synthetic object's signature --
+// mm_inventory_address() returns NULL for it, and every downstream path
+// treats NULL as "no data", which is exactly right.
 //
-static void cam_seed(void)
+static void synth_pocket(int obj, int owner)
 {
 	int i;
 
 	for (i = 0; i < MM_NUM_INVENTORY; i++) {
 		if (!mm.inventory[i]) {
-			mm.inventory[i] = MM_OBJ_LOOPY_CAM;
+			mm.inventory[i] = (uint16_t) obj;
 			mm.inventory_obcd[i] = 0;
 			break;
 		}
@@ -194,8 +195,8 @@ static void cam_seed(void)
 	if (i == MM_NUM_INVENTORY)
 		return;
 
-	mm_put_owner(MM_OBJ_LOOPY_CAM, 7);
-	mm_put_state(MM_OBJ_LOOPY_CAM,
+	mm_put_owner(obj, owner);
+	mm_put_state(obj,
 	             MM_OBJ_STATE_INTRINSIC | MM_OBJ_STATE_UNTOUCHABLE);
 }
 
@@ -217,8 +218,23 @@ static const char *cam_read_line(int ego)
 	       "Jeff got it from someone.";
 }
 
-int mm_loopycam_sentence(int verb, int object)
+int mm_loopycam_sentence(int verb, int object_a, int object_b)
 {
+	int object = object_a;
+
+	// Give sticker to Purple Tentacle: the fifth way past the door, and
+	// Jeff's. Room 31 only -- the scene walks him out through that room's
+	// lab door; caught by his rare room-8 patrol instead, the give falls
+	// through to script 3's stock refusal, which reads as him being too
+	// busy hunting to be flattered.
+	if (verb == 3 && object_a == MM_OBJ_STICKER && object_b == 13 &&
+	    mm.current_room == 31) {
+		mm_run_script(MM_SCRIPT_STICKER, 0, 0, (const int *) 0);
+		mm_reset_sentence();
+		mm_draw_sentence();
+		return 1;
+	}
+
 	if (object != MM_OBJ_LOOPY_CAM)
 		return 0;
 
@@ -389,6 +405,27 @@ void mm_loopycam_after_compose(const uint8_t *framebuffer, int pitch)
 		       framebuffer + (y + row) * pitch + x, (size_t) w);
 	cam.cap_w = (uint8_t) w;
 	cam.cap_h = (uint8_t) h;
+
+	// Did the frame contain the Purple Tentacle? Judged here, against the
+	// rect actually captured, by the same anchor point the replay
+	// harness aims clicks at -- so a replay that `move`s to his resolved
+	// position and shoots is framing him by construction. The flag is
+	// acted on at print time: the sticker of him exists only if the
+	// print SUCCEEDS, which on hardware means it cost a real sticker.
+	cam.framed = 0;
+	{
+		const struct mm_actor *t = &mm.actors[13];
+
+		if (mm_actor_in_current_room(t) && t->visible) {
+			int ax = (t->x + mm_gfx.start_strip) * 8 -
+			         mm_camera_x();
+			int ay = (t->y - 8) * 2 + MM_ROOM_TOP;
+
+			if (ax >= x && ax < x + w && ay >= y && ay < y + h)
+				cam.framed = 1;
+		}
+	}
+
 	cam.captured = 1;
 }
 
@@ -424,6 +461,20 @@ static void cam_finish_print(int status)
 	case 0:
 		cam.prints++;
 		cam_set_status("STICKER PRINTED");
+		// A successful print with the Purple Tentacle in frame mints
+		// his sticker -- object 701, the item Jeff's route turns on
+		// -- into the photographer's pocket, once ever: after the
+		// give his owner-of-record is actor 13, and before it the
+		// first mint holds the object, so the condition never
+		// re-fires. The kid who pressed the shutter gets it,
+		// whoever that is; it is Jeff's camera, not Jeff's monopoly.
+		if (cam.framed &&
+		    mm_get_owner(MM_OBJ_STICKER) == 0 &&
+		    mm_where_is_object(MM_OBJ_STICKER) == MM_WIO_NONE) {
+			synth_pocket(MM_OBJ_STICKER,
+			             mm_read_var(MM_VAR_EGO));
+			cam_set_status("GOT A STICKER OF THE TENTACLE");
+		}
 		break;
 	case 2:
 		cam_set_status("NO STICKER CARTRIDGE");
@@ -462,7 +513,7 @@ void mm_loopycam_frame(void)
 	if (mm_read_var(MM_VAR_EGO) == 7 &&
 	    mm_get_owner(MM_OBJ_LOOPY_CAM) == 0 &&
 	    mm_where_is_object(MM_OBJ_LOOPY_CAM) == MM_WIO_NONE)
-		cam_seed();
+		synth_pocket(MM_OBJ_LOOPY_CAM, 7);
 
 	if (cam.mode == CAM_PRINT_ARMED && cam.captured) {
 		cam_scale_capture();

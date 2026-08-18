@@ -22,6 +22,15 @@
 //
 #define MM_OBJ_LOOPY_CAM 700
 
+// The sticker of the Purple Tentacle: minted into the photographer's
+// inventory when a print SUCCEEDS with actor 13 inside the reticle -- the
+// in-game sticker and the physical one in the player's hand are the same
+// event, deliberately, so Jeff's route past the tentacle costs one real
+// sticker on hardware. Giving it to him in room 31 runs the injected scene
+// script (gamescripts/199.txt).
+#define MM_OBJ_STICKER 701
+#define MM_SCRIPT_STICKER 199
+
 int  mm_loopycam_active(void);
 
 // Once per interpreter step, from the top of mm_step_frame(): seeds the cam
@@ -29,9 +38,10 @@ int  mm_loopycam_active(void);
 // print. Runs before (and regardless of) the frozen-VM early return.
 void mm_loopycam_frame(void);
 
-// The sentence intercept: returns nonzero if the (verb, object) pair was the
-// cam's READ or USE and has been handled, in which case script 2 must not run.
-int  mm_loopycam_sentence(int verb, int object);
+// The sentence intercept: returns nonzero if the sentence was the cam's READ
+// or USE, or the sticker given to the Purple Tentacle, and has been handled
+// -- in which case script 2 must not run.
+int  mm_loopycam_sentence(int verb, int object_a, int object_b);
 
 // Which device the band speaks to: nonzero for the mouse layout. The
 // platform calls this whenever it knows -- the cartridge on every input

@@ -385,14 +385,14 @@ void mm_check_and_run_sentence_script(void)
 	if (st->preposition && st->object_b == st->object_a)
 		return;
 
-	// The LOOPY CAM's READ and USE are answered by the engine, not the
-	// ROM -- there is no code block for script 2 to walk to, and the
-	// default responses of script 3 are wrong for an object that does
-	// work. Handled here, where verb and object are first seen together,
-	// so no script runs at all: no walk, no reach check, no VAR_ACTIVE
-	// writes. Other verbs on the cam fall through and get the stock
-	// refusals, like any unscripted object.
-	if (mm_loopycam_sentence(st->verb, st->object_a))
+	// The LOOPY CAM's READ and USE, and the tentacle sticker's GIVE, are
+	// answered by the engine, not the ROM -- there is no code block for
+	// script 2 to walk to, and the default responses of script 3 are
+	// wrong for objects that do work. Handled here, where verb and
+	// objects are first seen together, so script 2 never runs: no walk,
+	// no reach check, no VAR_ACTIVE writes. Other verbs on them fall
+	// through and get the stock refusals, like any unscripted object.
+	if (mm_loopycam_sentence(st->verb, st->object_a, st->object_b))
 		return;
 
 	mm_write_var(MM_VAR_ACTIVE_VERB, st->verb);

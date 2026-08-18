@@ -76,6 +76,21 @@ section. The pieces with no NES counterpart at all:
   sees), and holding L freezes d-pad aiming because L is elsewhere a
   modifier — L is a tap. Music pauses with the world, and the whole mode is
   transient: never saved, invisible to the replay state hash.
+- **Jeff has a way past the Purple Tentacle, and it costs a sticker.**
+  Geluf's FAQ is blunt: Jeff and Dave are the two kids with no route past
+  the door in room 31, and nobody ever picks Jeff for it. The camera in his
+  pocket is now the fifth answer: photograph the monster where he stands,
+  print — a successful print with him in the frame mints a **sticker**
+  (object 701) into the photographer's pocket, and on real hardware that
+  print is a real sticker; the route deliberately costs one — and GIVE him
+  his own portrait. The scene that follows is script 199, the first script
+  the ROM never shipped, hand-assembled into an empty slot of the archive's
+  script directory (`gamescripts/199.txt`, `tools/asm_script.py`): he
+  admires the suction cups, has one very Day-of-the-Tentacle thought —
+  "Why guard this stupid rock when I could take over the world MYSELF?" —
+  and quits, setting the same `VAR[151]` all four ROM routes converge on.
+  The other four doors are untouched; `test/inputs/win-jeff.txt` finishes
+  the game this way, and it is the shortest win in the suite.
 
 ## Omissions, and things deliberately deferred
 
