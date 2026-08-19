@@ -42,25 +42,22 @@
 // per tick never overruns the shift register.
 #define MIDI_QUEUE_SIZE 64
 
+// Bytes at the end of the queue that only a note-off or a program change may
+// use.
 //
-// Audio is switched off, by request, until the sound pass comes round.
+// The comment above promises note-ons are dropped first, and for a while that
+// was only an aspiration: both emitters tested the same threshold, so once the
+// queue filled it dropped whichever event happened to arrive, note-offs
+// included. That matters because the queue really does fill -- the busiest
+// second of the replay suite asks for 581 bytes against a 500-byte budget, and
+// the whole queue is 63 bytes, so a dense passage drains the headroom in well
+// under a second.
 //
-// This is the whole of the off switch: with sound_ready never set, every
-// emitter below returns before it queues a byte and LP_SoundTick never reaches
-// the transmitter, so SCI1 is left unconfigured and the uPD937 is never handed
-// a note. Nothing above this file changes -- src/sound.c still runs the game's
-// own music driver and its effect priorities, because those are engine state
-// that scripts read back through o5_isSoundRunning, and stopping them would
-// change what the game *does* rather than only what it sounds like.
-//
-// It is worth having at this layer for a second reason: LoopyMSE's SCI model
-// asserts if a byte is written while another is still shifting out, so muting
-// at the source also keeps the emulator out of a code path the game leans on
-// every time an effect plays.
-//
-// Delete this define to bring the sound back. There is nowhere else to look.
-//
-#define LP_AUDIO_DISABLED 1
+// Reserving the tail makes the promise real: note-ons stop queueing while
+// 16 bytes remain, which is 32 ms of drain held back for the events that
+// cannot be lost. A dropped note-on is a note that never sounds; a dropped
+// note-off is a note that never stops.
+#define MIDI_ON_RESERVE 16
 
 static uint8_t queue[MIDI_QUEUE_SIZE];
 static volatile uint8_t queue_head;
@@ -88,11 +85,6 @@ static void queue_byte(uint8_t b)
 
 void LP_SoundInit(void)
 {
-#ifdef LP_AUDIO_DISABLED
-	// Not even the BIOS configuration: the synth is left exactly as the
-	// boot ROM left it.
-	return;
-#else
 	// The BIOS owns the synth's channel and volume configuration.
 	bios_soundChannels(SOUND_CHANS_4CH);
 	bios_soundVolume(SOUND_VOL_CH2_3, SOUND_VOL_100);
@@ -109,7 +101,6 @@ void LP_SoundInit(void)
 	queue_head = queue_tail = 0;
 	running_status = 0;
 	sound_ready = 1;
-#endif
 }
 
 void LP_SoundEnable(int on)
@@ -139,8 +130,9 @@ void LP_MidiNoteOn(int channel, int note, int velocity)
 		return;
 
 	// Under pressure a note-on is the right thing to lose: skipping it
-	// leaves a gap, whereas losing a note-off leaves a note droning.
-	if (queue_free() < 3)
+	// leaves a gap, whereas losing a note-off leaves a note droning. So it
+	// yields the reserve rather than spending the last of the queue.
+	if (queue_free() < 3 + MIDI_ON_RESERVE)
 		return;
 
 	if (status != running_status) {
