@@ -22,11 +22,11 @@ In `G:\LoopyManiac\hw-sound\`, each with a byteswapped twin beside it:
 
 | file | what it is |
 |---|---|
-| `01-game.bin` | what ships: pulse 76, triangle 106, drum kit 39, effects with their envelopes |
-| `02-game-sfxvoice.bin` | the same, but effects get a preset of their own (program 10) |
-| `03-game-tri51.bin` | the same as 01 but triangle 51, for the A/B in step 4 |
-| `04-audition-tri106.bin` | every piece of music replaced by song 71, triangle 106 |
-| `05-audition-tri51.bin` | the same, triangle 51 |
+| `01-game.bin` | effects on the music's presets |
+| `02-sfx75-click.bin` | effects on preset 75 -- a 10 ms click, the shortest in the ROM and also the loudest |
+| `03-sfx89-tick.bin` | effects on preset 89 -- 32 ms, odd-harmonic |
+| `04-sfx10-retail.bin` | effects on preset 10 -- what the commercial titles use, and what the first session heard |
+| `05-game-tri51.bin` | as 01 but triangle 51, for the A/B in step 4 |
 
 The audition pair exists because song 71 spends 38% of its notes on the triangle
 where the intro spends 3%, so it makes that one voice audible within seconds of
@@ -119,33 +119,53 @@ a bass rather than a lead. It carries the bassline and the counter-melody.
 **Report which one is closer.** If it is 51, change `LMSND_TRI_VOICE` in
 `src/sound_programs.h`; the header already names it as the alternative.
 
-## 4b. Do the effects want a voice of their own?
+## 4b. Which voice do the effects want?
 
-The first console session found every effect sounding like a held organ note.
-Most of that was the effects having no envelope at all -- the driver kept
-neither the pulse channels' envelope nor the triangle's linear counter, so a
-blip whose original fades in twenty frames was struck at full and held until its
-stream ended, which for the pickup sound is 126 frames. That is fixed in all the
-ROMs above, and it is the change most likely to have settled the complaint.
+What the second session established, and it reframes this whole step: **the
+length of an effect note is not what makes it sound like an organ.** The
+driver had been ignoring the original's envelope and linear counter, and that
+is now fixed and confirmed -- the pickup's note is released after twenty-two
+frames instead of the hundred and twenty-six its stream waits. It made almost
+no audible difference, because most of these streams rewrite a channel every
+sixteen frames anyway.
 
-What is *not* fixed by it is that effects still play on whatever preset the
-music left on the channel, and those presets were chosen to carry tunes. Some
-of the outdoor ambience genuinely does sustain -- its triangle writes set the
-linear counter's halt bit, so the original sustains too -- and a sustained note
-on an organ-ish preset is an organ.
+What makes an effect ring is **the preset's own release**, which continues long
+after the note is let go. Preset 106, the triangle voice, rings for 1.39
+seconds. No note length fixes that; only a different preset does.
 
-`02-game-sfxvoice.bin` gives effects program 10 instead: not an instrument but
-an eight-zone utility patch of clicks and ticks, which is what four of the five
-commercial Loopy titles examined use for their effects.
+The second session also showed that preset 10 is half right and half wrong. Its
+high notes are the clicks and ticks it was picked for -- that is the "teek" the
+crickets got -- but its low notes are pitched samples, which is the "long piano
+key press" heard underneath, and the grandfather clock lands there too. It is an
+eight-zone patch and the note chooses the zone, so what an effect gets depends
+entirely on where its pitch falls.
 
-It is not free, which is why it is a separate ROM rather than the default. A
-program change on this synth deactivates the channel's voices and ramps them
-down over about six milliseconds, and this does one at each end of every effect.
-Effects already interrupt the music -- they take the channel, as the original
-does -- but this makes the taking and the giving back audible in a new way.
+So the three ROMs are three answers, and the question is which release length
+suits a game whose effects are mostly short:
 
-**Compare `01` and `02` on the same few minutes.** Which is worse: effects
-wearing the music's voice, or the music flinching every time an effect fires?
+| ROM | preset | release |
+|---|---|---|
+| `02-sfx75-click` | 75 | 10 ms -- the shortest in the ROM, and the loudest preset in it |
+| `03-sfx89-tick` | 89 | 32 ms, and 89% odd harmonics |
+| `04-sfx10-retail` | 10 | 595 ms, pitched in its lower zones |
+
+**Compare them against `01-game.bin`**, which leaves effects on the music's
+voices. Listen for the pickup blip, the outdoor ambience and the grandfather
+clock, since those are the three the first session named.
+
+## The cost, whichever one wins
+
+Giving effects a preset of their own is not free, which is why `01` still
+leaves them on the music's. A program change on this synth deactivates the
+channel's voices and ramps them down over about six milliseconds, and this does
+one at each end of every effect. Effects already interrupt the music -- they
+take the channel, as the original does -- but this makes the taking and the
+giving back audible in a new way.
+
+So the real question is which is worse: effects wearing the music's voice, or
+the music flinching every time one fires. If a short preset wins on the effects
+but the flinching is too much, say so -- the next thing to try is switching only
+the channels an effect actually touches, rather than all four.
 
 ## 5. Balance
 
