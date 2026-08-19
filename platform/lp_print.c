@@ -31,6 +31,7 @@
 #include "lp_clock.h"
 #include "lp_input.h"
 #include "lp_print.h"
+#include "lp_sound.h"
 #include "lp_video.h"
 
 // The head-temperature poll: 0 once warm enough. In bios.h's family but
@@ -72,6 +73,23 @@ int LP_PrintSticker(const uint8_t *slots)
 	// scan is re-armed after, on every exit path -- refusals included,
 	// since the BIOS has been at the IO by the time it refuses.
 	LP_InputPause();
+
+	// Stop the music before the BIOS takes the machine.
+	//
+	// bios_print8bpp does not return for several seconds, and for all of
+	// them the interpreter is not running -- so nothing calls
+	// mm_sound_frame, and nothing decides that a note should end. The ITU1
+	// tick keeps going (hardware test 2: the cursor glided all the way
+	// through a print), so the transmitter is alive and whatever was
+	// sounding when the shutter was pressed would hold, as a chord, for the
+	// length of the print.
+	//
+	// LP_SoundEnable(0) releases all four channels and refuses new
+	// note-ons; the note-offs it queues go out on that still-live tick
+	// while the BIOS works. Turning it back on afterwards costs nothing --
+	// the music driver reissues its held notes on the next frame, which is
+	// the same path an effect takes when it gives a channel back.
+	LP_SoundEnable(0);
 
 	BIOS_PRINT_ISR_WORK = 0;
 	BIOS_PRINT_ISR_FLAG = 0;
@@ -118,5 +136,6 @@ int LP_PrintSticker(const uint8_t *slots)
 	// again (hardware test 2). Re-arm both before anyone notices.
 	LP_ClockRearm();
 	LP_InputRescan();
+	LP_SoundEnable(1);
 	return status;
 }
