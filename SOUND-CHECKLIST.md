@@ -28,11 +28,11 @@ In `G:\LoopyManiac\hw-sound\`, each with a byteswapped twin beside it:
 | `04-sfx10-retail.bin` | effects on preset 10 -- what the commercial titles use, and what the first session heard |
 | `05-game-tri51.bin` | as 01 but triangle 51, for the A/B in step 4 |
 
-The audition pair exists because song 71 spends 38% of its notes on the triangle
-where the intro spends 3%, so it makes that one voice audible within seconds of
-booting instead of needing the mansion path. They are ordinary game builds
-otherwise -- the substitution happens inside `mm_sound_start`, so the driver, the
-priorities and the effects are exactly as they ship.
+All five are ordinary game builds; only the one preset differs in each. If the
+triangle question in step 4 needs a closer listen than the game gives it, ask
+for an audition build -- `LMSND_TEST_SONG=71` replaces every piece of music with
+song 71, which spends 38% of its notes on the triangle where the intro spends
+3%, so the voice under test is audible seconds after boot.
 
 ## 1. Does it play, and does anything drone?
 
@@ -110,8 +110,8 @@ of energy almost exactly (380 Hz against the original's 374) and is much the
 more triangle-shaped preset on its own -- 63% of its harmonic energy is odd
 where 106 has 49%, and a NES triangle is nearly all odd.
 
-Boot `04-audition-tri106.bin`, listen to a minute of it, then boot
-`05-audition-tri51.bin` and listen to the same minute.
+Boot `01-game.bin` and `05-game-tri51.bin` and compare the same stretch. The
+triangle carries the bassline, so anywhere with music will do.
 
 **What a NES triangle sounds like:** soft, dark, hollow, sustained -- a flute or
 a bass rather than a lead. It carries the bassline and the counter-melody.
