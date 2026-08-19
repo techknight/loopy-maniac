@@ -6,8 +6,8 @@
 # impressed), and everyone else's. The route proves:
 #
 #   - the lazy seed: the cam belongs to nobody until Jeff is first the ego,
-#     and then it is his (the CD Player is already in his pocket, so the cam
-#     lands in slot two);
+#     and then it is his (it lands in slot one -- it used to be slot two,
+#     behind the CD Player, before the port removed that item);
 #   - READ, three ways, through the engine's own mm_say -- no ROM script runs;
 #   - USE: the camera mode freezes the interpreter, the reticle zooms and
 #     aims, a print lands (on the desktop, as build/print-NNN.png), and B

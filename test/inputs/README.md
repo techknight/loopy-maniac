@@ -127,8 +127,9 @@ will fall through to the stock "I can't..." responses in scripts 3 and 67.
 is a different question from what the interface shows: the NES draws four
 items back to front, so a screenshot answers "what is on screen" where the
 dump answers "what does this kid own", and an `item` step is aimed at the
-second. It also explains the entry nobody put there -- each kid starts with a
-personal possession, and Razor's CD player is in the list from the first frame.
+second. In the NES original it also explained the entry nobody put there --
+each kid started with a CD player in their pocket -- but this port removes that
+item, so a kid's list holds only what the route put in it.
 
 When even that does not explain a refusal, `tools/disasm.py --room <n>` lists
 every object's scripts with operands resolved, and answers the question

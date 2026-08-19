@@ -2609,6 +2609,14 @@ expect owner 189 2
 hash tape-of-the-piano
 
 log up to the Green Tentacle's room
+# Recording the piano now takes as long as the piece does: script 100 waits
+# for music 50 to finish, which o5_isSoundRunning used to answer away in a
+# single frame. That pushes this leg six hundred frames later, into Dr Fred's
+# blackout round, and script 101 calls o2_cutscene two instructions before it
+# takes the camera -- so the wait iface below can be satisfied and then
+# overtaken, and the click that follows is eaten in silence. The standard
+# remedy: sit out the round, then ask again.
+wait frames 600
 wait iface
 verb 13
 point 185

@@ -653,6 +653,7 @@ void mm_sound_frame(void);
 void mm_sound_start(int nr);
 void mm_sound_stop(void);
 void mm_sound_stop_id(int nr);
+int mm_sound_is_running(int nr);
 
 void mm_init_global_data(void);
 void mm_start_scene(int room);

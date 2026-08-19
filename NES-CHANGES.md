@@ -92,6 +92,51 @@ section. The pieces with no NES counterpart at all:
   The other four doors are untouched; `test/inputs/win-jeff.txt` finishes
   the game this way, and it is the shortest win in the suite.
 
+## Removals
+
+- **The CD player is gone, and so are the seven character theme songs.** On
+  the NES every kid arrives at the mansion gate carrying one — objects 46 to
+  52, all called "CD Player" — and turning it on loops that kid's theme
+  (sounds 71 to 77) underneath everything else for the rest of the game. On a
+  synthesiser with four voices and 500 bytes a second of MIDI there is nothing
+  to be gained by running a second piece of music against the score, so the
+  item and its music both come out.
+
+  It is done in the data, at build time, by `SCRIPT_PATCHES` in
+  `tools/extract_nes.py` — five scripts, all of them pattern-matched so a
+  different ROM revision fails loudly rather than being quietly corrupted:
+
+  - **131**, the arrival cutscene, hands each CD player to *nobody* instead of
+    to the kid. The pickup itself is kept, because that is what lifts the
+    object out of room 44 and marks it untouchable; skipping it would leave
+    seven invisible CD Players stacked on the mansion path to be clicked on.
+    The theme it starts at the end of the scene is blanked.
+  - **114**, the character-select screen, no longer swaps the highlighted
+    kid's theme in over the screen's own jingle.
+  - **4** and **5**, the kid-switch dispatcher and the room-change ambient
+    manager, both restart the incoming kid's theme from the CD player's state
+    rather than from anyone carrying it. Script 5 was the one that mattered:
+    it runs on every room change, and it had been reaching a theme start that
+    the old `o5_isSoundRunning` stub jumped straight past.
+
+  Room 44 still contains the objects and their verb handlers. They are
+  unreachable — untouchable and owned by nobody — and the data is left alone
+  so that nothing in the archive moves.
+
+  What is left is the game's own score: the title theme, the intro, the
+  tension music that comes up when something hostile shares the room, the
+  endings, and the set pieces. Ordinary rooms are quieter than the NES, which
+  is the point.
+
+- **`o5_isSoundRunning` answers truthfully.** It used to be hardcoded to 0
+  because answering honestly moves VM state and therefore every golden. It now
+  reports whether the resource is loaded in a slot, exactly as
+  `Player_NES::getSoundStatus` does, and the goldens were re-recorded in the
+  same pass. Two scripts change behaviour visibly: script 100 waits for the
+  piano piece to finish before it will hand back the recording, which is forty
+  seconds of music it previously skipped in a frame, and script 114 waits out
+  its jingle before the select screen answers.
+
 ## Omissions, and things deliberately deferred
 
 - **The room-entry wipe is implemented and switched off.** On the NES every
@@ -99,13 +144,6 @@ section. The pieces with no NES counterpart at all:
   budget showing through, since SCUMM v2 has no transition opcode. It is
   transcribed from the 6502 with the stall intact and parked behind `WIPE=1`
   (see `src/gfx.h`); the port otherwise cuts rooms instantly.
-- **The cartridge is currently silent.** `LP_AUDIO_DISABLED` in
-  `platform/lp_sound.c` holds audio off until the project's sound pass. The
-  engine above it is fully wired — the desktop harness hears every note —
-  so this is one define, not a missing feature.
-- **`o5_isSoundRunning` answers 0.** The game asks 34 times, always about the
-  ego's theme; answering truthfully moves VM state and therefore every
-  golden, so the stub stays until a pass that intends to move them.
 - **The Jaleco and LucasFilm logo screens do not appear.** They are drawn by
   the NES cartridge's native 6502 front-end before the SCUMM interpreter
   starts and are not in the SCUMM data this port runs; ScummVM starts at

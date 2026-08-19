@@ -135,10 +135,10 @@ wait still 3
 expect room 14
 hash through-the-left-door
 
-# Three pickups, which is what pushes the inventory past the four slots the
-# NES interface shows: with the key and the CD player already carried, the
-# list needs its scroll arrow and its second row, and the names get truncated
-# to thirteen characters.
+# Three pickups. With the key that is four, which exactly fills the four slots
+# the NES interface shows; the fifth, which is what needs the scroll arrow and
+# the second row, is taken in the music room at the end. It used to be the CD
+# player, carried from the start, until the port removed the item.
 log taking the paint remover
 verb 14
 point 200
@@ -199,6 +199,21 @@ wait iface
 wait still 3
 expect room 17
 hash music-room
+
+# The fifth item: four fit the interface, five do not. Taking the record puts
+# the list onto its second row with the scroll arrow up. The broken record is
+# the one Get in this room with no precondition on it -- the cassette tape
+# wants the recorder in a particular state and the vase cannot be taken at all
+# -- which is what makes it the right prop for a test about the interface
+# rather than about the puzzle.
+log taking the broken record
+verb 14
+point 188
+wait frames 8
+click
+wait frames 400
+expect owner 188 3
+hash inventory-overflowing
 
 # An object script that only prints, and the answer is an easter egg: the
 # broken record is a Loom soundtrack album.

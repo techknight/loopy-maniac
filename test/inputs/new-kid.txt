@@ -122,7 +122,7 @@ wait still 5
 expect room 44
 expect var 0 5
 # The key stays with Dave. Inventory is per kid, and the interface shows the
-# ego's list -- Bernard has only the CD player he started with.
+# ego's list -- Bernard is carrying nothing at all.
 expect owner 55 3
 hash as-bernard-outside
 

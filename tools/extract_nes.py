@@ -270,7 +270,134 @@ def extract(rom, group, index):
 # The pattern is matched rather than the offset hardcoded, and the match has to
 # agree on eleven bytes either side of the one being changed, so a different
 # ROM revision fails to match instead of being silently corrupted.
+
+# The CD player, and the character theme song that comes with it.
+#
+# Every kid carries one -- objects 46 to 52, one per kid, all called "CD
+# Player" -- and turning it on loops that kid's theme (sounds 71 to 77) under
+# everything else for the rest of the game. Both are cut from this port. With
+# the score finally audible the item's whole purpose is to fight it, and on a
+# synthesiser with four voices and 500 bytes a second of MIDI there is nothing
+# to gain by having a second piece of music running.
+#
+# Ownership is what changes, and only ownership. o2_setOwnerOf's owner operand
+# goes from VAR[0] -- the kid, which script 131 has just set -- to a literal
+# zero, which is nobody, and that is one byte: opcode 0x69 reads the owner from
+# a variable, 0x29 takes it straight from the instruction stream. Owner zero is
+# the case mm_set_owner_of has to unpick, so it runs mm_clear_owner_of and
+# empties the inventory slot the pickup a moment earlier filled.
+#
+# o2_pickupObject is deliberately left in. It is not load-bearing here -- the
+# seven objects are already untouchable in globdata, so skipping it would reach
+# the same end state -- but leaving it means the cutscene runs exactly as the
+# ROM wrote it, pickup blip and all, and the only thing this patch changes about
+# the game is who ends up owning something.
+#
+# The theme start at the end of the cutscene is blanked outright, so VAR[224]
+# -- the "which theme is playing" global that rooms 3, 20 and 41 and script 100
+# all read -- stays zero for the whole game and every reader takes its no-theme
+# path.
+#
+# (actor, object) for the six kids who may or may not be in the party, in the
+# order script 131 tests them. Dave is unconditional and handled separately.
+CD_PLAYER_KIDS = ((2, 47), (5, 48), (1, 49), (6, 50), (7, 51), (4, 52))
+
+
+def cd_player_patches():
+    patches = []
+
+    for actor, obj in CD_PLAYER_KIDS:
+        patches.append((
+            bytes([0x03, 0x01, actor,                   # getActorRoom VAR[1]
+                   0x48, 0x01, 0x2C, 0x00, 0x0E, 0x00,  # isEqual 44 -> skip
+                   0x1A, 0x00, actor, 0x00,             # move VAR[0] = actor
+                   0x50, obj, 0x00,                     # pickupObject
+                   0x47, obj, 0x00,                     # setStateIntrinsicOff
+                   0x69, obj, 0x00, 0x00]),             # setOwnerOf VAR[0]
+            19,                                         # the setOwnerOf opcode
+            0x29,                                       # ...owner 0 instead
+            "CD player %d goes to nobody instead of actor %d" % (obj, actor),
+        ))
+
+    # Dave's block and the theme start that follows it are one pattern, because
+    # a second pattern overlapping the first would not be found once the first
+    # had rewritten it.
+    patches.append((
+        bytes([0x1A, 0x00, 0x03, 0x00,          # move VAR[0] = 3 (Dave)
+               0x50, 0x2E, 0x00,                # pickupObject 46
+               0x69, 0x2E, 0x00, 0x00,          # setOwnerOf 46 VAR[0]
+               0x47, 0x2E, 0x00,                # setStateIntrinsicOff 46
+               0x40,                            # cutscene
+               0x2E, 0xC3, 0xFF, 0xFF,          # delay 60 jiffies
+               0x1C, 0x47,                      # startSound 71
+               0x1A, 0xE0, 0x47, 0x00]),        # move VAR[224] = 71
+        7,
+        bytes([0x29, 0x2E, 0x00, 0x00,          # setOwnerOf 46 0
+               0x47, 0x2E, 0x00,                # setStateIntrinsicOff 46
+               0x40,                            # cutscene
+               0x2E, 0xC3, 0xFF, 0xFF])         # delay 60 jiffies
+        + bytes([0xEE]) * 6,                    # Dave's theme, not started
+        "CD player 46 goes to nobody, and Dave's theme never starts",
+    ))
+
+    return patches
+
+
+# Script 114 is the character-select screen, and it starts the highlighted
+# kid's theme whether or not anybody owns a CD player -- so removing the item
+# does not remove the music. Each of its seven blocks loses its
+# stopMusic/delay/startSound and keeps the tests around it, which leaves the
+# screen's own jingle (sound 54) playing rather than being cut off by a theme
+# nothing else in the game will ever start again.
+#
+# The last block jumps seven bytes rather than ten: it is the end of the chain
+# and has no jumpRelative after it to skip.
+SELECT_THEMES = ((71, 0x0A), (72, 0x0A), (73, 0x0A), (74, 0x0A),
+                 (75, 0x0A), (76, 0x0A), (77, 0x07))
+
+
+def select_theme_patches():
+    return [(
+        bytes([0x7C, 0x01, theme,               # isSoundRunning VAR[1]
+               0x28, 0x01, skip, 0x00,          # equalZero -> next block
+               0x20,                            # stopMusic
+               0x2E, 0xF0, 0xFF, 0xFF,          # delay 15 jiffies
+               0x1C, theme]),                   # startSound theme
+        7,
+        bytes([0xEE]) * 7,
+        "the character-select theme for sound %d" % theme,
+    ) for theme, skip in SELECT_THEMES]
+
+
+# Two more places start the same seven themes, and both stayed hidden until the
+# music was switched on: script 4 is the kid-switch dispatcher and script 5 the
+# room-change ambient manager, and each restarts the incoming kid's theme from
+# the CD player's own state rather than from anybody carrying it. Script 5 is
+# the one that matters most -- it runs on every room change, and with
+# o5_isSoundRunning answering truthfully it reaches a theme start that the old
+# always-zero stub had been jumping straight past for the whole life of the
+# port.
+#
+# The shape is identical in both, and in neither does the theme number vary
+# within a block: startSound <theme> immediately followed by move VAR[224] =
+# <theme>. Blanking those six bytes drops the block through to the jump that
+# already follows it, so the surrounding state tests are left exactly as they
+# were.
+def theme_start_patches(script):
+    return [(
+        bytes([0x1C, theme,                     # startSound theme
+               0x1A, 0xE0, theme, 0x00]),       # move VAR[224] = theme
+        0,
+        bytes([0xEE]) * 6,
+        "script %d starting character theme %d" % (script, theme),
+    ) for theme in range(71, 78)]
+
+
 SCRIPT_PATCHES = {
+    4: theme_start_patches(4),
+    5: theme_start_patches(5),
+    114: select_theme_patches(),
+    131: cd_player_patches(),
     120: [(
         bytes([0x32, 0x0A,          # setCameraAt 10
                0x12, 0x46,          # panCameraTo 70

@@ -666,3 +666,31 @@ void mm_sound_stop_id(int nr)
 		sfx_claim_channels(i);
 	}
 }
+
+//
+// Whether a resource is still loaded in a slot, from
+// Player_NES::getSoundStatus().
+//
+// Deliberately the slot's id and nothing else -- not frames_left, not whether
+// any note is sounding this instant. A stream between phrases still holds its
+// slot and still counts as running, which is what the scripts that wait on one
+// are asking about.
+//
+// The empty marker is not consistent underneath: a slot cleared by
+// mm_sound_stop_id holds -1, while mm_sound_stop memsets the whole table to
+// zero. Neither is a resource number, so refusing anything below 1 covers both
+// without having to pick one.
+//
+int mm_sound_is_running(int nr)
+{
+	int i;
+
+	if (nr <= 0)
+		return 0;
+
+	for (i = 0; i < NUM_SLOTS; i++)
+		if (slots[i].id == nr)
+			return 1;
+
+	return 0;
+}

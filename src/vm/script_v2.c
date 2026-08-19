@@ -1548,10 +1548,7 @@ void vm_o5_isSoundRunning(void)
 
 	mm_get_result_pos();
 	sound = mm_get_var_or_direct_byte(MM_PARAM_1);
-	// Nothing is actually playing, so nothing is ever still running. That is
-	// the right answer for now: reporting otherwise would hang any script
-	// that waits for a sound to finish.
-	mm_set_result(sound && sound == mm.current_sound ? 0 : 0);
+	mm_set_result(mm_sound_is_running(sound));
 }
 
 // ---------------------------------------------------------------------------
