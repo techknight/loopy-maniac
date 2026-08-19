@@ -105,6 +105,34 @@
 #endif
 
 //
+// A separate preset for sound effects, or 0 to leave them on the music's.
+//
+// Effects and music share these four channels -- that is the NES driver's own
+// design, and an effect takes whichever channel the original's effect used --
+// so an effect is played on whatever preset the music left behind. The presets
+// above were chosen to carry tunes, and a tune's voice is a poor fit for a
+// blip: on hardware the first thing anyone noticed was that picking up an item
+// "triggers a pipe organ note", which is preset 76 doing exactly what it was
+// picked to do, in the wrong place.
+//
+// Program 10 is the obvious candidate. It is not an instrument: it is an
+// eight-zone utility patch, 23 of its 61 notes unpitched, reaching samples of
+// eleven to two hundred and forty-eight bytes -- clicks and ticks. Four of the
+// five commercial Loopy titles that have been examined use it for exactly this,
+// and it accounts for two thirds of all their effect firings.
+//
+// It is off by default because it is not free. A program change is destructive
+// on this synth: it deactivates every voice on the channel and ramps them down
+// over about six milliseconds. Effects already interrupt the music here -- they
+// take the channel, which is what the original did -- but switching the preset
+// as well makes both the taking and the giving back audible. Whether that trade
+// is worth it is a question for a console, so it is a define rather than a
+// decision.
+#ifndef LMSND_SFX_VOICE
+#define LMSND_SFX_VOICE 0
+#endif
+
+//
 // Per-song overrides. Channels in order: pulse 1, pulse 2, triangle, noise.
 //
 // Empty means every song takes the defaults above, which is where this starts:

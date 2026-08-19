@@ -312,6 +312,59 @@ static void channel_silence(int x)
 // it is how every one of these streams ends a sound: sixteen of the sixty-one
 // effects are nothing but a noise hit and a zero-volume write six frames later.
 //
+//
+// How fast the original would have taken this note away again.
+//
+// Effects hand over raw APU registers, and two fields in them decide how long a
+// note lasts. Dropping both -- which this did until a console pointed it out --
+// turns every short blip into a note held at full until the stream ends, and
+// the streams are in no hurry: the pickup sound writes one note per pulse
+// channel and then waits 126 frames before terminating. On hardware that was
+// "picking up any item plays a pipe organ note", and the outdoor ambience,
+// whose chirps are triangle notes with a linear counter reload of 7, became a
+// drone.
+//
+//   - **Pulse and noise** carry an envelope in register 0. Bit 4 set means
+//     constant volume and the note holds; bit 5 set means the envelope loops,
+//     which also holds. Otherwise the low nibble is a decay *period*, not a
+//     volume, and the envelope walks its fifteen steps one per (period + 1)
+//     quarter-frames -- 240 Hz, so four to a frame.
+//   - **Triangle** carries the linear counter. Bit 7 set halts it and the note
+//     sustains; otherwise the low seven bits are a reload counted down at the
+//     same 240 Hz, and the channel stops when it reaches zero. Reloads here run
+//     from 7 to 16, which is a chirp: under a tenth of a second.
+//
+// The result is expressed as a decay rate for the volume ramp the music driver
+// already has, since that ramp is what stands in for an envelope everywhere
+// else in this file. The span from a struck note to the release threshold is
+// 0x6F - 0x10, and dividing it by the number of frames the original would have
+// taken gives the per-frame step.
+//
+#define SFX_DECAY_SPAN (0x6F - 0x10)
+
+static int8_t sfx_voldelta(int ch, const uint8_t *regs)
+{
+	int frames;
+
+	if (ch == 2) {
+		int reload = regs[0] & 0x7F;
+
+		if (regs[0] & 0x80)
+			return 0;         // counter halted: sustain
+		frames = reload / 4;
+	} else {
+		if (regs[0] & 0x30)
+			return 0;         // constant volume, or a looping envelope
+		frames = (15 * ((regs[0] & 0x0F) + 1)) / 4;
+	}
+
+	if (frames <= 1)
+		return -SFX_DECAY_SPAN;   // gone by the next frame
+	if (frames >= SFX_DECAY_SPAN)
+		return -1;                // the slowest ramp this can express
+	return (int8_t) -(SFX_DECAY_SPAN / frames);
+}
+
 static void sfx_write(int ch, const uint8_t *regs)
 {
 	int period, note;
@@ -342,9 +395,18 @@ static void sfx_write(int ch, const uint8_t *regs)
 	if (chans[ch].playing)
 		LP_MidiNoteOff(ch, chans[ch].playing);
 
+#if LMSND_SFX_VOICE
+	// Hand the channel to the effects preset. Only on the way in; the music
+	// takes it back when the effect is done (see mm_sound_frame).
+	if (chan_program[ch] != LMSND_SFX_VOICE) {
+		chan_program[ch] = LMSND_SFX_VOICE;
+		LP_MidiProgram(ch, LMSND_SFX_VOICE);
+	}
+#endif
+
 	chans[ch].playing = (uint8_t) note;
 	chans[ch].volume = 0x6F;
-	chans[ch].voldelta = 0;
+	chans[ch].voldelta = sfx_voldelta(ch, regs);
 	LP_MidiNoteOn(ch, note, 0x40);
 }
 
@@ -464,6 +526,12 @@ void mm_sound_frame(void)
 	// when it was interrupted; re-issuing it is what makes the music resume
 	// rather than wait for its next event, which can be seconds away.
 	if (was_sfx_playing && !sfx_playing) {
+#if LMSND_SFX_VOICE
+		// Give the channels back to the music's presets before it
+		// reissues its held notes, so the first note after an effect is
+		// not still wearing the effect's voice.
+		apply_programs(slots[MUSIC_SLOT].id);
+#endif
 		for (x = 1; x >= 0; x--) {
 			if (chans[x].cmdlock) {
 				chans[x].command = chans[x].cmdlock;
