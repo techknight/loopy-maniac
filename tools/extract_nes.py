@@ -604,30 +604,49 @@ SYNTH_NOTE_MAX = 96
 #
 # The numbers below are the kit's canonical slots -- the lowest note of each of
 # program 39's sixteen keymap zones, which is the least-transposed and so the
-# fullest-sounding note in each -- ordered by sample length, shortest first. A
-# short sample is a click and a long one rings, so that ordering runs bright to
-# dark, which is the same direction the noise index runs.
+# fullest-sounding note in each -- ordered by measured brightness, brightest
+# first, which is the direction the noise index already runs.
 #
-# Ordering by length rather than by measured brightness is a compromise, and
-# worth naming: the audition ROM will play each slot on demand, but reaching its
-# kit mode needs a button press, and a foreground window is not something this
-# environment reliably grants. What the ordering does have behind it is an A/B:
-# rendering the intro, which spends 73 of its 360 notes on this channel, and
-# comparing the spectrum against a recording of the NES playing the same tune.
+# The brightness is measured rather than assumed. Each of the sixteen slots was
+# recorded off the synth and its spectral centroid taken
+# (tools/audition_scan.py --kit), giving 6787 Hz at the top for zone C down to
+# 642 Hz at the bottom for zone B. An earlier version of this table ordered the
+# slots by sample length on the theory that a short sample is a click and a long
+# one rings; the measurement says length is a poor proxy, and moves several
+# zones a long way -- zone B is the darkest slot in the kit and had been placed
+# near the bright end, while zone C is the brightest and had been placed in the
+# middle.
 #
-#     General MIDI numbers   distance 0.0188, centre of energy 308 Hz
-#     these, reversed        distance 0.0145, centre 310 Hz
-#     these                  distance 0.0131, centre 333 Hz
+# Rendering the intro and comparing its spectrum against a recording of the NES
+# playing the same tune says this, and it is worth reading carefully because it
+# does not say what it first appears to:
 #
-# against the original's 393 Hz. Better on both counts, and better than its own
-# reverse, which is the check that the ordering is doing something rather than
-# the spread alone.
+#     General MIDI numbers      distance 0.0188, centre of energy 308 Hz
+#     slots by sample length    distance 0.0131, centre 333 Hz
+#     slots by measured centre  distance 0.0147, centre 333 Hz
+#
+# against the original's 393 Hz. Every spread beats General MIDI, but the
+# length ordering edges out the measured one -- and that result is an artifact,
+# not a finding. Maniac Mansion's music barely uses this channel's range: 84%
+# of the intro's noise notes are periods 12 and 15, and song 71 puts 97% of its
+# on 12 and 15. So the aggregate is decided almost entirely by which two slots
+# those two periods land on, and the length ordering happens to put bright
+# samples there -- 5470 and 5493 Hz on the two *lowest* noise periods, where the
+# NES has a deep rumble. That raises the whole mix toward the original's centre
+# of energy, and is rewarded for it, while being backwards about what the sound
+# is meant to be.
+#
+# The port is globally darker than the NES for reasons that belong to the pulse
+# voice, and a drum mapping should not be bent to compensate. So the measured
+# ordering stays, and the metric is noted as having been fooled. If a console
+# says the drums are wrong, the two entries to look at first are indices 12 and
+# 15, because between them they are almost all of what anyone will ever hear.
 #
 NOISE_KIT = [
-    87, 36, 45, 71,   # zones E, 0, 3, B -- shortest samples, the bright end
-    96, 81, 73, 39,   # zones F, D, C, 1
-    43, 62, 65, 67,   # zones 2, 7, 8, 9
-    69, 49, 52, 56,   # zones A, 4, 5, 6 -- longest samples, the low end
+    73, 43, 45, 52,   # zones C, 2, 3, 5 -- 6787 down to 5493 Hz
+    49, 36, 87, 39,   # zones 4, 0, E, 1 -- 5470 to 3305
+    69, 96, 56, 62,   # zones A, F, 6, 7 -- 2983 to 1471
+    81, 65, 67, 71,   # zones D, 8, 9, B -- 1425 down to 642
 ]
 
 
