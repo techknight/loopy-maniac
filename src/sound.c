@@ -582,10 +582,39 @@ static void sfx_claim_channels(int chan)
 //
 void mm_sound_start(int nr)
 {
-	const uint8_t *res = LP_ResSound(nr);
+	const uint8_t *res;
 	struct mm_sound_slot *s;
 	const uint8_t *p;
 	int chan, type;
+
+#ifdef LMSND_TEST_SONG
+	//
+	// Audition build: every piece of music the game asks for is replaced by
+	// one chosen song, so a voice can be judged on the tune that actually
+	// uses the channel in question.
+	//
+	// This exists because the intro cannot settle the triangle. It spends
+	// 13 of its 360 notes on channel 2, and swapping that preset moves the
+	// spectrum by nothing at all -- while across the whole game channel 2
+	// carries more notes than either pulse channel. Song 71 is the other
+	// end of that scale at 38% channel 2, and it is also one of the few
+	// songs there is a recording of the NES playing.
+	//
+	// Substituting here rather than suppressing the game's own calls keeps
+	// the driver, the priorities and the effects exactly as they ship; the
+	// only thing that changes is which stream the music slot is pointed at.
+	//
+	//   make clean && make SNDDEFS=-DLMSND_TEST_SONG=71 NESROM=...
+	//
+	{
+		const uint8_t *probe = LP_ResSound(nr);
+
+		if (probe && probe[3] == 100)
+			nr = LMSND_TEST_SONG;
+	}
+#endif
+
+	res = LP_ResSound(nr);
 
 	if (!sound_started || !res) {
 		mm_debug("sound %d: %s", nr,

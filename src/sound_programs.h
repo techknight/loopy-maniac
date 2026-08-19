@@ -62,23 +62,36 @@
 #define LMSND_PULSE_VOICE 76
 #endif
 //
-// The triangle is chosen on shape rather than on a comparison, and it is worth
-// being clear why. A NES triangle is dark and almost entirely odd harmonics,
-// and it sustains. Exactly two presets in the ROM are both dark and
-// odd-dominant -- 51 and 81 -- and of those only 51 also sustains, at 1.56 s
-// against 0.53 s.
+// The triangle could not be judged on the intro at all: that tune spends 13 of
+// its 360 notes on this channel, and swapping the preset moved the spectrum by
+// 0.0000. The fix was to find a tune that does use it. Counting every song's
+// notes by channel puts song 71 at the top -- 38% channel 2, against the
+// intro's 3% -- and song 71 is also one of the few there is a recording of the
+// NES playing. LMSND_TEST_SONG in sound.c redirects the game's music to it.
 //
-// It could not be confirmed the way the pulse was, because the intro barely
-// uses this channel: 13 notes out of 360, and swapping the preset moved the
-// spectrum by 0.0000. That is not evidence the choice does not matter, it is
-// evidence the intro is the wrong tune to judge it on -- across the whole
-// replay suite channel 2 carries 56,706 note-ons, more than either pulse
-// channel. This is the voice most worth listening to on a console.
+// Rendering that song five ways and comparing against the NES gives
 //
-// What it replaces is 38, which is neither dark nor odd-dominant: 9% of its
-// harmonic energy is odd, where a triangle is nearly all of it.
+//     preset 106  distance 0.0680, centre of energy 400 Hz
+//     preset 51   distance 0.0761, centre 380 Hz
+//     preset 65   distance 0.0872, centre 352 Hz
+//     preset 38   distance 0.1032, centre 366 Hz  -- what shipped before
+//     preset 81   distance 0.1623, centre 259 Hz
+//
+// against the original's 374 Hz.
+//
+// 106 wins the fuller measure and 51 the narrower one, and that disagreement is
+// worth leaving on the record rather than tidying away: 51 is much the more
+// triangle-shaped of the two on its own (63% of its harmonic energy is odd
+// against 106's 49%, where a NES triangle is nearly all odd) and its centre of
+// energy lands almost exactly on the original's. 106 is here because matching
+// the whole spectrum of the actual music is the closer question to "does the
+// game sound right", but 51 is the first thing to try if it does not, and this
+// is the voice most worth an opinion from a console.
+//
+// What both replace is 38, which is neither dark nor odd-dominant: 9% of its
+// harmonic energy is odd.
 #ifndef LMSND_TRI_VOICE
-#define LMSND_TRI_VOICE 51
+#define LMSND_TRI_VOICE 106
 #endif
 #ifndef LMSND_NOISE_VOICE
 //
