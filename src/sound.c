@@ -114,19 +114,8 @@ static const uint8_t cmd_kind[28] = {
 	/* 18 */ CMD_NONE,    CMD_NONE,    CMD_ATTACK,  CMD_RELEASE
 };
 
-// Duty cycle cannot be a note, but it can be a program change: a thin voice
-// for the narrow duties, a fuller one for the square. Overridable from the
-// Makefile because the uPD937's instrument list is undocumented and these are
-// informed guesses -- see SNDDEFS.
-#ifndef LMSND_PULSE_VOICE
-#define LMSND_PULSE_VOICE 80    // lead square
-#endif
-#ifndef LMSND_TRI_VOICE
-#define LMSND_TRI_VOICE 38      // synth bass
-#endif
-#ifndef LMSND_NOISE_VOICE
-#define LMSND_NOISE_VOICE 118   // percussion
-#endif
+// Which preset each channel plays, and why. See sound_programs.h.
+#include "sound_programs.h"
 
 struct mm_sound_slot {
 	const uint8_t *data;
@@ -158,6 +147,15 @@ static const uint8_t *period_pulse;
 static const uint8_t *period_tri;
 static int sound_started;
 
+// What each channel's preset currently is, so a program change is only sent
+// when it would actually change something. 0xFF is "unknown", which forces the
+// first send.
+static uint8_t chan_program[NUM_CHANS];
+
+static const uint8_t default_programs[NUM_CHANS] = {
+	LMSND_PULSE_VOICE, LMSND_PULSE_VOICE, LMSND_TRI_VOICE, LMSND_NOISE_VOICE
+};
+
 // Whether an effect is making sound, and whether it was on the previous frame.
 // ScummVM's isSFXplaying/wasSFXplaying: set by the first register write of a
 // stream and cleared by its terminator, which is not the same as the slot
@@ -178,6 +176,36 @@ static int was_sfx_playing;
 #define TABLES_PERIOD_PULSE (TABLES_NOISE_KIT + 16)
 #define TABLES_PERIOD_TRI   (TABLES_PERIOD_PULSE + 2048)
 
+//
+// Point the four channels at the presets this song wants.
+//
+// Only the channels that actually change are sent, and that is not tidiness: a
+// program change on this synth is destructive. It deactivates every voice on
+// the channel and ramps them to zero over about six milliseconds, so re-sending
+// the preset a channel is already on would cut whatever it is playing for no
+// reason at all. Song -1 means "the defaults", which is what the driver starts
+// on.
+//
+static void apply_programs(int song)
+{
+	const uint8_t *want = default_programs;
+	int i;
+
+	for (i = 0; i < MM_NUM_SONG_VOICES; i++) {
+		if (mm_song_voices[i].song == song) {
+			want = mm_song_voices[i].prog;
+			break;
+		}
+	}
+
+	for (i = 0; i < NUM_CHANS; i++) {
+		if (chan_program[i] == want[i])
+			continue;
+		chan_program[i] = want[i];
+		LP_MidiProgram(i, want[i]);
+	}
+}
+
 void mm_sound_init(void)
 {
 	const uint8_t *tables = LP_ResPaletteTable();
@@ -196,10 +224,9 @@ void mm_sound_init(void)
 	// Channel 3 is the only one with its own volume slider, which is why
 	// the noise/percussion channel goes there -- it is the one that most
 	// wants turning down relative to the rest.
-	LP_MidiProgram(0, LMSND_PULSE_VOICE);
-	LP_MidiProgram(1, LMSND_PULSE_VOICE);
-	LP_MidiProgram(2, LMSND_TRI_VOICE);
-	LP_MidiProgram(3, LMSND_NOISE_VOICE);
+	chan_program[0] = chan_program[1] = 0xFF;
+	chan_program[2] = chan_program[3] = 0xFF;
+	apply_programs(-1);
 
 	sound_started = 1;
 }
@@ -616,6 +643,10 @@ void mm_sound_start(int nr)
 		s->offset = 0;
 		for (chan = 0; chan < NUM_CHANS; chan++)
 			chans[chan].cmdlock = 0;
+		// Between songs is the one safe moment to change preset: the
+		// channels have just been released and nothing is sounding for
+		// the change to cut off.
+		apply_programs(nr);
 		mm_debug("music %d started: %d notes", nr, n);
 		return;
 	}

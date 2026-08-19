@@ -136,11 +136,14 @@ ifeq ($(MOUSE_FORCE),1)
 CFLAGS += -DMM_MOUSE_FORCE
 endif
 
-# Synth voice overrides for platform/lp_sound.c. The uPD937's instrument list
-# is undocumented, so the defaults are guesses; re-audition them from here
-# without editing source, e.g.
+# Synth voice overrides. The voices themselves live in src/sound_programs.h,
+# which is the better place to change one: editing a header rebuilds the object
+# that includes it, whereas a -D here changes CFLAGS and make compares
+# timestamps, so this needs a `make clean` to take effect at all. Kept because
+# it is the right tool for sweeping a value from a script without touching the
+# tree, e.g.
 #
-#   make SNDDEFS='-DLMSND_PULSE_VOICE=3 -DLMSND_TRI_VOICE=1'
+#   make clean && make SNDDEFS='-DLMSND_TRI_VOICE=51'
 SNDDEFS ?=
 CFLAGS  += $(SNDDEFS)
 

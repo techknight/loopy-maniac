@@ -1094,6 +1094,43 @@ cartridge's own serial report holds a steady 15-16 steps a second against its
 ITU clock. **Do not judge tempo from an emulator recording.** The console's
 clock is the one that was stopwatch-verified.
 
+### Choosing the voices
+
+The uPD937's 110 presets are Casio's own, numbered 0 to 109, with no name table
+in the ROM and no relationship to General MIDI. `src/sound_programs.h` is where
+the four channels' presets live, and it is a header rather than a table in
+`sound.c` so that changing one rebuilds a single object -- the Makefile compares
+timestamps, so the older `SNDDEFS` route needs a `make clean` to take effect at
+all.
+
+Two of the three voices that shipped were wrong, and both were found by
+measurement rather than by ear:
+
+- The noise channel was on **program 118, which does not exist**. There is no
+  bounds check in the synth: a program change of 110 or more runs its silencing
+  loop and *then* fails the range test, so the channel goes quiet and keeps
+  whatever preset it had. The drums had never been heard. The kit is program 39,
+  identifiable as the only preset in the ROM with sixteen keymap zones where 70
+  of the other 109 have five.
+- `NOISE_KIT` in `tools/extract_nes.py` mapped the sixteen noise periods to
+  General MIDI drum numbers, all of which fall between 36 and 46 -- four of this
+  kit's sixteen zones. The whole noise channel was playing four low samples with
+  no bright hits available at all.
+
+`tools/audition_scan.py` records every preset from an audition sweep and
+measures its harmonic shape; `tools/compare_audio.py` renders a passage and
+compares its tonal balance against a recording of the NES playing the same
+music. Together they took the intro's spectral distance from **0.0945 to
+0.0130**, and its centre of energy from 217 Hz to 333 Hz against the original's
+393 Hz.
+
+One caveat is worth carrying. The intro is pulse music -- 274 of its 360 notes
+are on channels 0 and 1 -- so it settles the pulse voice well and says nothing
+about the triangle, where swapping the preset moved the spectrum by 0.0000.
+Across the whole replay suite channel 2 carries more notes than either pulse
+channel, so the triangle is the voice most worth listening to on a console; it
+was chosen on harmonic shape alone.
+
 `dump_rooms.py` is the reference implementation of the graphics path -- a direct
 transcription of `decodeNESGfx` and `drawStripNES`. Getting the format right
 there, where a wrong tile is visible rather than merely wrong, is much cheaper

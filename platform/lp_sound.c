@@ -54,10 +54,28 @@
 // under a second.
 //
 // Reserving the tail makes the promise real: note-ons stop queueing while
-// 16 bytes remain, which is 32 ms of drain held back for the events that
-// cannot be lost. A dropped note-on is a note that never sounds; a dropped
-// note-off is a note that never stops.
-#define MIDI_ON_RESERVE 16
+// twelve bytes remain, held back for the events that cannot be lost. A dropped
+// note-on is a note that never sounds; a dropped note-off is a note that never
+// stops.
+//
+// Twelve rather than a rounder number because the size was measured, by
+// replaying all 31 note logs through a model of this queue. Across the whole
+// suite -- 143,434 note events -- the counts are:
+//
+//     reserve  0: 0 note-ons lost, 3 note-offs lost
+//     reserve  9: 62 note-ons lost, 3 note-offs lost
+//     reserve 10: 65 note-ons lost, 0 note-offs lost
+//     reserve 12: 65 note-ons lost, 0 note-offs lost
+//     reserve 13: 96 note-ons lost, 0 note-offs lost
+//     reserve 16: 129 note-ons lost, 0 note-offs lost
+//
+// Ten is the smallest that never loses a note-off; twelve costs nothing over
+// ten and leaves some margin for music these logs do not contain. Above that
+// the price climbs for no benefit. Sixty-five lost note-ons across thirty-one
+// playthroughs is about two a game, which is why the tick stays at 2 ms:
+// doubling the wire would buy back a note every half hour, and the clock it
+// runs on was hard to get right.
+#define MIDI_ON_RESERVE 12
 
 static uint8_t queue[MIDI_QUEUE_SIZE];
 static volatile uint8_t queue_head;
@@ -83,12 +101,33 @@ static void queue_byte(uint8_t b)
 	queue_head = next;
 }
 
+//
+// The two volume groups the BIOS exposes, and what they actually cover.
+//
+// This is not a mixer. There are two sliders, each with three settings, and
+// they do not reach every channel: the group named CH2_3 sets channels 1 and 2
+// together, CH4 sets channel 3 alone, and channel 0 has no slider at all and
+// always plays at full. That shapes the channel assignment as much as any
+// judgement about voices -- the drums sit on channel 3 because it is the only
+// one that can be turned down on its own, and the melody stays off channel 0
+// only in the sense that channel 0 can never be turned down.
+//
+// Three settings, measured as amplitudes 0.63, 0.79 and 1.00, so the whole
+// range is about four decibels. Do not expect a balance problem to be fixable
+// from here; the lever that actually moves loudness is which preset plays.
+#ifndef LMSND_VOL_MELODY
+#define LMSND_VOL_MELODY SOUND_VOL_100   // channels 1 and 2
+#endif
+#ifndef LMSND_VOL_DRUMS
+#define LMSND_VOL_DRUMS SOUND_VOL_60     // channel 3, the drum kit
+#endif
+
 void LP_SoundInit(void)
 {
 	// The BIOS owns the synth's channel and volume configuration.
 	bios_soundChannels(SOUND_CHANS_4CH);
-	bios_soundVolume(SOUND_VOL_CH2_3, SOUND_VOL_100);
-	bios_soundVolume(SOUND_VOL_CH4, SOUND_VOL_60);
+	bios_soundVolume(SOUND_VOL_CH2_3, LMSND_VOL_MELODY);
+	bios_soundVolume(SOUND_VOL_CH4, LMSND_VOL_DRUMS);
 	bios_initSoundTransmission();
 
 	// Re-init SCI1 ourselves: 8N1 at 31250, transmit only.

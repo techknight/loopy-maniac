@@ -591,14 +591,43 @@ SYNTH_NOTE_MAX = 96
 # Noise period -> percussion note.
 #
 # The uPD937 has no noise voice at all, so the NES noise channel is mapped onto
-# a drum kit: short periods read as hats, long ones as toms and kicks. Sixteen
-# entries because the APU's noise period is a four-bit index.
+# its drum kit, program 39. Sixteen entries because the APU's noise period is a
+# four-bit index, running from 0, the shortest period and so the brightest
+# hiss, to 15, the longest and lowest.
+#
+# These were General MIDI numbers for a long time -- 42 for a closed hat, 38 for
+# a snare, 36 for a kick -- and that was wrong twice over. The kit is Casio's,
+# not General MIDI, so those numbers mean nothing here; and worse, all sixteen
+# of them fall between 36 and 46, which on this kit is four zones out of
+# sixteen. The whole noise channel was playing four low samples and had no
+# bright hits available at all.
+#
+# The numbers below are the kit's canonical slots -- the lowest note of each of
+# program 39's sixteen keymap zones, which is the least-transposed and so the
+# fullest-sounding note in each -- ordered by sample length, shortest first. A
+# short sample is a click and a long one rings, so that ordering runs bright to
+# dark, which is the same direction the noise index runs.
+#
+# Ordering by length rather than by measured brightness is a compromise, and
+# worth naming: the audition ROM will play each slot on demand, but reaching its
+# kit mode needs a button press, and a foreground window is not something this
+# environment reliably grants. What the ordering does have behind it is an A/B:
+# rendering the intro, which spends 73 of its 360 notes on this channel, and
+# comparing the spectrum against a recording of the NES playing the same tune.
+#
+#     General MIDI numbers   distance 0.0188, centre of energy 308 Hz
+#     these, reversed        distance 0.0145, centre 310 Hz
+#     these                  distance 0.0131, centre 333 Hz
+#
+# against the original's 393 Hz. Better on both counts, and better than its own
+# reverse, which is the check that the ordering is doing something rather than
+# the spread alone.
 #
 NOISE_KIT = [
-    42, 42, 42, 44,   # closed/pedal hats
-    46, 46, 39, 39,   # open hat, snare
-    38, 38, 40, 40,   # snares
-    45, 43, 41, 36,   # toms down to kick
+    87, 36, 45, 71,   # zones E, 0, 3, B -- shortest samples, the bright end
+    96, 81, 73, 39,   # zones F, D, C, 1
+    43, 62, 65, 67,   # zones 2, 7, 8, 9
+    69, 49, 52, 56,   # zones A, 4, 5, 6 -- longest samples, the low end
 ]
 
 
