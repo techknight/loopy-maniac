@@ -34,7 +34,14 @@ param(
     # cutscene and its music, and the silence of the character-select screen
     # after it. The music itself is 20.9 s to 87.5 s in.
     [int]$Frames = 9000,
-    [int]$TimeoutSeconds = 400
+    [int]$TimeoutSeconds = 400,
+    # A Lua script to drive the pad. Without one the recording is whatever the
+    # game does from power-on by itself, which is the logos, the intro and its
+    # music -- everything past that needs the character-select screen answered.
+    # scripts/nes-drive.lua does that and switches the CD player off, which
+    # matters: leave it on and a character theme loops under the whole
+    # recording, and this port has no character themes.
+    [string]$Lua = ""
 )
 
 $emu = Join-Path $BizHawk "EmuHawk.exe"
@@ -79,10 +86,19 @@ $args = @(
     "--dump-type=wave",
     "--dump-name=`"$wav`"",
     "--dump-length=$Frames",
-    "--dump-close",
-    "--chromeless",
-    "`"$headered`""
+    "--dump-close"
 )
+if ($Lua) {
+    if (-not [System.IO.Path]::IsPathRooted($Lua)) {
+        $Lua = Join-Path $PSScriptRoot $Lua
+    }
+    if (-not (Test-Path $Lua)) { Write-Output "no Lua script at $Lua"; exit 1 }
+    # Lua needs the window; --chromeless and the Lua console do not mix.
+    $args += "--lua=`"$Lua`""
+} else {
+    $args += "--chromeless"
+}
+$args += "`"$headered`""
 $p = Start-Process -FilePath $emu -ArgumentList $args -PassThru
 $p.WaitForExit($TimeoutSeconds * 1000) | Out-Null
 if (-not $p.HasExited) {
