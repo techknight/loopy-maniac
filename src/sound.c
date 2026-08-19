@@ -140,6 +140,17 @@ struct mm_sound_chan {
 
 static struct mm_sound_slot slots[NUM_SLOTS];
 static struct mm_sound_chan chans[NUM_CHANS];
+
+// Frames an effect note has left, per channel. Zero means "sustains".
+//
+// This is a countdown of its own rather than the music's volume ramp, and it
+// has to be: the frame loop in mm_sound_frame deliberately zeroes
+// chans[].volume for every channel while an effect slot is running, so anything
+// expressed as a decay rate there is discarded on the same frame it is set.
+// That is exactly how the first attempt at this failed -- the rates were
+// computed correctly, thrown away immediately, and a console reported no change
+// whatsoever.
+static uint16_t sfx_hold[NUM_CHANS];
 static const uint8_t *pitch_pulse;
 static const uint8_t *pitch_tri;
 static const uint8_t *noise_kit;
@@ -212,6 +223,7 @@ void mm_sound_init(void)
 
 	memset(slots, 0, sizeof slots);
 	memset(chans, 0, sizeof chans);
+	memset(sfx_hold, 0, sizeof sfx_hold);
 
 	if (tables) {
 		pitch_pulse = tables + TABLES_PITCH_PULSE;
@@ -288,6 +300,7 @@ static void channel_silence(int x)
 	}
 	chans[x].volume = 0;
 	chans[x].voldelta = 0;
+	sfx_hold[x] = 0;
 }
 
 //
@@ -340,29 +353,21 @@ static void channel_silence(int x)
 // 0x6F - 0x10, and dividing it by the number of frames the original would have
 // taken gives the per-frame step.
 //
-#define SFX_DECAY_SPAN (0x6F - 0x10)
-
-static int8_t sfx_voldelta(int ch, const uint8_t *regs)
+static uint16_t sfx_hold_frames(int ch, const uint8_t *regs)
 {
 	int frames;
 
 	if (ch == 2) {
-		int reload = regs[0] & 0x7F;
-
 		if (regs[0] & 0x80)
 			return 0;         // counter halted: sustain
-		frames = reload / 4;
+		frames = (regs[0] & 0x7F) / 4;
 	} else {
 		if (regs[0] & 0x30)
 			return 0;         // constant volume, or a looping envelope
 		frames = (15 * ((regs[0] & 0x0F) + 1)) / 4;
 	}
 
-	if (frames <= 1)
-		return -SFX_DECAY_SPAN;   // gone by the next frame
-	if (frames >= SFX_DECAY_SPAN)
-		return -1;                // the slowest ramp this can express
-	return (int8_t) -(SFX_DECAY_SPAN / frames);
+	return (uint16_t) (frames < 1 ? 1 : frames);
 }
 
 static void sfx_write(int ch, const uint8_t *regs)
@@ -406,7 +411,8 @@ static void sfx_write(int ch, const uint8_t *regs)
 
 	chans[ch].playing = (uint8_t) note;
 	chans[ch].volume = 0x6F;
-	chans[ch].voldelta = sfx_voldelta(ch, regs);
+	chans[ch].voldelta = 0;
+	sfx_hold[ch] = sfx_hold_frames(ch, regs);
 	LP_MidiNoteOn(ch, note, 0x40);
 }
 
@@ -515,6 +521,17 @@ void mm_sound_frame(void)
 	// Effects first, and only one of the two: Player_NES::sound_play runs
 	// slot 0 or slot 1, never both, so slot 0 holds slot 1 off entirely
 	// until it ends rather than the two interleaving.
+	// Take away any effect note whose time is up, before the stream gets a
+	// chance to write more. This is where the original's envelope and linear
+	// counter end up: without it a blip is struck at full and held until its
+	// stream happens to write over it, which for the grandfather clock is
+	// forty frames later and sounds like a piano rather than a tick.
+	if (slots[0].frames_left || slots[1].frames_left) {
+		for (x = 0; x < NUM_CHANS; x++)
+			if (sfx_hold[x] && !--sfx_hold[x])
+				channel_silence(x);
+	}
+
 	if (slots[0].frames_left)
 		sfx_frame(0);
 	else if (slots[1].frames_left)
