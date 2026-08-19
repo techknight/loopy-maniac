@@ -22,10 +22,11 @@ In `G:\LoopyManiac\hw-sound\`, each with a byteswapped twin beside it:
 
 | file | what it is |
 |---|---|
-| `01-game.bin` | what ships: pulse 76, triangle 106, drum kit 39 |
-| `02-game-tri51.bin` | identical but triangle 51, for the A/B in step 4 |
-| `03-audition-tri106.bin` | every piece of music replaced by song 71, triangle 106 |
-| `04-audition-tri51.bin` | the same, triangle 51 |
+| `01-game.bin` | what ships: pulse 76, triangle 106, drum kit 39, effects with their envelopes |
+| `02-game-sfxvoice.bin` | the same, but effects get a preset of their own (program 10) |
+| `03-game-tri51.bin` | the same as 01 but triangle 51, for the A/B in step 4 |
+| `04-audition-tri106.bin` | every piece of music replaced by song 71, triangle 106 |
+| `05-audition-tri51.bin` | the same, triangle 51 |
 
 The audition pair exists because song 71 spends 38% of its notes on the triangle
 where the intro spends 3%, so it makes that one voice audible within seconds of
@@ -109,14 +110,42 @@ of energy almost exactly (380 Hz against the original's 374) and is much the
 more triangle-shaped preset on its own -- 63% of its harmonic energy is odd
 where 106 has 49%, and a NES triangle is nearly all odd.
 
-Boot `03-audition-tri106.bin`, listen to a minute of it, then boot
-`04-audition-tri51.bin` and listen to the same minute.
+Boot `04-audition-tri106.bin`, listen to a minute of it, then boot
+`05-audition-tri51.bin` and listen to the same minute.
 
 **What a NES triangle sounds like:** soft, dark, hollow, sustained -- a flute or
 a bass rather than a lead. It carries the bassline and the counter-melody.
 
 **Report which one is closer.** If it is 51, change `LMSND_TRI_VOICE` in
 `src/sound_programs.h`; the header already names it as the alternative.
+
+## 4b. Do the effects want a voice of their own?
+
+The first console session found every effect sounding like a held organ note.
+Most of that was the effects having no envelope at all -- the driver kept
+neither the pulse channels' envelope nor the triangle's linear counter, so a
+blip whose original fades in twenty frames was struck at full and held until its
+stream ended, which for the pickup sound is 126 frames. That is fixed in all the
+ROMs above, and it is the change most likely to have settled the complaint.
+
+What is *not* fixed by it is that effects still play on whatever preset the
+music left on the channel, and those presets were chosen to carry tunes. Some
+of the outdoor ambience genuinely does sustain -- its triangle writes set the
+linear counter's halt bit, so the original sustains too -- and a sustained note
+on an organ-ish preset is an organ.
+
+`02-game-sfxvoice.bin` gives effects program 10 instead: not an instrument but
+an eight-zone utility patch of clicks and ticks, which is what four of the five
+commercial Loopy titles examined use for their effects.
+
+It is not free, which is why it is a separate ROM rather than the default. A
+program change on this synth deactivates the channel's voices and ramps them
+down over about six milliseconds, and this does one at each end of every effect.
+Effects already interrupt the music -- they take the channel, as the original
+does -- but this makes the taking and the giving back audible in a new way.
+
+**Compare `01` and `02` on the same few minutes.** Which is worse: effects
+wearing the music's voice, or the music flinching every time an effect fires?
 
 ## 5. Balance
 
@@ -147,7 +176,18 @@ does not come back, or music that comes back wrong.
 
 ## 7. Anything else that sounds wrong
 
-Two known approximations, so they are not surprises:
+Three things that are faithful rather than broken, so they are not worth
+chasing:
+
+- **The grandfather clock is silent while music is playing.** Sound 38 is a
+  "slot 4" sound, and both this driver and ScummVM's return early from
+  startSound when the music slot is busy. Whether you hear it depends on what
+  else is going on, which is why it can be absent for one kid and present for
+  the next.
+- **Some ambience sustains on purpose.** The outdoor effect's triangle writes
+  set the linear counter's halt bit, which on the original means the note is not
+  taken away. It should be a continuous two-tone warble, not a series of blips.
+- Two known approximations:
 
 - The synth ignores velocity and has no volume controller, so the NES driver's
   envelopes become *articulation* -- a note is struck when the envelope rises and
