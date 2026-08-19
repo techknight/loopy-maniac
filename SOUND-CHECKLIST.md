@@ -89,6 +89,13 @@ The intro has 205 notes on this channel, so there is plenty to hear.
 repeated thud, and not something tonal. If a particular hit sounds absurd -- a
 melodic note where a hat belongs -- note roughly where in the music it happens.
 
+One thing narrows this a lot if it does sound wrong. The music barely uses the
+noise channel's range: 84% of the intro's noise notes are periods 12 and 15, and
+song 71 puts 97% of its there, both at the low end. So almost everything anyone
+will ever hear comes from the last two entries of `NOISE_KIT` in
+`tools/extract_nes.py` -- currently kit notes 81 and 71, the two darkest slots.
+Those are the two to move first.
+
 ## 4. The triangle: 106 or 51?
 
 The one place the measurements disagreed, and the only question here that is
