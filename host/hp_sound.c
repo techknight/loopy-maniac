@@ -9,11 +9,14 @@
 //
 // Host MIDI sink: log note events instead of playing them.
 //
-// The uPD937's instrument list is undocumented and its output cannot be
-// captured from here anyway, so what is worth verifying on the desktop is the
-// *driver* -- which notes, on which channels, at which frames. That is
-// checkable by eye against the game, and comparable against a note list dumped
-// from ScummVM's driver state if it ever comes to that.
+// The uPD937's instrument list is undocumented, so what is worth verifying on
+// the desktop is the *driver* -- which notes, on which channels, at which
+// frames. That is checkable by eye against the game, and comparable against a
+// note list dumped from ScummVM's driver state if it ever comes to that.
+//
+// How it sounds is a separate question with its own answers elsewhere:
+// scripts/capture-audio.ps1 records the synth out of LoopyMSE, and
+// scripts/capture-nes.ps1 records the original to compare it against.
 //
 
 #include <stdio.h>

@@ -1042,9 +1042,9 @@ replays copy, because the plant wants the can of Pepsi that every one of them
 has been feeding to the Green Tentacle.
 
 `check-midi.sh` replays everything with `--midilog` and checks what came out.
-It cannot tell you a sound is right: the uPD937's output is not capturable from
-a desktop and its instrument list is undocumented, so the voices in
-`src/sound.c` are informed guesses and `SNDDEFS` exists to change them. What it
+It cannot tell you a sound is right: the uPD937's instrument list is
+undocumented, so the voices in `src/sound.c` are informed guesses and `SNDDEFS`
+exists to change them. What it
 can tell you is that every note the driver started was stopped and no channel
 was ever allocated twice -- which is not a formality now that two independent
 writers share the same four voices. A note-on the driver forgets is a drone
@@ -1072,6 +1072,27 @@ precisely what the queue can damage. Drops are the one legitimate difference,
 since both emitters bail when the queue is nearly full; a dropped note-on is
 the driver working as designed, while a dropped note-off is a note that drones
 and fails the check.
+
+### Listening to it
+
+The uPD937's output *is* capturable from a desktop, which an earlier version of
+this file said it was not. The SDL2 beside LoopyMSE has the disk audio driver
+compiled in, so `SDL_AUDIODRIVER=disk` with `SDL_DISKAUDIOFILE` writes the
+mixer's exact pre-DAC output to a file -- no device, no resampler, nothing in
+the way. `scripts/capture-audio.ps1` wraps it. The other side,
+`scripts/capture-nes.ps1`, records the original from the NES ROM through
+BizHawk's NesHawk core, which is what there is to compare against.
+`ref/audio/README.md` says what has been recorded and what the first comparison
+found.
+
+The headline from that comparison is worth having here too. The intro music
+lasts 66.54 s on the NES; the same song's stream in `build/mmres.bin` sums to
+3989 frames, which is 66.48 s at 60 Hz. The data and the original agree to a
+sixteenth of a second. Under LoopyMSE it takes 71.56 s -- and that is the
+emulator running slow, not the port running slow, because while it plays the
+cartridge's own serial report holds a steady 15-16 steps a second against its
+ITU clock. **Do not judge tempo from an emulator recording.** The console's
+clock is the one that was stopwatch-verified.
 
 `dump_rooms.py` is the reference implementation of the graphics path -- a direct
 transcription of `decodeNESGfx` and `drawStripNES`. Getting the format right
