@@ -22,19 +22,28 @@ In `G:\LoopyManiac\hw-sound\`, each with a byteswapped twin beside it:
 
 | file | what it is |
 |---|---|
-| `01-game.bin` | effects on the music's presets |
-| `02-sfx75-click.bin` | effects on preset 75 -- a 10 ms click, the shortest in the ROM and also the loudest |
-| `03-sfx89-tick.bin` | effects on preset 89 -- 32 ms, odd-harmonic |
-| `04-sfx10-retail.bin` | effects on preset 10 -- what the commercial titles use, and what the first session heard |
-| `05-game-tri51.bin` | as 01 but triangle 51, for the A/B in step 4 |
+| `01-game.bin` | what ships: pulse 76, triangle 106, drum kit 39, effects on program 10 |
+| `02-game-tri51.bin` | the same but triangle 51, for the A/B in step 4 |
 
-All five are ordinary game builds; only the one preset differs in each. If the
-triangle question in step 4 needs a closer listen than the game gives it, ask
-for an audition build -- `LMSND_TEST_SONG=71` replaces every piece of music with
-song 71, which spends 38% of its notes on the triangle where the intro spends
-3%, so the voice under test is audible seconds after boot.
+Both are ordinary game builds; only the triangle preset differs. If step 4 needs
+a closer listen than the game gives it, ask for an audition build --
+`LMSND_TEST_SONG=71` replaces every piece of music with song 71, which spends
+38% of its notes on the triangle where the intro spends 3%, so the voice under
+test is audible seconds after boot.
 
 ## 1. Does it play, and does anything drone?
+
+**Both halves of this came back clean on the first console session**, so this
+step is now a regression check rather than an open question: it played, nothing
+droned, and nothing garbled over a long listen. That confirmed velocity-0
+note-off is honoured on hardware, which the whole bandwidth budget rests on.
+
+There *was* a drone, but not this one and not on this channel: a tone that hung
+forever after the peril theme stopped and the player switched kid. That was the
+music driver running with no music -- its channel commands chain, so a channel
+left mid-chain kept attacking by itself -- and it is fixed. Worth listening for
+once more, in the same place: stop the peril music, switch kid, and it should be
+silent.
 
 Boot `01-game.bin` and let the attract sequence run.
 
@@ -110,7 +119,7 @@ of energy almost exactly (380 Hz against the original's 374) and is much the
 more triangle-shaped preset on its own -- 63% of its harmonic energy is odd
 where 106 has 49%, and a NES triangle is nearly all odd.
 
-Boot `01-game.bin` and `05-game-tri51.bin` and compare the same stretch. The
+Boot `01-game.bin` and `02-game-tri51.bin` and compare the same stretch. The
 triangle carries the bassline, so anywhere with music will do.
 
 **What a NES triangle sounds like:** soft, dark, hollow, sustained -- a flute or
@@ -119,53 +128,27 @@ a bass rather than a lead. It carries the bassline and the counter-melody.
 **Report which one is closer.** If it is 51, change `LMSND_TRI_VOICE` in
 `src/sound_programs.h`; the header already names it as the alternative.
 
-## 4b. Which voice do the effects want?
+## 4b. Effects -- settled, with one rough edge left
 
-What the second session established, and it reframes this whole step: **the
-length of an effect note is not what makes it sound like an organ.** The
-driver had been ignoring the original's envelope and linear counter, and that
-is now fixed and confirmed -- the pickup's note is released after twenty-two
-frames instead of the hundred and twenty-six its stream waits. It made almost
-no audible difference, because most of these streams rewrite a channel every
-sixteen frames anyway.
+The second session settled this: effects now play on **program 10**, which was
+preferred over leaving them on the music's voices and over presets with 10 ms
+and 32 ms releases.
 
-What makes an effect ring is **the preset's own release**, which continues long
-after the note is let go. Preset 106, the triangle voice, rings for 1.39
-seconds. No note length fixes that; only a different preset does.
+Two things were learned getting there and are worth not re-deriving. The length
+of an effect note is not what made everything sound like an organ -- the driver
+had been ignoring the original's envelope and linear counter, that is fixed, and
+it made almost no audible difference because most effect streams rewrite a
+channel every sixteen frames anyway. What makes an effect ring is the *preset's
+release*, which outlives the note; the triangle voice rings for 1.39 seconds.
 
-The second session also showed that preset 10 is half right and half wrong. Its
-high notes are the clicks and ticks it was picked for -- that is the "teek" the
-crickets got -- but its low notes are pitched samples, which is the "long piano
-key press" heard underneath, and the grandfather clock lands there too. It is an
-eight-zone patch and the note chooses the zone, so what an effect gets depends
-entirely on where its pitch falls.
-
-So the three ROMs are three answers, and the question is which release length
-suits a game whose effects are mostly short:
-
-| ROM | preset | release |
-|---|---|---|
-| `02-sfx75-click` | 75 | 10 ms -- the shortest in the ROM, and the loudest preset in it |
-| `03-sfx89-tick` | 89 | 32 ms, and 89% odd harmonics |
-| `04-sfx10-retail` | 10 | 595 ms, pitched in its lower zones |
-
-**Compare them against `01-game.bin`**, which leaves effects on the music's
-voices. Listen for the pickup blip, the outdoor ambience and the grandfather
-clock, since those are the three the first session named.
-
-## The cost, whichever one wins
-
-Giving effects a preset of their own is not free, which is why `01` still
-leaves them on the music's. A program change on this synth deactivates the
-channel's voices and ramps them down over about six milliseconds, and this does
-one at each end of every effect. Effects already interrupt the music -- they
-take the channel, as the original does -- but this makes the taking and the
-giving back audible in a new way.
-
-So the real question is which is worse: effects wearing the music's voice, or
-the music flinching every time one fires. If a short preset wins on the effects
-but the flinching is too much, say so -- the next thing to try is switching only
-the channels an effect actually touches, rather than all four.
+The rough edge: program 10 is an eight-zone patch and **the note picks the
+zone**. Its high notes are the clicks it was chosen for; its low notes are
+pitched samples, which is why a low effect can still arrive as a piano note. The
+commercial titles avoid this by keeping their effects at notes 55-96 and using
+the patch as a sample selector rather than for pitch. This port plays whatever
+pitch the APU period gives it. If a particular effect still sounds like a piano
+note, that is where it comes from, and transposing effect notes up into the
+click zones is the fix to try.
 
 ## 5. Balance
 
