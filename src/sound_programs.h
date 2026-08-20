@@ -121,15 +121,26 @@
 // five commercial Loopy titles that have been examined use it for exactly this,
 // and it accounts for two thirds of all their effect firings.
 //
-// It is off by default because it is not free. A program change is destructive
-// on this synth: it deactivates every voice on the channel and ramps them down
-// over about six milliseconds. Effects already interrupt the music here -- they
-// take the channel, which is what the original did -- but switching the preset
-// as well makes both the taking and the giving back audible. Whether that trade
-// is worth it is a question for a console, so it is a define rather than a
-// decision.
+// It is on, and a console decided that. Asked to compare four builds -- effects
+// left on the music's voices, and effects moved to presets with releases of 10
+// ms, 32 ms and 595 ms -- the verdict was that "the opening theme and sound
+// effects sound best" with this one.
+//
+// It is not free, which is worth remembering if it is ever reconsidered. A
+// program change is destructive on this synth: it deactivates every voice on
+// the channel and ramps them down over about six milliseconds, and this does one
+// at each end of every effect. Effects already interrupt the music -- they take
+// the channel, which is what the original did -- but switching the preset as
+// well makes both the taking and the giving back audible.
+//
+// One known rough edge, from the same session: program 10 is an eight-zone
+// patch and the note picks the zone. Its high notes are the clicks it was
+// chosen for; its low notes are pitched samples, which is why a low effect can
+// still arrive as a piano note. The commercial titles avoid that by putting
+// their effects at notes 55-96 and using the patch as a sample selector rather
+// than for pitch; this port plays whatever pitch the APU period maps to.
 #ifndef LMSND_SFX_VOICE
-#define LMSND_SFX_VOICE 0
+#define LMSND_SFX_VOICE 10
 #endif
 
 //
