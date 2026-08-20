@@ -537,6 +537,26 @@ void mm_sound_frame(void)
 	else if (slots[1].frames_left)
 		sfx_frame(1);
 
+	//
+	// Everything below here is Player_NES::playMusic, and this is the line
+	// it opens with. It is not a shortcut.
+	//
+	// The channel commands below chain: run_command ends by writing the
+	// next command and its delay back into the channel, and the chain only
+	// stops where next_cmd says 0xFF. So a channel left mid-chain when the
+	// music stops keeps attacking and releasing on its own, for as long as
+	// the game runs, with nothing left to ever take it away -- and an attack
+	// is a note-on. That is a drone that outlives the tune that started it.
+	//
+	// Which is exactly what a console reported: stop the peril music, switch
+	// kid, and a tone hangs there forever. It seemed to be a fault in the
+	// effects, because an effect interrupts it -- an effect claims the
+	// channels and the loop below stops running commands while it does --
+	// and then the chain picks up again when the effect ends.
+	//
+	if (!s->frames_left)
+		return;
+
 	// An effect leaves the music's channels stopped mid-phrase, because
 	// while it ran the loop below was zeroing their envelopes instead of
 	// running their commands. cmdlock is the note each channel was holding
