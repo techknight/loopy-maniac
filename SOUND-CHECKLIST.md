@@ -115,10 +115,13 @@ Editing the header rebuilds only what includes it; the same names passed as
 `SNDDEFS` need a `make clean`, because the Makefile compares timestamps rather
 than flags.
 
-Older test builds are deleted as their questions are answered, since each is a
-`git checkout` and a `make` away: `15e7840` is the triangle-51 build, `aa84423`
-adds the camera fix, `a95695f` adds the effect zones, and triangle 106 is
-`make clean && make SNDDEFS='-DLMSND_TRI_VOICE=106'`.
+`G:\LoopyManiac\hw-sound\` holds **one build at a time**, under the names
+`make` gives it -- `LoopyManiac.bin` and `LoopyManiac-byteswapped.bin` -- and it
+is whatever is waiting to be heard. Nothing is kept beside it and nothing is
+numbered: an older build is a `git checkout` and a `make` away, and this file
+says which commit is which. `15e7840` is the triangle-51 build, `aa84423` adds
+the camera fix, `a95695f` adds the effect zones, `0817f41` adds the effect gate,
+and triangle 106 is `make clean && make SNDDEFS='-DLMSND_TRI_VOICE=106'`.
 
 Two tools do the measuring, and both work entirely on the desktop:
 `tools/audition_scan.py` records every preset from an audition sweep and
@@ -130,7 +133,8 @@ the driver, which is how every effect's note range was catalogued.
 
 ## Found after the list closed: the effect gate
 
-**Not yet heard on a console.** `05-effect-gate.bin` in `G:\LoopyManiac\hw-sound\`.
+**Not yet heard on a console.** It is the build sitting in
+`G:\LoopyManiac\hw-sound\`.
 
 Doors were silent, and so was a good deal else. An effect hands the driver four
 raw APU registers, and register 0 of a pulse or noise channel means one of two
