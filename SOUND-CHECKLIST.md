@@ -13,10 +13,10 @@ reverse engineering with acknowledged guesswork, its timbres are known to differ
 from real hardware, and it runs the SH-1 about 7.5% slow, so it cannot settle
 tempo either. Hence this list.
 
-It was ordered so each step gates the ones after it. As of 2026-08-20, after
-three console sessions, **nothing on it needs a console any more.** Steps 1-5
-were heard on hardware and settled; step 6 was settled on the desktop instead,
-by finding and fixing a real bug in it -- see there. The steps are kept below as
+It was ordered so each step gates the ones after it. As of 2026-08-20 it is
+**closed: every step has been heard on hardware and settled.** Step 6 is the odd
+one out only in that the desktop found and fixed its bug first, and the console
+then confirmed the fix -- see there. The steps are kept below as
 a record of what was asked and what came back, because a regression in one of
 them would otherwise be hard to recognise for what it is.
 
@@ -28,7 +28,7 @@ them would otherwise be hard to recognise for what it is.
 | 4. triangle, 106 or 51 | **51** -- and neither is close to a NES triangle |
 | 4b. effects | program 10 |
 | 5. balance | fine |
-| 6. LOOPY CAM print | fixed and proved on the desktop, not by ear |
+| 6. LOOPY CAM print | bug found and fixed on the desktop, then confirmed on the console |
 
 ## The ROMs
 
@@ -36,7 +36,7 @@ In `G:\LoopyManiac\hw-sound\`, each with a byteswapped twin beside it:
 
 | file | what it is |
 |---|---|
-| `03-game-camsound.bin` | the current build: triangle 51, and the camera's silence fixed |
+| `03-game-camsound.bin` | what ships, hardware-confirmed: triangle 51, and the camera's silence fixed |
 | `02-game-tri51.bin` | the triangle-51 A/B build, and what the console heard |
 | `01-game.bin` | the triangle-106 A/B build, superseded |
 
@@ -188,11 +188,15 @@ end to end, and channel 0 has no slider at all. So this is a nudge, not a mixer:
 and 60. If the balance is badly wrong, the lever that actually moves it is which
 preset plays, not these.
 
-## 6. The LOOPY CAM print -- settled on the desktop, and it was broken
+## 6. The LOOPY CAM print -- a bug the desktop found first
 
-**This step no longer needs a console, because reading it found the bug that
-listening to it would have.** Two of them, in fact, and the second is the one
-that mattered.
+**Confirmed on the console, 2026-08-20**, with `03-game-camsound.bin`: music
+stops as the viewfinder opens, silence through composing and the print, music
+back when the camera is put away.
+
+The reason it was worth reading before listening: reading found the bug that
+listening was going to. Two of them, in fact, and the second is the one that
+mattered.
 
 **The bug that mattered: it is not the print that silences the game, it is the
 camera.** `mm_step_frame` returns the moment `mm_loopycam_active()` is true --
