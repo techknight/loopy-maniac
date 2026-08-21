@@ -136,7 +136,26 @@ struct mm_sound_chan {
 	uint8_t volume;
 	int8_t voldelta;
 	uint8_t playing;        // MIDI note currently sounding, 0 = silent
+	uint16_t sfxsrc;        // the APU register value that note came from
 };
+
+//
+// What sfxsrc holds, and why the note is not enough.
+//
+// An effect asks for a pitch by APU period, and two periods that are audibly
+// different on the NES can land on the same MIDI note here: the synth's range
+// is 36 to 96, everything above folds back into it, and program 10's zones are
+// coarser still. A stream that walks a period downwards -- a warble, a siren,
+// a bouncing ball -- would then look to the driver like the same note struck
+// over and over, and the "already sounding" test would swallow every strike
+// after the first. Across the game's 61 effect streams that is 156 of 540
+// note-producing writes.
+//
+// So the test is on what the stream asked for rather than on what came out.
+// Same period twice means the original did not re-attack either; a different
+// period means it did, whether or not the note number moved.
+//
+#define SFX_SRC_NONE 0xFFFFu
 
 static struct mm_sound_slot slots[NUM_SLOTS];
 static struct mm_sound_chan chans[NUM_CHANS];
@@ -281,6 +300,7 @@ static void channel_attack(int x)
 	chans[x].volume = 0x6F;
 	chans[x].voldelta = 0;
 	chans[x].playing = (uint8_t) note;
+	chans[x].sfxsrc = SFX_SRC_NONE;   // the music owns this channel now
 	LP_MidiNoteOn(x, note, 0x40);
 }
 
@@ -339,6 +359,7 @@ static void channel_silence(int x)
 		LP_MidiNoteOff(x, chans[x].playing);
 		chans[x].playing = 0;
 	}
+	chans[x].sfxsrc = SFX_SRC_NONE;
 	chans[x].volume = 0;
 	chans[x].voldelta = 0;
 	sfx_hold[x] = 0;
@@ -394,18 +415,54 @@ static void channel_silence(int x)
 // 0x6F - 0x10, and dividing it by the number of frames the original would have
 // taken gives the per-frame step.
 //
+//
+// The APU's length counter table, from register 3's top five bits.
+//
+// The second of the two clocks that can end a note, and the one this port
+// ignored until the effect audit: an effect that sets constant volume has no
+// envelope to decay, so the length counter is the *only* thing that stops it,
+// and forty of the game's effect writes are in that state. They used to
+// sustain until the stream happened to rewrite the channel.
+//
+static const uint8_t apu_length[32] = {
+	 10, 254,  20,   2,  40,   4,  80,   6,
+	160,   8,  60,  10,  14,  12,  26,  14,
+	 12,  16,  24,  18,  48,  20,  96,  22,
+	192,  24,  72,  26,  16,  28,  32,  30
+};
+
 static uint16_t sfx_hold_frames(int ch, const uint8_t *regs)
 {
-	int frames;
+	int frames, length;
 
 	if (ch == 2) {
 		if (regs[0] & 0x80)
 			return 0;         // counter halted: sustain
 		frames = (regs[0] & 0x7F) / 4;
+		return (uint16_t) (frames < 1 ? 1 : frames);
+	}
+
+	// Bit 5 halts the length counter and loops the envelope: nothing is
+	// left to take the note away, which is the one case that really does
+	// sustain.
+	if (regs[0] & 0x20)
+		return 0;
+
+	// The length counter is clocked twice a frame, so a note lasts half
+	// its table entry in frames.
+	length = (apu_length[regs[3] >> 3] + 1) / 2;
+
+	if (regs[0] & 0x10) {
+		// Constant volume: the envelope never falls, so the length
+		// counter is what ends this.
+		frames = length;
 	} else {
-		if (regs[0] & 0x30)
-			return 0;         // constant volume, or a looping envelope
+		// An envelope decay of fifteen steps, one per (period + 1)
+		// quarter-frames -- but the length counter can still get there
+		// first.
 		frames = (15 * ((regs[0] & 0x0F) + 1)) / 4;
+		if (length < frames)
+			frames = length;
 	}
 
 	return (uint16_t) (frames < 1 ? 1 : frames);
@@ -472,7 +529,8 @@ static int sfx_note_for_voice(int note)
 
 static void sfx_write(int ch, const uint8_t *regs)
 {
-	int period, note;
+	int period = 0, note;
+	uint16_t src;
 
 	if (!period_pulse)
 		return;
@@ -482,6 +540,28 @@ static void sfx_write(int ch, const uint8_t *regs)
 			channel_silence(ch);
 			return;
 		}
+		//
+		// Bit 7 of this register switches the noise generator's shift
+		// register to its 93-step mode, and it is deliberately ignored.
+		//
+		// The obvious guess -- short mode is brighter, so pick a
+		// brighter kit slot -- does not survive the arithmetic. At
+		// period 11, the one the game uses most here, the timer is 508
+		// CPU cycles, so the sequence repeats at about 38 Hz with its
+		// harmonics reaching the same 3.5 kHz the long sequence
+		// scatters energy across. Short mode is not brighter; it is
+		// *tonal* at the same brightness, which is a property the
+		// sixteen kit slots have never been measured for. NOISE_KIT is
+		// ordered by measured spectral centroid, so there is nothing in
+		// it to sort on.
+		//
+		// Fifteen writes in seven effects use the bit (35, 60, 62, 27,
+		// 32, 33 and 59). Rendering them as the ordinary hiss of the
+		// same period is wrong in a known way; rendering them on a slot
+		// chosen by guesswork would be wrong in an unknown one. The
+		// audition ROM can settle it -- sweep the kit and note which
+		// slots sound pitched -- and until it does, this stays.
+		//
 		note = noise_kit[regs[2] & 0x0F];
 	} else {
 		period = ((regs[3] & 0x07) << 8) | regs[2];
@@ -493,8 +573,12 @@ static void sfx_write(int ch, const uint8_t *regs)
 		                                    : period_pulse[period]);
 	}
 
-	if (chans[ch].playing == note)
-		return;   // holding the same note; retriggering it is a stutter
+	// The noise channel's "period" is the register itself: four bits of
+	// period and the mode bit above them.
+	src = (ch == 3) ? regs[2] : (uint16_t) period;
+
+	if (chans[ch].playing && chans[ch].sfxsrc == src)
+		return;   // the same request again; the original did not re-attack
 
 	if (chans[ch].playing)
 		LP_MidiNoteOff(ch, chans[ch].playing);
@@ -520,6 +604,7 @@ static void sfx_write(int ch, const uint8_t *regs)
 #endif
 
 	chans[ch].playing = (uint8_t) note;
+	chans[ch].sfxsrc = src;
 	chans[ch].volume = 0x6F;
 	chans[ch].voldelta = 0;
 	sfx_hold[ch] = sfx_hold_frames(ch, regs);

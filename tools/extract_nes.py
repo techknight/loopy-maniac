@@ -693,10 +693,21 @@ def nes_period_to_midi(pulse):
     SH-1, and a doorbell is not worth linking libm for.
 
     Both divisors get their own table even though the triangle is exactly an
-    octave below the pulse for the same period, because the clamps are not an
-    octave apart: a period of 13 is MIDI 119 on a pulse and 107 on the triangle,
-    and both land on the 96 ceiling, so subtracting twelve from the pulse table
-    would put the triangle four semitones under where it belongs.
+    octave below the pulse for the same period, because the pulse table reaches
+    further out of range: a period of 13 is MIDI 119 on a pulse and 107 on the
+    triangle, so subtracting twelve from the pulse table would not give the
+    triangle's.
+
+    **Out of range folds by octaves rather than clamping**, which is what the
+    synth itself does with a note it is handed outside 36..96 (note_on in
+    LoopyMSE's UPD937_Core, and loopy-soundlib's docs/hardware.md says the same
+    of the hardware). Clamping threw pitch away that the chip would have kept:
+    93 of the 354 pitched notes in the game's effect streams sit above 96, so
+    every effect above roughly 1.3 kHz arrived as the same note, on the same
+    sample, and a stream sweeping upward simply stopped moving. Folding also
+    keeps this table, sfx_note_for_voice's zone steering and the synth all
+    working on one number, which they must, because the folded note is what
+    picks the keymap zone.
 
     Entry 0 is a placeholder. An APU period of zero is not a note -- the channel
     is silent -- and the caller has to test for it before indexing.
@@ -709,10 +720,10 @@ def nes_period_to_midi(pulse):
     for period in range(1, NES_PERIOD_MAX):
         freq = NES_CPU_HZ / (divisor * (period + 1))
         note = int(round(69 + 12 * math.log(freq / 440.0, 2)))
-        if note < SYNTH_NOTE_MIN:
-            note = SYNTH_NOTE_MIN
-        if note > SYNTH_NOTE_MAX:
-            note = SYNTH_NOTE_MAX
+        while note < SYNTH_NOTE_MIN:
+            note += 12
+        while note > SYNTH_NOTE_MAX:
+            note -= 12
         out.append(note)
 
     return out
