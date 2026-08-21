@@ -411,6 +411,34 @@ static uint16_t sfx_hold_frames(int ch, const uint8_t *regs)
 	return (uint16_t) (frames < 1 ? 1 : frames);
 }
 
+//
+// Where an effect note actually lands in the effects preset.
+//
+// The note an effect plays is whatever its APU period maps to, and on a
+// multi-zone patch that number picks a sample as much as a pitch. Two of
+// program 10's eight zones are worth steering around; the table and the
+// reasoning are in sound_programs.h, next to LMSND_SFX_ZONES. Music notes are
+// not touched -- there the pitch is the point.
+//
+static int sfx_note_for_voice(int note)
+{
+#if LMSND_SFX_VOICE == 10 && LMSND_SFX_ZONES
+	// Zone 0 is one unpitched sample for all of 36-54. Fold up an octave
+	// at a time, which is what the synth does to a note outside 36-96.
+	while (note < 55)
+		note += 12;
+
+	// Zone 2, 76-79, is the patch's only long looped sample: a sustained
+	// tone where every other zone is a click. Four semitones up is zone 3.
+	if (note >= 76 && note <= 79)
+		note += 4;
+
+	if (note > 96)
+		note -= 12;   // the folding never gets here; the guard is free
+#endif
+	return note;
+}
+
 static void sfx_write(int ch, const uint8_t *regs)
 {
 	int period, note;
@@ -432,7 +460,8 @@ static void sfx_write(int ch, const uint8_t *regs)
 			channel_silence(ch);
 			return;
 		}
-		note = (ch == 2) ? period_tri[period] : period_pulse[period];
+		note = sfx_note_for_voice((ch == 2) ? period_tri[period]
+		                                    : period_pulse[period]);
 	}
 
 	if (chans[ch].playing == note)
@@ -444,7 +473,18 @@ static void sfx_write(int ch, const uint8_t *regs)
 #if LMSND_SFX_VOICE
 	// Hand the channel to the effects preset. Only on the way in; the music
 	// takes it back when the effect is done (see mm_sound_frame).
-	if (chan_program[ch] != LMSND_SFX_VOICE) {
+	//
+	// Except the noise channel, which is already where it wants to be: its
+	// music voice is the drum kit, its notes are kit slot numbers picked by
+	// measured brightness for exactly these noise periods, and the effects
+	// preset would read those numbers against a completely different zone
+	// map -- six of the sixteen slots land on program 10's one unpitched
+	// low sample, which over the replay suite is every effect note this
+	// port still plays below the range the retail titles use. A percussive
+	// stream belongs on the percussion patch. It also saves the two program
+	// changes, and a program change is audible on this synth.
+	if (!(LMSND_SFX_NOISE_KIT && ch == 3) &&
+	    chan_program[ch] != LMSND_SFX_VOICE) {
 		chan_program[ch] = LMSND_SFX_VOICE;
 		LP_MidiProgram(ch, LMSND_SFX_VOICE);
 	}

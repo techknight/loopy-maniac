@@ -144,6 +144,7 @@ endif
 # tree, e.g.
 #
 #   make clean && make SNDDEFS='-DLMSND_TRI_VOICE=106'
+#   make clean && make SNDDEFS='-DLMSND_SFX_ZONES=0 -DLMSND_SFX_NOISE_KIT=0'
 SNDDEFS ?=
 CFLAGS  += $(SNDDEFS)
 

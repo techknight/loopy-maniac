@@ -140,14 +140,78 @@
 // the channel, which is what the original did -- but switching the preset as
 // well makes both the taking and the giving back audible.
 //
-// One known rough edge, from the same session: program 10 is an eight-zone
-// patch and the note picks the zone. Its high notes are the clicks it was
-// chosen for; its low notes are pitched samples, which is why a low effect can
-// still arrive as a piano note. The commercial titles avoid that by putting
-// their effects at notes 55-96 and using the patch as a sample selector rather
-// than for pitch; this port plays whatever pitch the APU period maps to.
+// It is an eight-zone patch and the note picks the zone, so an effect's pitch
+// is really a sample selector -- which is a hazard as well as the reason it
+// works, since two of the eight zones are places an effect should not land.
+// That is handled by LMSND_SFX_ZONES below, where the zone table is.
 #ifndef LMSND_SFX_VOICE
 #define LMSND_SFX_VOICE 10
+#endif
+
+//
+// Keep effect notes off program 10's two bad zones. Set to 0 to send the note
+// the APU period asks for, which is what shipped before.
+//
+// The rough edge above, addressed. Program 10 is eight zones and the note picks
+// which one, so an effect's pitch is really a sample selector; the ROM scan
+// (loopy-soundlib tools/programs.json, and docs/retail-sfx.md reads the same
+// table) says what is in each:
+//
+//     zone  notes   sample  root  bytes  looped
+//       0   36-54     378     0      71   -        unpitched thud
+//       1   55-75     401    40      23   -        click
+//       2   76-79     113    45    1440   LOOP     <- the piano
+//       3   80-83     137    45      23   -        click
+//       4   84-89     133    57      11   -        tick
+//       5   90-91     115    69     248   LOOP
+//       6   92-95     379     0      11   -        unpitched tick
+//       7   96-96     116    71     248   LOOP     <- half of this port's effects
+//
+// **Zone 2 is the one that rings.** It is the only sample in the patch that is
+// both looped and long -- 1440 bytes against 248 for the other two loops, and
+// 11 to 71 for the one-shots -- so a note landing there is a sustained pitched
+// tone held for the length of the gate, which is exactly the "long piano key
+// press" a console heard under the pickup sound. 51 is one of the four effects
+// that reach it (with 29, 31 and 35); measured over the whole replay suite it
+// is 3.5% of effect notes. Shifting those four semitones up puts them on zone
+// 3, the neighbouring click, and keeps them in pitch order with the zones
+// either side.
+//
+// **Below 55 is not a piano but is not what the console does either.** Zone 0
+// is a single unpitched 71-byte sample, so all nineteen notes of it sound
+// alike, and 12.3% of this port's effect notes are down there. The five retail
+// titles that use this patch keep their effects to notes 55-96 (median 84) and
+// never touch zone 0. Folding an octave at a time until the note is in range is
+// what the synth itself does to notes outside 36-96, so it is the rule already
+// in the building, and it lands these on zone 1's click with their pitch class
+// intact.
+//
+// Zones 5 and 7 loop too, but their sample is 248 bytes -- a few milliseconds
+// of buzz rather than a note -- and 96 alone is half of this port's effect
+// notes and a quarter of the retail firings. Leaving them alone is deliberate:
+// a console has already approved how the effects sound, and the complaint was
+// specific.
+//
+#ifndef LMSND_SFX_ZONES
+#define LMSND_SFX_ZONES 1
+#endif
+
+//
+// Leave the noise channel's effects on the drum kit rather than moving them to
+// the effects preset. Set to 0 for the old behaviour, where every channel went
+// to LMSND_SFX_VOICE.
+//
+// Channel 3 is the odd one out in the argument above. Its music voice is
+// already a percussion patch, and the notes the driver sends it are not pitches
+// at all -- they are the sixteen kit slots of NOISE_KIT in tools/extract_nes.py,
+// chosen by measured spectral centroid for the sixteen NES noise periods.
+// Program 10 reads those same numbers against its own eight zones, where six of
+// the sixteen fall on the one unpitched sample below note 55: over the whole
+// replay suite, once the pitched channels are folded up, channel 3 accounts for
+// every effect note left outside the range the retail titles use.
+//
+#ifndef LMSND_SFX_NOISE_KIT
+#define LMSND_SFX_NOISE_KIT 1
 #endif
 
 //

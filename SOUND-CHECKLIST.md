@@ -13,8 +13,9 @@ reverse engineering with acknowledged guesswork, its timbres are known to differ
 from real hardware, and it runs the SH-1 about 7.5% slow, so it cannot settle
 tempo either. Hence this list.
 
-It was ordered so each step gates the ones after it. As of 2026-08-20 it is
-**closed: every step has been heard on hardware and settled.** Step 6 is the odd
+It was ordered so each step gates the ones after it. As of 2026-08-20 every step
+below has been heard on hardware and settled, and the only thing left open is
+step 8 -- the last rough edge, fixed after that session and so not yet heard. Step 6 is the odd
 one out only in that the desktop found and fixed its bug first, and the console
 then confirmed the fix -- see there. The steps are kept below as
 a record of what was asked and what came back, because a regression in one of
@@ -29,6 +30,7 @@ them would otherwise be hard to recognise for what it is.
 | 4b. effects | program 10 |
 | 5. balance | fine |
 | 6. LOOPY CAM print | bug found and fixed on the desktop, then confirmed on the console |
+| 8. effect zones | **the one thing not yet heard**: a fix made after the last session |
 
 ## The ROMs
 
@@ -36,7 +38,8 @@ In `G:\LoopyManiac\hw-sound\`, each with a byteswapped twin beside it:
 
 | file | what it is |
 |---|---|
-| `03-game-camsound.bin` | what ships, hardware-confirmed: triangle 51, and the camera's silence fixed |
+| `04-sfx-zones.bin` | what ships now: effect notes steered off program 10's two bad zones, noise effects left on the drum kit -- **step 8** |
+| `03-game-camsound.bin` | the build the console signed off: triangle 51, camera silence fixed, effects as they were |
 | `02-game-tri51.bin` | the triangle-51 A/B build, and what the console heard |
 | `01-game.bin` | the triangle-106 A/B build, superseded |
 
@@ -167,14 +170,9 @@ it made almost no audible difference because most effect streams rewrite a
 channel every sixteen frames anyway. What makes an effect ring is the *preset's
 release*, which outlives the note; the triangle voice rings for 1.39 seconds.
 
-The rough edge: program 10 is an eight-zone patch and **the note picks the
-zone**. Its high notes are the clicks it was chosen for; its low notes are
-pitched samples, which is why a low effect can still arrive as a piano note. The
-commercial titles avoid this by keeping their effects at notes 55-96 and using
-the patch as a sample selector rather than for pitch. This port plays whatever
-pitch the APU period gives it. If a particular effect still sounds like a piano
-note, that is where it comes from, and transposing effect notes up into the
-click zones is the fix to try.
+The rough edge that was left here -- program 10 is an eight-zone patch and the
+note picks the zone, so an effect could arrive as a piano note -- has since been
+fixed. It is **step 8**.
 
 ## 5. Balance -- fine
 
@@ -274,3 +272,58 @@ chasing:
 Ordinary rooms being quiet is not a fault -- that is how Maniac Mansion has
 always sounded, and the CD player that used to loop a theme over everything has
 been removed on purpose.
+
+## 8. The effect zones, fixed but not yet heard
+
+Everything above was settled by ear. This was fixed afterwards, so it is the one
+thing on the list a console has not judged. `04-sfx-zones.bin` against
+`03-game-camsound.bin` is the A/B, and they differ in nothing else.
+
+**What was wrong.** Program 10 has eight keymap zones and the note picks which
+one, so an effect's pitch is really a sample selector -- and this port was
+sending whatever pitch the APU period happened to map to. Two of the eight zones
+are bad places to land:
+
+| zone | notes | sample | bytes | | |
+|---|---|---|---|---|---|
+| 0 | 36-54 | 378 | 71 | one-shot | one unpitched sample for all nineteen notes |
+| 1 | 55-75 | 401 | 23 | one-shot | click |
+| 2 | 76-79 | 113 | **1440** | **looped** | **the piano** |
+| 3 | 80-83 | 137 | 23 | one-shot | click |
+| 4 | 84-89 | 133 | 11 | one-shot | tick |
+| 5 | 90-91 | 115 | 248 | looped | |
+| 6 | 92-95 | 379 | 11 | one-shot | unpitched tick |
+| 7 | 96 | 116 | 248 | looped | half of this port's effect notes |
+
+Zone 2 is the only sample in the patch that is both looped and long, so a note
+there is a sustained pitched tone rather than a click -- which is the "long
+piano key press" heard under the pickup sound. Four effects reached it (29, 31,
+35 and 51, the pickup), 3.5% of effect notes over the whole suite. They are now
+shifted four semitones onto zone 3's click.
+
+Zone 0 is one unpitched sample for nineteen notes, and the five retail titles
+that use this patch never go near it -- they keep effects to 55-96, median 84.
+12.3% of this port's effect notes were down there. They now fold up an octave at
+a time until they are in range, which is what the synth itself does with notes
+outside 36-96.
+
+**And the noise channel now stays on the drum kit.** Its notes were never
+pitches: they are the sixteen kit slots of `NOISE_KIT`, chosen by measured
+brightness for the sixteen NES noise periods. Sending them to program 10 read
+those numbers against a different zone map entirely, and six of the sixteen
+landed on that one unpitched low sample. A percussive stream belongs on the
+percussion patch, and it saves two program changes an effect, which are audible
+on this synth.
+
+Measured over the 32 replays, effect notes reaching program 10 now land: 57.3%
+zone 7, 31.8% zone 1, 10.1% zone 3, 0.8% zones 4 and 6 -- **nothing in zone 2,
+nothing below 55.**
+
+**Listen for:** the pickup sound (any Get), which is where the piano note was.
+It should be a click. Then anything percussive -- footsteps, the doorbell, the
+meltdown -- which is where the noise channel moved.
+
+**If it is worse**, both halves are switches in `src/sound_programs.h`:
+`LMSND_SFX_ZONES 0` puts the pitched channels back on whatever note the APU
+asks for, and `LMSND_SFX_NOISE_KIT 0` sends the noise channel to the effects
+preset again. Both need a `make clean` if set from the Makefile instead.
