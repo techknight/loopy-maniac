@@ -420,6 +420,37 @@ static uint16_t sfx_hold_frames(int ch, const uint8_t *regs)
 // reasoning are in sound_programs.h, next to LMSND_SFX_ZONES. Music notes are
 // not touched -- there the pitch is the point.
 //
+//
+// Does this register write make a sound at all?
+//
+// The rule is the APU's, and getting it wrong is the difference between a door
+// that creaks and a door that does not. On the pulse and noise channels the low
+// nibble of register 0 is only a volume when **bit 4, constant volume, is set**;
+// with that bit clear the same nibble is the *envelope period*, and the envelope
+// always starts at 15 -- so a nibble of zero there is not silence, it is the
+// fastest decay the chip has, which is a click.
+//
+// This port read the nibble as a volume either way, so every effect built out
+// of a fast envelope was thrown away before it reached the synth. Opening and
+// closing a door (sounds 8 and 9) is exactly that: two noise writes, register 0
+// = 0x00, nothing else -- and it is a third of the game's effects.
+//
+// sfx_hold_frames, three lines further down, already reads the same nibble
+// correctly as a decay period, which is how the inconsistency was visible from
+// the code alone once someone asked why doors are quiet.
+//
+// The triangle has no envelope. Its register 0 is the linear counter reload,
+// and zero there really does mean the channel produces nothing.
+//
+static int sfx_gate_open(int ch, const uint8_t *regs)
+{
+	if (ch == 2)
+		return (regs[0] & 0x7F) != 0;
+	if (regs[0] & 0x10)
+		return (regs[0] & 0x0F) != 0;
+	return 1;
+}
+
 static int sfx_note_for_voice(int note)
 {
 #if LMSND_SFX_VOICE == 10 && LMSND_SFX_ZONES
@@ -447,16 +478,14 @@ static void sfx_write(int ch, const uint8_t *regs)
 		return;
 
 	if (ch == 3) {
-		if ((regs[0] & 0x0F) == 0) {
+		if (!sfx_gate_open(ch, regs)) {
 			channel_silence(ch);
 			return;
 		}
 		note = noise_kit[regs[2] & 0x0F];
 	} else {
-		int gate = (ch == 2) ? (regs[0] & 0x7F) : (regs[0] & 0x0F);
-
 		period = ((regs[3] & 0x07) << 8) | regs[2];
-		if (gate == 0 || period == 0) {
+		if (!sfx_gate_open(ch, regs) || period == 0) {
 			channel_silence(ch);
 			return;
 		}

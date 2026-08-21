@@ -13,9 +13,10 @@ reverse engineering with acknowledged guesswork, its timbres are known to differ
 from hardware, and it runs the SH-1 about 7.5% slow, so it could not settle
 tempo either. Hence this list.
 
-**It is closed. Every question on it has been heard on a real console**, across
-four sessions in August 2026, and this file is now the record of what was asked
-and what came back rather than a list of things to do.
+**Every question on it has been heard on a real console**, across four sessions
+in August 2026, so this file is the record of what was asked and what came back
+rather than a list of things to do. One thing has been found since it closed and
+is not yet heard: **the effect gate**, at the bottom.
 
 ## The verdicts
 
@@ -58,6 +59,13 @@ catch it.
 - **A release has to name the note** (desktop). `LP_SoundEnable(0)` sent
   note-off for note 0 on all four channels, and this synth matches note-off on
   the raw note number, so it silenced nothing at all.
+- **A third of the game's effects never played** (desktop, prompted by someone
+  asking why doors are quiet). The APU's register 0 holds a volume only when its
+  constant-volume bit is set; with that bit clear the same nibble is the
+  *envelope period*, and the envelope starts at full. The port read it as a
+  volume either way, so every effect built out of a fast envelope -- a nibble of
+  zero, which is the chip's shortest click -- was dropped before it reached the
+  synth. See below.
 
 ## Not faults
 
@@ -107,11 +115,10 @@ Editing the header rebuilds only what includes it; the same names passed as
 `SNDDEFS` need a `make clean`, because the Makefile compares timestamps rather
 than flags.
 
-The three older test builds -- triangle 106, triangle 51, and 51 plus the camera
-fix -- have been deleted now that their questions are answered. Each is a
-`git checkout` and a `make` away if a comparison is ever wanted again:
-`15e7840` is the triangle-51 build, `aa84423` adds the camera fix, and triangle
-106 is `make clean && make SNDDEFS='-DLMSND_TRI_VOICE=106'`.
+Older test builds are deleted as their questions are answered, since each is a
+`git checkout` and a `make` away: `15e7840` is the triangle-51 build, `aa84423`
+adds the camera fix, `a95695f` adds the effect zones, and triangle 106 is
+`make clean && make SNDDEFS='-DLMSND_TRI_VOICE=106'`.
 
 Two tools do the measuring, and both work entirely on the desktop:
 `tools/audition_scan.py` records every preset from an audition sweep and
@@ -120,3 +127,41 @@ renders a passage and compares its tonal balance and its duration against a
 recording of the NES playing the same music. `./mmhost build/mmres.bin
 --playmusic <n> --midilog <file>` plays a single sound resource straight into
 the driver, which is how every effect's note range was catalogued.
+
+## Found after the list closed: the effect gate
+
+**Not yet heard on a console.** `05-effect-gate.bin` in `G:\LoopyManiac\hw-sound\`.
+
+Doors were silent, and so was a good deal else. An effect hands the driver four
+raw APU registers, and register 0 of a pulse or noise channel means one of two
+things depending on **bit 4, constant volume**: with it set the low nibble is a
+literal volume, and zero there is silence; with it clear the same nibble is the
+*envelope period*, the envelope starts at 15, and zero is the fastest decay the
+chip has -- a click. This port tested the nibble and silenced the channel either
+way.
+
+Opening a door (sound 8) is two noise writes with register 0 = 0x00 and nothing
+else, so it never made a sound. Nor did closing one (9), nor the switch-and-lever
+sound (12), which is **the single most-used sound in the game**:
+
+| sound | call sites | what it is |
+|---|---|---|
+| 12 | 35 | switches, levers, anything pushed or pulled |
+| 9 | 19 | a door closing |
+| 8 | 17 | a door opening |
+| 28 | 2 | |
+| 23, 24 | 1 each | |
+| 52 | 0 | never called |
+
+Seven sound resources made no sound at all and now do; eleven more gained notes
+they had been losing partway through; none lost any. Playing every resource
+through `--playmusic` and counting note-ons, the sweep goes from 5,467 to 5,640,
+and the replay suite from 131,856 note events to 141,693.
+
+`sfx_hold_frames` three lines below the gate had been reading the same nibble
+correctly as a decay period the whole time, which is what made the
+inconsistency findable from the code once the question was asked.
+
+**Listen for:** doors, drawers, switches and levers -- roughly a third of every
+effect the game fires. They should be short clicks and thumps, not silence, and
+not something that rings.
