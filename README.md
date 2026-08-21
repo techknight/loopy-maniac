@@ -16,9 +16,8 @@ logic in ScummVM is only ~3,600 lines and the v1/v2 virtual machine another
 
 Fidelity to the NES original is the default; every place the port deliberately
 behaves differently is recorded in [NES-CHANGES.md](NES-CHANGES.md). The sound
-went as far as a desktop could take it and then to a console;
-[SOUND-CHECKLIST.md](SOUND-CHECKLIST.md) is the record of what was asked there
-and what came back.
+went as far as a desktop could take it and then to a console, and what that
+settled is under [Listening to it](#listening-to-it).
 
 Two things make the target unusually well suited to this game:
 
@@ -1055,6 +1054,18 @@ that lasts until something else happens to take the channel, and it is exactly
 what an effect firing over a sustained music note produces if the bookkeeping
 is wrong. Deleting one line of `sfx_write` makes it fail on eight replays.
 
+Its blind spot is the note that is never sent, and that is not a hypothetical.
+`sfx_write` used to read the low nibble of an effect's first APU register as a
+volume, when on the pulse and noise channels that is only what it means if the
+constant-volume bit is set -- otherwise it is the envelope's period, and zero
+there is the chip's fastest decay rather than silence. So every effect built out
+of a short click was dropped before it reached the synth: doors opening and
+closing, and the switch-and-lever sound, which is the most-used sound in the
+game. Seven resources made no sound at all. Every check in the suite passed
+throughout, because a note that is never sent breaks none of their rules; what
+found it was somebody asking why opening a door was quiet. When something sounds
+*absent* rather than wrong, suspect the gate that decides whether to emit.
+
 What `check-midi.sh` cannot see is everything between the driver and the synth:
 the 64-byte queue, running status, and a transmitter that clocks out one byte
 every 2 ms. Those can damage a stream that was correct when it was emitted, and
@@ -1096,6 +1107,45 @@ emulator running slow, not the port running slow, because while it plays the
 cartridge's own serial report holds a steady 15-16 steps a second against its
 ITU clock. **Do not judge tempo from an emulator recording.** The console's
 clock is the one that was stopwatch-verified.
+
+### What the console settled, and what only sounds wrong
+
+Five console sessions in August 2026 answered everything a desktop could not,
+and the ones worth carrying are here; the rest is in the commit history.
+
+It plays with **nothing droning**, which matters more than it sounds: the driver
+sends a note-off as a note-on with velocity zero, because that keeps MIDI
+running status and costs two bytes instead of three, and the whole bandwidth
+budget rests on the synth honouring it. It does. Ten minutes of attract with
+nothing progressively garbling retired the SCI timing margin as a question, and
+the intro **stopwatched at 66.5 s**, which is the tempo paragraph above
+confirmed at the only end that counts. The drums, the melody-against-drums
+balance, the camera's silence and the effects all came back approved.
+
+Three things sound wrong to somebody who does not know the original, and are
+faithful:
+
+- **The grandfather clock is silent while music is playing.** Sound 38 is a
+  "slot 4" sound, and both this driver and ScummVM's return early from
+  `startSound` when the music slot is busy, so whether you hear it depends on
+  what else is going on -- absent for one kid, present for the next.
+- **Some ambience sustains on purpose.** The outdoor effect's triangle writes
+  set the linear counter's halt bit, which on the original means the note is
+  never taken away. It is meant to be a continuous two-tone warble, not blips.
+- **Ordinary rooms are quiet.** That is how Maniac Mansion has always sounded.
+  The CD player that used to loop a character theme over everything is removed
+  on purpose (see NES-CHANGES.md), and roughly 700,000 note events went with it.
+
+And two approximations that are known, measured and accepted:
+
+- The synth ignores velocity and has no volume controller, so the NES driver's
+  envelopes become *articulation*: a note is struck when the envelope rises and
+  released when it decays past a threshold. Dynamics are coarser than the NES's.
+- The music asks for up to 581 bytes a second against a 500 byte/s wire, so
+  under density the transmit queue drops note-ons -- never note-offs, which is
+  what stops a drop becoming a drone. With `MIDI_ON_RESERVE` at 12, replaying
+  every note log through a model of the queue loses about two notes a
+  playthrough and no note-offs at all.
 
 ### Choosing the voices
 
