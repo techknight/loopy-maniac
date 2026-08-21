@@ -6,8 +6,9 @@
 #
 # A copy of test/inputs/win-bernard.txt restructured around Weird Ed's
 # hunger patrol. Under real NES game time (the cartridge's cadence, or
-# mmhost --nes-time) script 87 announces "Gee, I'm hungry" a few hundred
-# steps after the party loots the refrigerator for the Pepsi -- the trigger
+# mmhost, whose timebase this now is -- the --nes-time flag it once needed
+# is gone) script 87 announces "Gee, I'm hungry" a few hundred steps after
+# the party loots the refrigerator for the Pepsi -- the trigger
 # follows the route, not the clock; it fired at the same route position in
 # five runs whose absolute timing differed by thousands of steps. Ed then
 # walks his room -> upstairs hall -> entry hall -> kitchen and throws any

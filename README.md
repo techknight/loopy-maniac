@@ -50,7 +50,7 @@ pixel-for-pixel against a Python reference.
 | M5 — sound | done: music and all 61 effect streams, on four MIDI voices |
 | M6 — performance | done: 10-11 fps -> 37-60 fps on hardware |
 | M6 — save/load | done (see below) |
-| M7 — completion pass | **done for coverage.** Twenty-nine replays cover fifty-three of the fifty-four rooms and all four of the game's endings, end to end from the title screen. All four of GameFAQS user Geluf's walkthroughs are driven verbatim, and with them all four ways past the Purple Tentacle; every room a player can walk into has been walked into, and both the script that loses a kid and the one that loses the game are driven |
+| M7 — completion pass | **done for coverage.** Thirty-two replays cover fifty-three of the fifty-four rooms and all four of the game's endings, end to end from the title screen. All four of GameFAQS user Geluf's walkthroughs are driven verbatim, and with them all four ways past the Purple Tentacle; every room a player can walk into has been walked into, and both the script that loses a kid and the one that loses the game are driven |
 
 ### Picking M7 up
 
@@ -60,8 +60,8 @@ anything, so a later failure means what you did rather than what you inherited:
 ```sh
 make -f Makefile.host && ./scripts/check-gfx.sh   # 54/54 rooms identical
 ./mmhost build/mmres.bin --frames 9000 --sram build/sram.bin --savetest
-./scripts/replay.sh                              # 31 replays, 765 checkpoints
-./scripts/check-midi.sh                          # 143,434 note events, all paired
+./scripts/replay.sh                              # 32 replays, 768 checkpoints
+./scripts/check-midi.sh                          # 141,693 note events, all paired
 ./scripts/regress.sh 40000                        # ~6 min: ScummVM runs live
 ```
 
@@ -1428,7 +1428,9 @@ one reproducible off-hardware once it was known what to look for:
   define. The engine above it never changed: `src/sound.c` runs the game's
   music driver and its effect priorities either way, because scripts read
   that state back, which is why the desktop harness kept hearing every note
-  throughout the silent period. The count has since come *down*, to 143,434,
+  throughout the silent period. The count has since come *down*, to 143,434
+  (141,693 today, after a drone fix removed twelve thousand and an effect-gate
+  fix added ten),
   and that is the CD player leaving: what those extra hundred thousand notes
   mostly were is a character theme looping under every replay from the
   mansion gate onwards.
