@@ -1,0 +1,3 @@
+camsnd-seeded EC02E812
+camsnd-read-jeff A8C12CD4
+camsnd-print C8C0AE51

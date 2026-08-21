@@ -292,6 +292,47 @@ static void channel_release(int x)
 	chans[x].voldelta = -10;
 }
 
+//
+// Release every sounding note, and strike them again afterwards.
+//
+// For the seconds the BIOS spends printing a sticker: it does not return, so
+// the interpreter does not run and mm_sound_frame is never called, and nothing
+// decides that a note should end. The ITU1 tick keeps going regardless
+// (hardware test 2: the cursor glided all the way through a print), so the
+// transmitter is alive and whatever was sounding at the shutter would hold, as
+// a chord, for the length of the print.
+//
+// This is the arrangement loopy-sopwith arrived at for the same BIOS call --
+// hiscore.c calls soundoff() before LP_PrintSticker, which releases the note
+// its speaker layer knows is sounding -- and the "knows" is the load-bearing
+// word. The synth's note-off looks for a voice whose raw note number matches
+// and does nothing if none does, so a release has to name the note. Here that
+// is chans[x].playing, which is why this lives with the driver rather than in
+// the platform layer.
+//
+// The channel state is left exactly as it was, so the resume restores the
+// music mid-phrase rather than restarting it, and a cue that sustains by
+// design -- the pool radio, the outdoor ambience -- comes back instead of
+// being lost for the rest of the scene.
+//
+void mm_sound_suspend(void)
+{
+	int x;
+
+	for (x = 0; x < 4; x++)
+		if (chans[x].playing)
+			LP_MidiNoteOff(x, chans[x].playing);
+}
+
+void mm_sound_resume(void)
+{
+	int x;
+
+	for (x = 0; x < 4; x++)
+		if (chans[x].playing)
+			LP_MidiNoteOn(x, chans[x].playing, 0x40);
+}
+
 static void channel_silence(int x)
 {
 	if (chans[x].playing) {

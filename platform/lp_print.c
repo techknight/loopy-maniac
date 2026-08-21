@@ -74,21 +74,19 @@ int LP_PrintSticker(const uint8_t *slots)
 	// since the BIOS has been at the IO by the time it refuses.
 	LP_InputPause();
 
-	// Stop the music before the BIOS takes the machine.
+	// Refuse new note-ons for the length of the print.
 	//
-	// bios_print8bpp does not return for several seconds, and for all of
-	// them the interpreter is not running -- so nothing calls
-	// mm_sound_frame, and nothing decides that a note should end. The ITU1
-	// tick keeps going (hardware test 2: the cursor glided all the way
-	// through a print), so the transmitter is alive and whatever was
-	// sounding when the shutter was pressed would hold, as a chord, for the
-	// length of the print.
+	// The notes that are already sounding have been released by the caller
+	// (mm_sound_suspend, in src/sound.c -- it is the layer that knows which
+	// notes they are, and the synth's note-off has to name the note). This
+	// is the belt to that: bios_print8bpp does not return for several
+	// seconds and the interpreter does not run while it works, so nothing
+	// should be asking for a note anyway, and if something does it waits.
 	//
-	// LP_SoundEnable(0) releases all four channels and refuses new
-	// note-ons; the note-offs it queues go out on that still-live tick
-	// while the BIOS works. Turning it back on afterwards costs nothing --
-	// the music driver reissues its held notes on the next frame, which is
-	// the same path an effect takes when it gives a channel back.
+	// Either way the release itself gets out. The ITU1 tick keeps going
+	// through a print -- hardware test 2, where the cursor glided all the
+	// way through one -- and that tick is what feeds the transmitter, a
+	// byte every 2 ms, so the queue drains while the BIOS works.
 	LP_SoundEnable(0);
 
 	BIOS_PRINT_ISR_WORK = 0;

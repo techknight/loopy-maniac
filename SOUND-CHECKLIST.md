@@ -13,11 +13,12 @@ reverse engineering with acknowledged guesswork, its timbres are known to differ
 from real hardware, and it runs the SH-1 about 7.5% slow, so it cannot settle
 tempo either. Hence this list.
 
-It was ordered so each step gates the ones after it. As of the third console
-session, **2026-08-20, one step is still open: number 6, the LOOPY CAM print.**
-Everything above it has been heard on hardware and settled; those steps are kept
-below as a record of what was asked and what came back, because a regression in
-one of them would otherwise be hard to recognise for what it is.
+It was ordered so each step gates the ones after it. As of 2026-08-20, after
+three console sessions, **nothing on it needs a console any more.** Steps 1-5
+were heard on hardware and settled; step 6 was settled on the desktop instead,
+by finding and fixing a real bug in it -- see there. The steps are kept below as
+a record of what was asked and what came back, because a regression in one of
+them would otherwise be hard to recognise for what it is.
 
 | step | verdict |
 |---|---|
@@ -27,15 +28,21 @@ one of them would otherwise be hard to recognise for what it is.
 | 4. triangle, 106 or 51 | **51** -- and neither is close to a NES triangle |
 | 4b. effects | program 10 |
 | 5. balance | fine |
-| 6. LOOPY CAM print | **not tested yet** |
+| 6. LOOPY CAM print | fixed and proved on the desktop, not by ear |
 
-## The ROM for step 6
+## The ROMs
 
-`02-game-tri51.bin` in `G:\LoopyManiac\hw-sound\`, with its byteswapped twin
-beside it, **is** the shipping build: now that the triangle has moved to 51, a
-fresh `make` off the current tree is byte-identical to it (md5 `05a68328...`).
-So the cart from the last session is the right one and nothing needs reflashing.
-`01-game.bin` is the superseded triangle-106 build.
+In `G:\LoopyManiac\hw-sound\`, each with a byteswapped twin beside it:
+
+| file | what it is |
+|---|---|
+| `03-game-camsound.bin` | the current build: triangle 51, and the camera's silence fixed |
+| `02-game-tri51.bin` | the triangle-51 A/B build, and what the console heard |
+| `01-game.bin` | the triangle-106 A/B build, superseded |
+
+`02` was the shipping build for about an hour -- with the triangle moved to 51 a
+fresh `make` came out byte-identical to it -- and then step 6 turned up a bug,
+so `03` is the one to flash next time there is a reason to.
 
 ## 1. Does it play, and does anything drone?
 
@@ -181,23 +188,60 @@ end to end, and channel 0 has no slider at all. So this is a nudge, not a mixer:
 and 60. If the balance is badly wrong, the lever that actually moves it is which
 preset plays, not these.
 
-## 6. The LOOPY CAM print -- THE ONE STEP STILL OPEN
+## 6. The LOOPY CAM print -- settled on the desktop, and it was broken
 
-Start some music, then print a sticker. Every other step on this list has now
-been heard on hardware; this is the last one, and it costs a sticker.
+**This step no longer needs a console, because reading it found the bug that
+listening to it would have.** Two of them, in fact, and the second is the one
+that mattered.
 
-`bios_print8bpp` does not return for several seconds and the interpreter does not
-run while it works, so nothing would ever decide that a sounding note should
-end -- but the ITU1 tick keeps going, which is why the cursor glided through the
-print in hardware test 2. Left alone, whatever was sounding when the shutter was
-pressed would hold as a chord for the length of the print. `LP_PrintSticker` now
-brackets the print with `LP_SoundEnable(0)` and `(1)`.
+**The bug that mattered: it is not the print that silences the game, it is the
+camera.** `mm_step_frame` returns the moment `mm_loopycam_active()` is true --
+no script runs, no timer ages, `mm_sound_frame` never ticks -- so the driver
+stops when the viewfinder *opens*, not when the shutter is pressed. The synth is
+a separate chip at the end of a serial wire and does not stop with it. Whatever
+was sounding when the player pressed USE would hold for as long as they spent
+composing the shot, which is unbounded, with the seconds of the print merely
+added to the end. Bracketing the print, which is what this port did, would have
+covered the small part of that.
 
-**Expect:** music stops cleanly as the print starts, silence throughout, music
-back afterwards.
+Fixed by moving the bracket out to the mode: `mm_loopycam_enter` calls
+`mm_sound_suspend`, `mm_loopycam_exit` calls `mm_sound_resume`. The channel
+state is untouched, so the music resumes mid-phrase and a cue that sustains by
+design comes back rather than being lost.
 
-**Report:** a held chord through the print (the bracket did not work), music that
-does not come back, or music that comes back wrong.
+**The bug underneath it: the release named the wrong note.** `LP_SoundEnable(0)`
+sent `LP_MidiNoteOff(ch, 0)` on all four channels, and this synth's note-off
+scans the channel for a voice whose *raw* note number matches and does nothing
+if none does -- loopy-soundlib's `docs/hardware.md`, and `UPD937_Core::note_off`
+in LoopyMSE agrees, `vo->note == note`. Note 0 is never sounding, so that
+released nothing at all. A release has to name the note, which is why the
+silence now comes from the driver, the layer that knows what it is playing
+(`chans[x].playing`). `LP_SoundEnable` still refuses new note-ons for the length
+of the print, and now tracks what it has on each channel so its own release
+works too.
+
+**This is the arrangement loopy-sopwith already uses for the same BIOS call**,
+and comparing the two is what turned this up: `hiscore.c` calls `soundoff()`
+before `LP_PrintSticker`, which releases the note its speaker layer knows is
+sounding (`cur_note`). The port had the shape of that and not the substance.
+
+**How it was proved without a console.** `test/inputs/cam-sound.txt` is
+loopy-cam's route with the title music started before the viewfinder opens, and
+`--midilog` shows the whole thing: with the fix, a note-off for each sounding
+channel on the frame the camera opens, silence across the print, and those same
+notes struck again on the frame B closes it. With the two calls commented out,
+the same notes stay on from before the camera opened until after it closed. The
+`sound <n>` replay step and the `# <frame> print begin/end` markers in the note
+log exist for this test.
+
+What is still unproven by ear, and would be worth half a minute if a console is
+out anyway: that the release actually lands during the print rather than sitting
+in the transmit queue. The reasoning is that the ITU1 tick keeps running through
+a print (hardware test 2: the cursor glided all the way through one) and that
+tick is what feeds the transmitter a byte every 2 ms, so eight bytes take 16 ms.
+
+**Expect:** music stops as the viewfinder opens, silence through composing and
+the print, music back when B puts the camera away.
 
 ## 7. Anything else that sounds wrong
 

@@ -84,6 +84,15 @@ static uint8_t running_status;
 static int sound_ready;
 static int sound_enabled = 1;
 
+//
+// The note each channel is sounding, or MIDI_NONE. Only LP_SoundEnable needs
+// it -- the driver knows its own notes -- but it must be kept here, because
+// the release it sends has to name the note the synth has on that channel and
+// nothing else in this file would know it.
+//
+#define MIDI_NONE 0xFF
+static uint8_t midi_sounding[4] = { MIDI_NONE, MIDI_NONE, MIDI_NONE, MIDI_NONE };
+
 static int queue_free(void)
 {
 	int used = (int) ((queue_head - queue_tail) & (MIDI_QUEUE_SIZE - 1));
@@ -142,16 +151,58 @@ void LP_SoundInit(void)
 	sound_ready = 1;
 }
 
+//
+// Suspend and resume, for the seconds the BIOS spends printing a sticker.
+//
+// Disabling releases whatever is sounding and refuses new note-ons; enabling
+// strikes the released notes again. Both halves matter, because a print stops
+// the interpreter without stopping the ITU1 tick: nothing decides that a note
+// should end, so an unreleased note holds for the whole print, and nothing
+// re-commands a channel afterwards either, so a note released and not restruck
+// stays silent until the stream next changes it -- which for a sustained cue
+// like the pool radio is never.
+//
+// The release has to name the note. This synth's note-off scans the channel's
+// voices for one whose *raw* note number matches and does nothing if none does
+// (loopy-soundlib docs/hardware.md, and UPD937_Core::note_off in LoopyMSE
+// agrees), so a blanket note-off on note 0 -- which is what this used to send
+// -- silences nothing at all. Hence midi_sounding[], which is the same
+// bookkeeping Sopwith's speaker layer keeps in cur_note for the same reason:
+// its print is bracketed by soundoff(), which releases the note it knows is
+// sounding.
+//
+// One note per channel is the whole truth here, not a simplification: these
+// four channels are the NES's, the driver plays one note on each (see
+// channel_attack in src/sound.c), and an effect that takes a channel takes it
+// whole.
+//
 void LP_SoundEnable(int on)
 {
-	sound_enabled = on;
-	if (!on) {
-		// Silence everything currently sounding rather than leaving a
-		// note hanging when the player turns music off.
-		int ch;
+	int ch;
 
-		for (ch = 0; ch < 4; ch++)
-			LP_MidiNoteOff(ch, 0);
+	if (on == sound_enabled)
+		return;
+
+	sound_enabled = on;
+
+	for (ch = 0; ch < 4; ch++) {
+		if (midi_sounding[ch] == MIDI_NONE)
+			continue;
+		if (on) {
+			uint8_t note = midi_sounding[ch];
+
+			// Restrike: LP_MidiNoteOn records it again, so this
+			// does not need to.
+			LP_MidiNoteOn(ch, note, 0x40);
+		} else {
+			// Note-off clears midi_sounding, so stash the note
+			// first and put it back: the resume needs it, and the
+			// synth has genuinely let it go in the meantime.
+			uint8_t note = midi_sounding[ch];
+
+			LP_MidiNoteOff(ch, note);
+			midi_sounding[ch] = note;
+		}
 	}
 }
 
@@ -180,6 +231,7 @@ void LP_MidiNoteOn(int channel, int note, int velocity)
 	}
 	queue_byte((uint8_t) (note & 0x7F));
 	queue_byte((uint8_t) (velocity & 0x7F));
+	midi_sounding[channel & 3] = (uint8_t) (note & 0x7F);
 }
 
 void LP_MidiNoteOff(int channel, int note)
@@ -200,6 +252,7 @@ void LP_MidiNoteOff(int channel, int note)
 	}
 	queue_byte((uint8_t) (note & 0x7F));
 	queue_byte(0);
+	midi_sounding[channel & 3] = MIDI_NONE;
 }
 
 void LP_MidiProgram(int channel, int program)
@@ -213,6 +266,13 @@ void LP_MidiProgram(int channel, int program)
 
 	queue_byte(status);
 	queue_byte((uint8_t) (program & 0x7F));
+
+	// A program change is destructive on this synth: it deactivates every
+	// voice on the channel and ramps them down over about 6 ms. So nothing
+	// is sounding here any more, and a later note-off naming the old note
+	// would be a stale one -- which is not harmless, because by then an
+	// effect may hold the channel and could be playing that same pitch.
+	midi_sounding[channel & 3] = MIDI_NONE;
 	// A program change breaks running status.
 	running_status = 0;
 }

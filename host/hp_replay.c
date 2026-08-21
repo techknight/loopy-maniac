@@ -38,6 +38,13 @@
 //                        own dispatcher, which opens the pause/save menu
 //                        (script 163, room 50) -- or refuses it during the
 //                        endgame. Exactly the cartridge's Start button.
+//   sound 58             start a sound the way a script would, which is the
+//                        only way to put music under a stretch of route that
+//                        the game keeps quiet. `cam-sound.txt` uses it to have
+//                        something sounding when the camera opens; note that a
+//                        running sound is visible to the scripts through
+//                        isSoundRunning, so adding one to an existing route can
+//                        move its hashes
 //   wait frames 30       let time pass
 //   wait room 44         until the room number is this (fails on timeout)
 //   wait var 26 == 11    until a variable takes a value
@@ -253,6 +260,8 @@ static int parse_line(char *s, int line)
 		st->kind = STEP_CAM_EXPECT;
 		st->a = 1;                    // a == 1: the print counter
 	}
+	else if (sscanf(s, "sound %d", &st->a) == 1)
+		st->kind = STEP_SOUND;
 	else if (sscanf(s, "wait frames %d", &st->a) == 1)
 		st->kind = STEP_WAIT_FRAMES;
 	else if (sscanf(s, "wait room %d", &st->a) == 1)
@@ -823,6 +832,9 @@ void mm_replay_frame(long frame)
 		break;
 	case STEP_CAM_EXIT:
 		mm_loopycam_exit();
+		break;
+	case STEP_SOUND:
+		mm_sound_start(st->a);
 		break;
 	case STEP_CAM_EXPECT:
 		if (st->a == 0 && !!mm_loopycam_active() != st->b)

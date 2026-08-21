@@ -653,6 +653,8 @@ void mm_sound_frame(void);
 void mm_sound_start(int nr);
 void mm_sound_stop(void);
 void mm_sound_stop_id(int nr);
+void mm_sound_suspend(void);
+void mm_sound_resume(void);
 int mm_sound_is_running(int nr);
 
 void mm_init_global_data(void);

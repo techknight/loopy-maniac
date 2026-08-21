@@ -41,7 +41,13 @@ enum {
 	// cursor -- entering the mode is the real path (verb 11 + item 700 +
 	// click), but zoom and shutter are pad buttons, which replays have no
 	// vocabulary for.
-	STEP_CAM_ZOOM, STEP_CAM_PRINT, STEP_CAM_EXIT, STEP_CAM_EXPECT
+	STEP_CAM_ZOOM, STEP_CAM_PRINT, STEP_CAM_EXIT, STEP_CAM_EXPECT,
+	// `sound <n>` starts a sound the way a script would. There is no
+	// vocabulary for "wait until the room is one where something hums",
+	// and questions about what the driver does while a sound is playing --
+	// the sticker print being the first -- need one sounding on a known
+	// frame.
+	STEP_SOUND
 };
 
 struct replay_step {

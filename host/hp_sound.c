@@ -47,6 +47,22 @@ void mm_host_midi_frame(void)
 	midi_frame++;
 }
 
+//
+// Note something that is not a note in the log, on the frame it happened.
+//
+// The log is a stream of note events with nothing else in it, which is what
+// makes it easy to check; but some of the questions asked of it are about what
+// the driver does *around* another event -- the sticker print above all, which
+// blocks the console for seconds and has to leave nothing sounding. A comment
+// line is invisible to check_midi.py (it skips anything starting with '#') and
+// puts the frame of that event where a reader can see it.
+//
+void mm_host_midi_mark(const char *what)
+{
+	if (midi_log)
+		fprintf(midi_log, "# %lu %s\n", midi_frame, what);
+}
+
 void LP_SoundInit(void) {}
 void LP_SoundEnable(int on) { (void) on; }
 
