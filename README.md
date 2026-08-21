@@ -61,7 +61,7 @@ anything, so a later failure means what you did rather than what you inherited:
 make -f Makefile.host && ./scripts/check-gfx.sh   # 54/54 rooms identical
 ./mmhost build/mmres.bin --frames 9000 --sram build/sram.bin --savetest
 ./scripts/replay.sh                              # 32 replays, 768 checkpoints
-./scripts/check-midi.sh                          # 141,693 note events, all paired
+./scripts/check-midi.sh                          # 165,839 note events, all paired
 ./scripts/regress.sh 40000                        # ~6 min: ScummVM runs live
 ```
 
@@ -1129,6 +1129,19 @@ the intro **stopwatched at 66.5 s**, which is the tempo paragraph above
 confirmed at the only end that counts. The drums, the melody-against-drums
 balance, the camera's silence and the effects all came back approved.
 
+Three of the four gaps a later audit found were the same shape as the gate
+bug -- the driver reading one thing where the APU meant another -- and are fixed:
+an effect's re-strike is now tested on the period it asked for rather than on
+the note that came out, because two periods routinely map to one note and a
+warble was arriving as a single held tone; out-of-range notes fold by octaves as
+the synth itself does rather than clamping, which had piled a quarter of all
+pitched effect notes onto one sample; and a note whose envelope is held at
+constant volume now ends when the length counter says so instead of running
+until the stream happens to rewrite the channel. The fourth, the noise
+generator's short-mode bit, is deliberately left alone: at the periods this game
+uses it is not brighter but *tonal* at the same brightness, and the kit slots
+have never been measured for that.
+
 Three things sound wrong to somebody who does not know the original, and are
 faithful:
 
@@ -1438,8 +1451,8 @@ one reproducible off-hardware once it was known what to look for:
   music driver and its effect priorities either way, because scripts read
   that state back, which is why the desktop harness kept hearing every note
   throughout the silent period. The count has since come *down*, to 143,434
-  (141,693 today, after a drone fix removed twelve thousand and an effect-gate
-  fix added ten),
+  (165,839 today: a drone fix removed twelve thousand, then an effect gate and
+  a length counter that had been ignored added thirty-four),
   and that is the CD player leaving: what those extra hundred thousand notes
   mostly were is a character theme looping under every replay from the
   mansion gate onwards.
