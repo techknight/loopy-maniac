@@ -296,12 +296,33 @@ static int cam_seal_ok(void)
 	return 1;
 }
 
+//
+// Opening the viewfinder stops the game, and stopping the game stops the
+// sound driver: mm_step_frame returns as soon as mm_loopycam_active() is
+// true, so scripts, actors, timers and mm_sound_frame all stand still until
+// the camera is put away (see the comment there).
+//
+// The synth does not stand still. It is a separate chip at the end of a
+// serial wire, and nothing in a frozen driver will ever tell it to stop, so
+// whatever note was sounding when the player pressed USE holds for as long as
+// they spend composing the shot -- which is unbounded, and a print in the
+// middle of it adds seconds more. Hence a release on the way in and a strike
+// on the way out. The channel state is untouched, so the music resumes
+// mid-phrase and a cue that sustains by design comes back.
+//
+// This is the arrangement loopy-sopwith arrived at for its own blocking
+// sticker print (hiscore.c calls soundoff() before LP_PrintSticker), and the
+// reason it belongs here rather than in the platform's print is that the
+// silence has to cover the whole modal pause, not just the BIOS call inside
+// it. LP_PrintSticker keeps its own LP_SoundEnable(0)/(1) as a second line.
+//
 void mm_loopycam_enter(void)
 {
 	cam.mode = CAM_AIM;
 	cam.size = 1;
 	cam.captured = 0;
 	cam.status[0] = 0;
+	mm_sound_suspend();
 	(void) cam_seal_ok();   // a missing cassette is worth saying up front
 }
 
@@ -310,6 +331,7 @@ void mm_loopycam_exit(void)
 	cam.mode = CAM_OFF;
 	cam.captured = 0;
 	cam.status[0] = 0;
+	mm_sound_resume();
 }
 
 void mm_loopycam_zoom(int dir)

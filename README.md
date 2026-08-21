@@ -15,7 +15,9 @@ logic in ScummVM is only ~3,600 lines and the v1/v2 virtual machine another
 ~4–5k.
 
 Fidelity to the NES original is the default; every place the port deliberately
-behaves differently is recorded in [NES-CHANGES.md](NES-CHANGES.md).
+behaves differently is recorded in [NES-CHANGES.md](NES-CHANGES.md). The sound
+is as far as a desktop can take it, and the questions only a console can answer
+are listed in [SOUND-CHECKLIST.md](SOUND-CHECKLIST.md).
 
 Two things make the target unusually well suited to this game:
 
@@ -58,8 +60,8 @@ anything, so a later failure means what you did rather than what you inherited:
 ```sh
 make -f Makefile.host && ./scripts/check-gfx.sh   # 54/54 rooms identical
 ./mmhost build/mmres.bin --frames 9000 --sram build/sram.bin --savetest
-./scripts/replay.sh                              # 29 replays, 708 checkpoints
-./scripts/check-midi.sh                          # 209,180 note events, all paired
+./scripts/replay.sh                              # 31 replays, 765 checkpoints
+./scripts/check-midi.sh                          # 143,434 note events, all paired
 ./scripts/regress.sh 40000                        # ~6 min: ScummVM runs live
 ```
 
@@ -921,6 +923,7 @@ python3 tools/disasm.py --room 3          # a room's scripts, operands resolved
 
 make AUTOPILOT=test/emu/to-the-dungeon.txt   # a cartridge that plays itself
 python3 tools/decode_serial.py cap_out.txt   # its debug channel, from LoopyMSE
+python3 tools/compare_wire.py cap_out.txt build/midi/opening.txt  # MIDI as sent vs as meant
 ```
 
 `--objects` also names each object's parent and the state that parent has to be
@@ -1041,15 +1044,96 @@ replays copy, because the plant wants the can of Pepsi that every one of them
 has been feeding to the Green Tentacle.
 
 `check-midi.sh` replays everything with `--midilog` and checks what came out.
-It cannot tell you a sound is right: the uPD937's output is not capturable from
-a desktop and its instrument list is undocumented, so the voices in
-`src/sound.c` are informed guesses and `SNDDEFS` exists to change them. What it
+It cannot tell you a sound is right: the uPD937's instrument list is
+undocumented, so the voices in `src/sound.c` are informed guesses and `SNDDEFS`
+exists to change them. What it
 can tell you is that every note the driver started was stopped and no channel
 was ever allocated twice -- which is not a formality now that two independent
 writers share the same four voices. A note-on the driver forgets is a drone
 that lasts until something else happens to take the channel, and it is exactly
 what an effect firing over a sustained music note produces if the bookkeeping
 is wrong. Deleting one line of `sfx_write` makes it fail on eight replays.
+
+What `check-midi.sh` cannot see is everything between the driver and the synth:
+the 64-byte queue, running status, and a transmitter that clocks out one byte
+every 2 ms. Those can damage a stream that was correct when it was emitted, and
+a lost status byte does not lose one note -- it re-channels every note after it
+until the next program change. `tools/compare_wire.py` closes that gap by
+comparing the two ends against each other: LoopyMSE's `--verbose` log prints
+every byte the SH-1 clocks out of SCI1 as `[Serial] port1 tx XX`, and a
+`--midilog` from `mmhost` is what the driver asked for before any of that layer
+exists.
+
+```
+python3 tools/compare_wire.py <dir>/cap_out.txt build/midi/opening.txt
+```
+
+Timestamps are thrown away -- the host log is stamped in sound frames and the
+emulator has its own boot timing, so the two agree only on order, which is
+precisely what the queue can damage. Drops are the one legitimate difference,
+since both emitters bail when the queue is nearly full; a dropped note-on is
+the driver working as designed, while a dropped note-off is a note that drones
+and fails the check.
+
+### Listening to it
+
+The uPD937's output *is* capturable from a desktop, which an earlier version of
+this file said it was not. The SDL2 beside LoopyMSE has the disk audio driver
+compiled in, so `SDL_AUDIODRIVER=disk` with `SDL_DISKAUDIOFILE` writes the
+mixer's exact pre-DAC output to a file -- no device, no resampler, nothing in
+the way. `scripts/capture-audio.ps1` wraps it. The other side,
+`scripts/capture-nes.ps1`, records the original from the NES ROM through
+BizHawk's NesHawk core, which is what there is to compare against.
+`ref/audio/README.md` says what has been recorded and what the first comparison
+found.
+
+The headline from that comparison is worth having here too. The intro music
+lasts 66.54 s on the NES; the same song's stream in `build/mmres.bin` sums to
+3989 frames, which is 66.48 s at 60 Hz. The data and the original agree to a
+sixteenth of a second. Under LoopyMSE it takes 71.56 s -- and that is the
+emulator running slow, not the port running slow, because while it plays the
+cartridge's own serial report holds a steady 15-16 steps a second against its
+ITU clock. **Do not judge tempo from an emulator recording.** The console's
+clock is the one that was stopwatch-verified.
+
+### Choosing the voices
+
+The uPD937's 110 presets are Casio's own, numbered 0 to 109, with no name table
+in the ROM and no relationship to General MIDI. `src/sound_programs.h` is where
+the four channels' presets live, and it is a header rather than a table in
+`sound.c` so that changing one rebuilds a single object -- the Makefile compares
+timestamps, so the older `SNDDEFS` route needs a `make clean` to take effect at
+all.
+
+Two of the three voices that shipped were wrong, and both were found by
+measurement rather than by ear:
+
+- The noise channel was on **program 118, which does not exist**. There is no
+  bounds check in the synth: a program change of 110 or more runs its silencing
+  loop and *then* fails the range test, so the channel goes quiet and keeps
+  whatever preset it had. The drums had never been heard. The kit is program 39,
+  identifiable as the only preset in the ROM with sixteen keymap zones where 70
+  of the other 109 have five.
+- `NOISE_KIT` in `tools/extract_nes.py` mapped the sixteen noise periods to
+  General MIDI drum numbers, all of which fall between 36 and 46 -- four of this
+  kit's sixteen zones. The whole noise channel was playing four low samples with
+  no bright hits available at all.
+
+`tools/audition_scan.py` records every preset from an audition sweep and
+measures its harmonic shape; `tools/compare_audio.py` renders a passage and
+compares its tonal balance against a recording of the NES playing the same
+music. Together they took the intro's spectral distance from **0.0945 to
+0.0130**, and its centre of energy from 217 Hz to 333 Hz against the original's
+393 Hz.
+
+One caveat is worth carrying. The intro is pulse music -- 274 of its 360 notes
+are on channels 0 and 1 -- so it settles the pulse voice well and says nothing
+about the triangle, where swapping the preset moved the spectrum by 0.0000.
+Across the whole replay suite channel 2 carries more notes than either pulse
+channel, so the triangle is the voice most worth listening to on a console --
+and a console duly settled it, choosing preset 51 over 106 while reporting that
+neither is close to a NES triangle. That is the honest ceiling here: the synth
+is a sample player and has no filtered-down triangle wave to offer.
 
 `dump_rooms.py` is the reference implementation of the graphics path -- a direct
 transcription of `decodeNESGfx` and `drawStripNES`. Getting the format right
@@ -1287,16 +1371,16 @@ one reproducible off-hardware once it was known what to look for:
   theme), and `o5_stopMusic` silenced nothing. All three now follow
   Player_NES. With the wiring live, `check-midi.sh` went from 72,413 note
   events to 207,258 -- the theme playing in every replay -- with every note
-  still paired. **The cartridge is then deliberately silent**: audio is
-  switched off until the project's sound pass by `LP_AUDIO_DISABLED` in
-  `platform/lp_sound.c`, which leaves SCI1 unconfigured so no MIDI ever
-  reaches the uPD937. It is one define in
-  one file, and deleting it brings everything back at once. The engine
-  above it is untouched and fully wired: `src/sound.c` still runs the
-  game's music driver and its effect priorities, because scripts read that
-  state back, and `check-midi.sh` still sees all 208,921 note events on the
-  desktop. Silence on hardware is therefore not evidence about the driver;
-  the desktop check is.
+  still paired. The cartridge was then deliberately silent for a while --
+  `LP_AUDIO_DISABLED` in `platform/lp_sound.c` left SCI1 unconfigured so no
+  MIDI reached the uPD937 -- and the sound pass has since deleted that
+  define. The engine above it never changed: `src/sound.c` runs the game's
+  music driver and its effect priorities either way, because scripts read
+  that state back, which is why the desktop harness kept hearing every note
+  throughout the silent period. The count has since come *down*, to 143,434,
+  and that is the CD player leaving: what those extra hundred thousand notes
+  mostly were is a character theme looping under every replay from the
+  mansion gate onwards.
 - **The Jaleco and LucasFilm logo screens do not appear before the intro.**
   Correct, and not fixable from here: on the NES those are drawn by the
   cartridge's native 6502 front-end before the SCUMM interpreter starts.

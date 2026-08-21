@@ -1,8 +1,8 @@
-on-the-path 4F9CCE28
-at-the-mansion 1A22A3B6
-at-the-porch EF2A09E2
-mat-pulled 2E700906
-key-taken 484FC834
-door-unlocked 23EC36FA
-door-opened 949D8D70
-inside-the-mansion 0FE04216
+on-the-path 8F05A3F3
+at-the-mansion 19A37F10
+at-the-porch EDB3F544
+mat-pulled 6C4BD620
+key-taken 978EB92A
+door-unlocked 89D03AA4
+door-opened 5AC0632E
+inside-the-mansion 939FE988

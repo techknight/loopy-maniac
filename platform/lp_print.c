@@ -31,6 +31,7 @@
 #include "lp_clock.h"
 #include "lp_input.h"
 #include "lp_print.h"
+#include "lp_sound.h"
 #include "lp_video.h"
 
 // The head-temperature poll: 0 once warm enough. In bios.h's family but
@@ -72,6 +73,21 @@ int LP_PrintSticker(const uint8_t *slots)
 	// scan is re-armed after, on every exit path -- refusals included,
 	// since the BIOS has been at the IO by the time it refuses.
 	LP_InputPause();
+
+	// Refuse new note-ons for the length of the print.
+	//
+	// The notes that are already sounding have been released by the caller
+	// (mm_sound_suspend, in src/sound.c -- it is the layer that knows which
+	// notes they are, and the synth's note-off has to name the note). This
+	// is the belt to that: bios_print8bpp does not return for several
+	// seconds and the interpreter does not run while it works, so nothing
+	// should be asking for a note anyway, and if something does it waits.
+	//
+	// Either way the release itself gets out. The ITU1 tick keeps going
+	// through a print -- hardware test 2, where the cursor glided all the
+	// way through one -- and that tick is what feeds the transmitter, a
+	// byte every 2 ms, so the queue drains while the BIOS works.
+	LP_SoundEnable(0);
 
 	BIOS_PRINT_ISR_WORK = 0;
 	BIOS_PRINT_ISR_FLAG = 0;
@@ -118,5 +134,6 @@ int LP_PrintSticker(const uint8_t *slots)
 	// again (hardware test 2). Re-arm both before anyone notices.
 	LP_ClockRearm();
 	LP_InputRescan();
+	LP_SoundEnable(1);
 	return status;
 }

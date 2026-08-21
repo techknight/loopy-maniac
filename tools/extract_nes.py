@@ -270,7 +270,134 @@ def extract(rom, group, index):
 # The pattern is matched rather than the offset hardcoded, and the match has to
 # agree on eleven bytes either side of the one being changed, so a different
 # ROM revision fails to match instead of being silently corrupted.
+
+# The CD player, and the character theme song that comes with it.
+#
+# Every kid carries one -- objects 46 to 52, one per kid, all called "CD
+# Player" -- and turning it on loops that kid's theme (sounds 71 to 77) under
+# everything else for the rest of the game. Both are cut from this port. With
+# the score finally audible the item's whole purpose is to fight it, and on a
+# synthesiser with four voices and 500 bytes a second of MIDI there is nothing
+# to gain by having a second piece of music running.
+#
+# Ownership is what changes, and only ownership. o2_setOwnerOf's owner operand
+# goes from VAR[0] -- the kid, which script 131 has just set -- to a literal
+# zero, which is nobody, and that is one byte: opcode 0x69 reads the owner from
+# a variable, 0x29 takes it straight from the instruction stream. Owner zero is
+# the case mm_set_owner_of has to unpick, so it runs mm_clear_owner_of and
+# empties the inventory slot the pickup a moment earlier filled.
+#
+# o2_pickupObject is deliberately left in. It is not load-bearing here -- the
+# seven objects are already untouchable in globdata, so skipping it would reach
+# the same end state -- but leaving it means the cutscene runs exactly as the
+# ROM wrote it, pickup blip and all, and the only thing this patch changes about
+# the game is who ends up owning something.
+#
+# The theme start at the end of the cutscene is blanked outright, so VAR[224]
+# -- the "which theme is playing" global that rooms 3, 20 and 41 and script 100
+# all read -- stays zero for the whole game and every reader takes its no-theme
+# path.
+#
+# (actor, object) for the six kids who may or may not be in the party, in the
+# order script 131 tests them. Dave is unconditional and handled separately.
+CD_PLAYER_KIDS = ((2, 47), (5, 48), (1, 49), (6, 50), (7, 51), (4, 52))
+
+
+def cd_player_patches():
+    patches = []
+
+    for actor, obj in CD_PLAYER_KIDS:
+        patches.append((
+            bytes([0x03, 0x01, actor,                   # getActorRoom VAR[1]
+                   0x48, 0x01, 0x2C, 0x00, 0x0E, 0x00,  # isEqual 44 -> skip
+                   0x1A, 0x00, actor, 0x00,             # move VAR[0] = actor
+                   0x50, obj, 0x00,                     # pickupObject
+                   0x47, obj, 0x00,                     # setStateIntrinsicOff
+                   0x69, obj, 0x00, 0x00]),             # setOwnerOf VAR[0]
+            19,                                         # the setOwnerOf opcode
+            0x29,                                       # ...owner 0 instead
+            "CD player %d goes to nobody instead of actor %d" % (obj, actor),
+        ))
+
+    # Dave's block and the theme start that follows it are one pattern, because
+    # a second pattern overlapping the first would not be found once the first
+    # had rewritten it.
+    patches.append((
+        bytes([0x1A, 0x00, 0x03, 0x00,          # move VAR[0] = 3 (Dave)
+               0x50, 0x2E, 0x00,                # pickupObject 46
+               0x69, 0x2E, 0x00, 0x00,          # setOwnerOf 46 VAR[0]
+               0x47, 0x2E, 0x00,                # setStateIntrinsicOff 46
+               0x40,                            # cutscene
+               0x2E, 0xC3, 0xFF, 0xFF,          # delay 60 jiffies
+               0x1C, 0x47,                      # startSound 71
+               0x1A, 0xE0, 0x47, 0x00]),        # move VAR[224] = 71
+        7,
+        bytes([0x29, 0x2E, 0x00, 0x00,          # setOwnerOf 46 0
+               0x47, 0x2E, 0x00,                # setStateIntrinsicOff 46
+               0x40,                            # cutscene
+               0x2E, 0xC3, 0xFF, 0xFF])         # delay 60 jiffies
+        + bytes([0xEE]) * 6,                    # Dave's theme, not started
+        "CD player 46 goes to nobody, and Dave's theme never starts",
+    ))
+
+    return patches
+
+
+# Script 114 is the character-select screen, and it starts the highlighted
+# kid's theme whether or not anybody owns a CD player -- so removing the item
+# does not remove the music. Each of its seven blocks loses its
+# stopMusic/delay/startSound and keeps the tests around it, which leaves the
+# screen's own jingle (sound 54) playing rather than being cut off by a theme
+# nothing else in the game will ever start again.
+#
+# The last block jumps seven bytes rather than ten: it is the end of the chain
+# and has no jumpRelative after it to skip.
+SELECT_THEMES = ((71, 0x0A), (72, 0x0A), (73, 0x0A), (74, 0x0A),
+                 (75, 0x0A), (76, 0x0A), (77, 0x07))
+
+
+def select_theme_patches():
+    return [(
+        bytes([0x7C, 0x01, theme,               # isSoundRunning VAR[1]
+               0x28, 0x01, skip, 0x00,          # equalZero -> next block
+               0x20,                            # stopMusic
+               0x2E, 0xF0, 0xFF, 0xFF,          # delay 15 jiffies
+               0x1C, theme]),                   # startSound theme
+        7,
+        bytes([0xEE]) * 7,
+        "the character-select theme for sound %d" % theme,
+    ) for theme, skip in SELECT_THEMES]
+
+
+# Two more places start the same seven themes, and both stayed hidden until the
+# music was switched on: script 4 is the kid-switch dispatcher and script 5 the
+# room-change ambient manager, and each restarts the incoming kid's theme from
+# the CD player's own state rather than from anybody carrying it. Script 5 is
+# the one that matters most -- it runs on every room change, and with
+# o5_isSoundRunning answering truthfully it reaches a theme start that the old
+# always-zero stub had been jumping straight past for the whole life of the
+# port.
+#
+# The shape is identical in both, and in neither does the theme number vary
+# within a block: startSound <theme> immediately followed by move VAR[224] =
+# <theme>. Blanking those six bytes drops the block through to the jump that
+# already follows it, so the surrounding state tests are left exactly as they
+# were.
+def theme_start_patches(script):
+    return [(
+        bytes([0x1C, theme,                     # startSound theme
+               0x1A, 0xE0, theme, 0x00]),       # move VAR[224] = theme
+        0,
+        bytes([0xEE]) * 6,
+        "script %d starting character theme %d" % (script, theme),
+    ) for theme in range(71, 78)]
+
+
 SCRIPT_PATCHES = {
+    4: theme_start_patches(4),
+    5: theme_start_patches(5),
+    114: select_theme_patches(),
+    131: cd_player_patches(),
     120: [(
         bytes([0x32, 0x0A,          # setCameraAt 10
                0x12, 0x46,          # panCameraTo 70
@@ -464,14 +591,62 @@ SYNTH_NOTE_MAX = 96
 # Noise period -> percussion note.
 #
 # The uPD937 has no noise voice at all, so the NES noise channel is mapped onto
-# a drum kit: short periods read as hats, long ones as toms and kicks. Sixteen
-# entries because the APU's noise period is a four-bit index.
+# its drum kit, program 39. Sixteen entries because the APU's noise period is a
+# four-bit index, running from 0, the shortest period and so the brightest
+# hiss, to 15, the longest and lowest.
+#
+# These were General MIDI numbers for a long time -- 42 for a closed hat, 38 for
+# a snare, 36 for a kick -- and that was wrong twice over. The kit is Casio's,
+# not General MIDI, so those numbers mean nothing here; and worse, all sixteen
+# of them fall between 36 and 46, which on this kit is four zones out of
+# sixteen. The whole noise channel was playing four low samples and had no
+# bright hits available at all.
+#
+# The numbers below are the kit's canonical slots -- the lowest note of each of
+# program 39's sixteen keymap zones, which is the least-transposed and so the
+# fullest-sounding note in each -- ordered by measured brightness, brightest
+# first, which is the direction the noise index already runs.
+#
+# The brightness is measured rather than assumed. Each of the sixteen slots was
+# recorded off the synth and its spectral centroid taken
+# (tools/audition_scan.py --kit), giving 6787 Hz at the top for zone C down to
+# 642 Hz at the bottom for zone B. An earlier version of this table ordered the
+# slots by sample length on the theory that a short sample is a click and a long
+# one rings; the measurement says length is a poor proxy, and moves several
+# zones a long way -- zone B is the darkest slot in the kit and had been placed
+# near the bright end, while zone C is the brightest and had been placed in the
+# middle.
+#
+# Rendering the intro and comparing its spectrum against a recording of the NES
+# playing the same tune says this, and it is worth reading carefully because it
+# does not say what it first appears to:
+#
+#     General MIDI numbers      distance 0.0188, centre of energy 308 Hz
+#     slots by sample length    distance 0.0131, centre 333 Hz
+#     slots by measured centre  distance 0.0147, centre 333 Hz
+#
+# against the original's 393 Hz. Every spread beats General MIDI, but the
+# length ordering edges out the measured one -- and that result is an artifact,
+# not a finding. Maniac Mansion's music barely uses this channel's range: 84%
+# of the intro's noise notes are periods 12 and 15, and song 71 puts 97% of its
+# on 12 and 15. So the aggregate is decided almost entirely by which two slots
+# those two periods land on, and the length ordering happens to put bright
+# samples there -- 5470 and 5493 Hz on the two *lowest* noise periods, where the
+# NES has a deep rumble. That raises the whole mix toward the original's centre
+# of energy, and is rewarded for it, while being backwards about what the sound
+# is meant to be.
+#
+# The port is globally darker than the NES for reasons that belong to the pulse
+# voice, and a drum mapping should not be bent to compensate. So the measured
+# ordering stays, and the metric is noted as having been fooled. If a console
+# says the drums are wrong, the two entries to look at first are indices 12 and
+# 15, because between them they are almost all of what anyone will ever hear.
 #
 NOISE_KIT = [
-    42, 42, 42, 44,   # closed/pedal hats
-    46, 46, 39, 39,   # open hat, snare
-    38, 38, 40, 40,   # snares
-    45, 43, 41, 36,   # toms down to kick
+    73, 43, 45, 52,   # zones C, 2, 3, 5 -- 6787 down to 5493 Hz
+    49, 36, 87, 39,   # zones 4, 0, E, 1 -- 5470 to 3305
+    69, 96, 56, 62,   # zones A, F, 6, 7 -- 2983 to 1471
+    81, 65, 67, 71,   # zones D, 8, 9, B -- 1425 down to 642
 ]
 
 

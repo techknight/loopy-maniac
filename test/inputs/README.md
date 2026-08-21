@@ -84,6 +84,7 @@ exists in an old one, and the prefixes are long.
 | `alarm.txt` | 224 | the security keypad used four times: script 62 by the only road that is not the meltdown |
 | `fourth-view.txt` | 1409 | the wall safe's combination through the eyepiece, and the renderer defect it flushed out |
 | `loopy-cam.txt` | 120 | the synthetic item: Jeff's camera seeded, read three ways, a sticker printed, given twice |
+| `cam-sound.txt` | 66 | a print with the music playing: what the camera's modal pause does to the synth |
 | `win-jeff.txt` | 1615 | **finishes the game** a fifth way past the tentacle: his own sticker, printed by the LOOPY CAM -- the shortest win in the suite |
 
 `telephone.txt` is the trunk: `poolside.txt` is its first six hundred steps with
@@ -127,8 +128,9 @@ will fall through to the stock "I can't..." responses in scripts 3 and 67.
 is a different question from what the interface shows: the NES draws four
 items back to front, so a screenshot answers "what is on screen" where the
 dump answers "what does this kid own", and an `item` step is aimed at the
-second. It also explains the entry nobody put there -- each kid starts with a
-personal possession, and Razor's CD player is in the list from the first frame.
+second. In the NES original it also explained the entry nobody put there --
+each kid started with a CD player in their pocket -- but this port removes that
+item, so a kid's list holds only what the route put in it.
 
 When even that does not explain a refusal, `tools/disasm.py --room <n>` lists
 every object's scripts with operands resolved, and answers the question

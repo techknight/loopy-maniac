@@ -42,25 +42,40 @@
 // per tick never overruns the shift register.
 #define MIDI_QUEUE_SIZE 64
 
+// Bytes at the end of the queue that only a note-off or a program change may
+// use.
 //
-// Audio is switched off, by request, until the sound pass comes round.
+// The comment above promises note-ons are dropped first, and for a while that
+// was only an aspiration: both emitters tested the same threshold, so once the
+// queue filled it dropped whichever event happened to arrive, note-offs
+// included. That matters because the queue really does fill -- the busiest
+// second of the replay suite asks for 581 bytes against a 500-byte budget, and
+// the whole queue is 63 bytes, so a dense passage drains the headroom in well
+// under a second.
 //
-// This is the whole of the off switch: with sound_ready never set, every
-// emitter below returns before it queues a byte and LP_SoundTick never reaches
-// the transmitter, so SCI1 is left unconfigured and the uPD937 is never handed
-// a note. Nothing above this file changes -- src/sound.c still runs the game's
-// own music driver and its effect priorities, because those are engine state
-// that scripts read back through o5_isSoundRunning, and stopping them would
-// change what the game *does* rather than only what it sounds like.
+// Reserving the tail makes the promise real: note-ons stop queueing while
+// twelve bytes remain, held back for the events that cannot be lost. A dropped
+// note-on is a note that never sounds; a dropped note-off is a note that never
+// stops.
 //
-// It is worth having at this layer for a second reason: LoopyMSE's SCI model
-// asserts if a byte is written while another is still shifting out, so muting
-// at the source also keeps the emulator out of a code path the game leans on
-// every time an effect plays.
+// Twelve rather than a rounder number because the size was measured, by
+// replaying all 31 note logs through a model of this queue. Across the whole
+// suite -- 143,434 note events -- the counts are:
 //
-// Delete this define to bring the sound back. There is nowhere else to look.
+//     reserve  0: 0 note-ons lost, 3 note-offs lost
+//     reserve  9: 62 note-ons lost, 3 note-offs lost
+//     reserve 10: 65 note-ons lost, 0 note-offs lost
+//     reserve 12: 65 note-ons lost, 0 note-offs lost
+//     reserve 13: 96 note-ons lost, 0 note-offs lost
+//     reserve 16: 129 note-ons lost, 0 note-offs lost
 //
-#define LP_AUDIO_DISABLED 1
+// Ten is the smallest that never loses a note-off; twelve costs nothing over
+// ten and leaves some margin for music these logs do not contain. Above that
+// the price climbs for no benefit. Sixty-five lost note-ons across thirty-one
+// playthroughs is about two a game, which is why the tick stays at 2 ms:
+// doubling the wire would buy back a note every half hour, and the clock it
+// runs on was hard to get right.
+#define MIDI_ON_RESERVE 12
 
 static uint8_t queue[MIDI_QUEUE_SIZE];
 static volatile uint8_t queue_head;
@@ -68,6 +83,15 @@ static volatile uint8_t queue_tail;
 static uint8_t running_status;
 static int sound_ready;
 static int sound_enabled = 1;
+
+//
+// The note each channel is sounding, or MIDI_NONE. Only LP_SoundEnable needs
+// it -- the driver knows its own notes -- but it must be kept here, because
+// the release it sends has to name the note the synth has on that channel and
+// nothing else in this file would know it.
+//
+#define MIDI_NONE 0xFF
+static uint8_t midi_sounding[4] = { MIDI_NONE, MIDI_NONE, MIDI_NONE, MIDI_NONE };
 
 static int queue_free(void)
 {
@@ -86,17 +110,33 @@ static void queue_byte(uint8_t b)
 	queue_head = next;
 }
 
+//
+// The two volume groups the BIOS exposes, and what they actually cover.
+//
+// This is not a mixer. There are two sliders, each with three settings, and
+// they do not reach every channel: the group named CH2_3 sets channels 1 and 2
+// together, CH4 sets channel 3 alone, and channel 0 has no slider at all and
+// always plays at full. That shapes the channel assignment as much as any
+// judgement about voices -- the drums sit on channel 3 because it is the only
+// one that can be turned down on its own, and the melody stays off channel 0
+// only in the sense that channel 0 can never be turned down.
+//
+// Three settings, measured as amplitudes 0.63, 0.79 and 1.00, so the whole
+// range is about four decibels. Do not expect a balance problem to be fixable
+// from here; the lever that actually moves loudness is which preset plays.
+#ifndef LMSND_VOL_MELODY
+#define LMSND_VOL_MELODY SOUND_VOL_100   // channels 1 and 2
+#endif
+#ifndef LMSND_VOL_DRUMS
+#define LMSND_VOL_DRUMS SOUND_VOL_60     // channel 3, the drum kit
+#endif
+
 void LP_SoundInit(void)
 {
-#ifdef LP_AUDIO_DISABLED
-	// Not even the BIOS configuration: the synth is left exactly as the
-	// boot ROM left it.
-	return;
-#else
 	// The BIOS owns the synth's channel and volume configuration.
 	bios_soundChannels(SOUND_CHANS_4CH);
-	bios_soundVolume(SOUND_VOL_CH2_3, SOUND_VOL_100);
-	bios_soundVolume(SOUND_VOL_CH4, SOUND_VOL_60);
+	bios_soundVolume(SOUND_VOL_CH2_3, LMSND_VOL_MELODY);
+	bios_soundVolume(SOUND_VOL_CH4, LMSND_VOL_DRUMS);
 	bios_initSoundTransmission();
 
 	// Re-init SCI1 ourselves: 8N1 at 31250, transmit only.
@@ -109,19 +149,60 @@ void LP_SoundInit(void)
 	queue_head = queue_tail = 0;
 	running_status = 0;
 	sound_ready = 1;
-#endif
 }
 
+//
+// Suspend and resume, for the seconds the BIOS spends printing a sticker.
+//
+// Disabling releases whatever is sounding and refuses new note-ons; enabling
+// strikes the released notes again. Both halves matter, because a print stops
+// the interpreter without stopping the ITU1 tick: nothing decides that a note
+// should end, so an unreleased note holds for the whole print, and nothing
+// re-commands a channel afterwards either, so a note released and not restruck
+// stays silent until the stream next changes it -- which for a sustained cue
+// like the pool radio is never.
+//
+// The release has to name the note. This synth's note-off scans the channel's
+// voices for one whose *raw* note number matches and does nothing if none does
+// (loopy-soundlib docs/hardware.md, and UPD937_Core::note_off in LoopyMSE
+// agrees), so a blanket note-off on note 0 -- which is what this used to send
+// -- silences nothing at all. Hence midi_sounding[], which is the same
+// bookkeeping Sopwith's speaker layer keeps in cur_note for the same reason:
+// its print is bracketed by soundoff(), which releases the note it knows is
+// sounding.
+//
+// One note per channel is the whole truth here, not a simplification: these
+// four channels are the NES's, the driver plays one note on each (see
+// channel_attack in src/sound.c), and an effect that takes a channel takes it
+// whole.
+//
 void LP_SoundEnable(int on)
 {
-	sound_enabled = on;
-	if (!on) {
-		// Silence everything currently sounding rather than leaving a
-		// note hanging when the player turns music off.
-		int ch;
+	int ch;
 
-		for (ch = 0; ch < 4; ch++)
-			LP_MidiNoteOff(ch, 0);
+	if (on == sound_enabled)
+		return;
+
+	sound_enabled = on;
+
+	for (ch = 0; ch < 4; ch++) {
+		if (midi_sounding[ch] == MIDI_NONE)
+			continue;
+		if (on) {
+			uint8_t note = midi_sounding[ch];
+
+			// Restrike: LP_MidiNoteOn records it again, so this
+			// does not need to.
+			LP_MidiNoteOn(ch, note, 0x40);
+		} else {
+			// Note-off clears midi_sounding, so stash the note
+			// first and put it back: the resume needs it, and the
+			// synth has genuinely let it go in the meantime.
+			uint8_t note = midi_sounding[ch];
+
+			LP_MidiNoteOff(ch, note);
+			midi_sounding[ch] = note;
+		}
 	}
 }
 
@@ -139,8 +220,9 @@ void LP_MidiNoteOn(int channel, int note, int velocity)
 		return;
 
 	// Under pressure a note-on is the right thing to lose: skipping it
-	// leaves a gap, whereas losing a note-off leaves a note droning.
-	if (queue_free() < 3)
+	// leaves a gap, whereas losing a note-off leaves a note droning. So it
+	// yields the reserve rather than spending the last of the queue.
+	if (queue_free() < 3 + MIDI_ON_RESERVE)
 		return;
 
 	if (status != running_status) {
@@ -149,6 +231,7 @@ void LP_MidiNoteOn(int channel, int note, int velocity)
 	}
 	queue_byte((uint8_t) (note & 0x7F));
 	queue_byte((uint8_t) (velocity & 0x7F));
+	midi_sounding[channel & 3] = (uint8_t) (note & 0x7F);
 }
 
 void LP_MidiNoteOff(int channel, int note)
@@ -169,6 +252,7 @@ void LP_MidiNoteOff(int channel, int note)
 	}
 	queue_byte((uint8_t) (note & 0x7F));
 	queue_byte(0);
+	midi_sounding[channel & 3] = MIDI_NONE;
 }
 
 void LP_MidiProgram(int channel, int program)
@@ -182,6 +266,13 @@ void LP_MidiProgram(int channel, int program)
 
 	queue_byte(status);
 	queue_byte((uint8_t) (program & 0x7F));
+
+	// A program change is destructive on this synth: it deactivates every
+	// voice on the channel and ramps them down over about 6 ms. So nothing
+	// is sounding here any more, and a later note-off naming the old note
+	// would be a stale one -- which is not harmless, because by then an
+	// effect may hold the channel and could be playing that same pitch.
+	midi_sounding[channel & 3] = MIDI_NONE;
 	// A program change breaks running status.
 	running_status = 0;
 }

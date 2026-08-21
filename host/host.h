@@ -47,6 +47,7 @@ void mm_host_set_sram_path(const char *path);
 void mm_host_midi_log_open(const char *path);
 void mm_host_midi_log_close(void);
 void mm_host_midi_frame(void);
+void mm_host_midi_mark(const char *what);
 
 // Write an 8-bit indexed PNG of a framebuffer region, resolving palette slots
 // exactly as the VDP palette does on hardware.

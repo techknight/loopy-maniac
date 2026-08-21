@@ -114,19 +114,8 @@ static const uint8_t cmd_kind[28] = {
 	/* 18 */ CMD_NONE,    CMD_NONE,    CMD_ATTACK,  CMD_RELEASE
 };
 
-// Duty cycle cannot be a note, but it can be a program change: a thin voice
-// for the narrow duties, a fuller one for the square. Overridable from the
-// Makefile because the uPD937's instrument list is undocumented and these are
-// informed guesses -- see SNDDEFS.
-#ifndef LMSND_PULSE_VOICE
-#define LMSND_PULSE_VOICE 80    // lead square
-#endif
-#ifndef LMSND_TRI_VOICE
-#define LMSND_TRI_VOICE 38      // synth bass
-#endif
-#ifndef LMSND_NOISE_VOICE
-#define LMSND_NOISE_VOICE 118   // percussion
-#endif
+// Which preset each channel plays, and why. See sound_programs.h.
+#include "sound_programs.h"
 
 struct mm_sound_slot {
 	const uint8_t *data;
@@ -151,12 +140,32 @@ struct mm_sound_chan {
 
 static struct mm_sound_slot slots[NUM_SLOTS];
 static struct mm_sound_chan chans[NUM_CHANS];
+
+// Frames an effect note has left, per channel. Zero means "sustains".
+//
+// This is a countdown of its own rather than the music's volume ramp, and it
+// has to be: the frame loop in mm_sound_frame deliberately zeroes
+// chans[].volume for every channel while an effect slot is running, so anything
+// expressed as a decay rate there is discarded on the same frame it is set.
+// That is exactly how the first attempt at this failed -- the rates were
+// computed correctly, thrown away immediately, and a console reported no change
+// whatsoever.
+static uint16_t sfx_hold[NUM_CHANS];
 static const uint8_t *pitch_pulse;
 static const uint8_t *pitch_tri;
 static const uint8_t *noise_kit;
 static const uint8_t *period_pulse;
 static const uint8_t *period_tri;
 static int sound_started;
+
+// What each channel's preset currently is, so a program change is only sent
+// when it would actually change something. 0xFF is "unknown", which forces the
+// first send.
+static uint8_t chan_program[NUM_CHANS];
+
+static const uint8_t default_programs[NUM_CHANS] = {
+	LMSND_PULSE_VOICE, LMSND_PULSE_VOICE, LMSND_TRI_VOICE, LMSND_NOISE_VOICE
+};
 
 // Whether an effect is making sound, and whether it was on the previous frame.
 // ScummVM's isSFXplaying/wasSFXplaying: set by the first register write of a
@@ -178,12 +187,43 @@ static int was_sfx_playing;
 #define TABLES_PERIOD_PULSE (TABLES_NOISE_KIT + 16)
 #define TABLES_PERIOD_TRI   (TABLES_PERIOD_PULSE + 2048)
 
+//
+// Point the four channels at the presets this song wants.
+//
+// Only the channels that actually change are sent, and that is not tidiness: a
+// program change on this synth is destructive. It deactivates every voice on
+// the channel and ramps them to zero over about six milliseconds, so re-sending
+// the preset a channel is already on would cut whatever it is playing for no
+// reason at all. Song -1 means "the defaults", which is what the driver starts
+// on.
+//
+static void apply_programs(int song)
+{
+	const uint8_t *want = default_programs;
+	int i;
+
+	for (i = 0; i < MM_NUM_SONG_VOICES; i++) {
+		if (mm_song_voices[i].song == song) {
+			want = mm_song_voices[i].prog;
+			break;
+		}
+	}
+
+	for (i = 0; i < NUM_CHANS; i++) {
+		if (chan_program[i] == want[i])
+			continue;
+		chan_program[i] = want[i];
+		LP_MidiProgram(i, want[i]);
+	}
+}
+
 void mm_sound_init(void)
 {
 	const uint8_t *tables = LP_ResPaletteTable();
 
 	memset(slots, 0, sizeof slots);
 	memset(chans, 0, sizeof chans);
+	memset(sfx_hold, 0, sizeof sfx_hold);
 
 	if (tables) {
 		pitch_pulse = tables + TABLES_PITCH_PULSE;
@@ -196,10 +236,9 @@ void mm_sound_init(void)
 	// Channel 3 is the only one with its own volume slider, which is why
 	// the noise/percussion channel goes there -- it is the one that most
 	// wants turning down relative to the rest.
-	LP_MidiProgram(0, LMSND_PULSE_VOICE);
-	LP_MidiProgram(1, LMSND_PULSE_VOICE);
-	LP_MidiProgram(2, LMSND_TRI_VOICE);
-	LP_MidiProgram(3, LMSND_NOISE_VOICE);
+	chan_program[0] = chan_program[1] = 0xFF;
+	chan_program[2] = chan_program[3] = 0xFF;
+	apply_programs(-1);
 
 	sound_started = 1;
 }
@@ -253,6 +292,47 @@ static void channel_release(int x)
 	chans[x].voldelta = -10;
 }
 
+//
+// Release every sounding note, and strike them again afterwards.
+//
+// For the seconds the BIOS spends printing a sticker: it does not return, so
+// the interpreter does not run and mm_sound_frame is never called, and nothing
+// decides that a note should end. The ITU1 tick keeps going regardless
+// (hardware test 2: the cursor glided all the way through a print), so the
+// transmitter is alive and whatever was sounding at the shutter would hold, as
+// a chord, for the length of the print.
+//
+// This is the arrangement loopy-sopwith arrived at for the same BIOS call --
+// hiscore.c calls soundoff() before LP_PrintSticker, which releases the note
+// its speaker layer knows is sounding -- and the "knows" is the load-bearing
+// word. The synth's note-off looks for a voice whose raw note number matches
+// and does nothing if none does, so a release has to name the note. Here that
+// is chans[x].playing, which is why this lives with the driver rather than in
+// the platform layer.
+//
+// The channel state is left exactly as it was, so the resume restores the
+// music mid-phrase rather than restarting it, and a cue that sustains by
+// design -- the pool radio, the outdoor ambience -- comes back instead of
+// being lost for the rest of the scene.
+//
+void mm_sound_suspend(void)
+{
+	int x;
+
+	for (x = 0; x < 4; x++)
+		if (chans[x].playing)
+			LP_MidiNoteOff(x, chans[x].playing);
+}
+
+void mm_sound_resume(void)
+{
+	int x;
+
+	for (x = 0; x < 4; x++)
+		if (chans[x].playing)
+			LP_MidiNoteOn(x, chans[x].playing, 0x40);
+}
+
 static void channel_silence(int x)
 {
 	if (chans[x].playing) {
@@ -261,6 +341,7 @@ static void channel_silence(int x)
 	}
 	chans[x].volume = 0;
 	chans[x].voldelta = 0;
+	sfx_hold[x] = 0;
 }
 
 //
@@ -285,6 +366,51 @@ static void channel_silence(int x)
 // it is how every one of these streams ends a sound: sixteen of the sixty-one
 // effects are nothing but a noise hit and a zero-volume write six frames later.
 //
+//
+// How fast the original would have taken this note away again.
+//
+// Effects hand over raw APU registers, and two fields in them decide how long a
+// note lasts. Dropping both -- which this did until a console pointed it out --
+// turns every short blip into a note held at full until the stream ends, and
+// the streams are in no hurry: the pickup sound writes one note per pulse
+// channel and then waits 126 frames before terminating. On hardware that was
+// "picking up any item plays a pipe organ note", and the outdoor ambience,
+// whose chirps are triangle notes with a linear counter reload of 7, became a
+// drone.
+//
+//   - **Pulse and noise** carry an envelope in register 0. Bit 4 set means
+//     constant volume and the note holds; bit 5 set means the envelope loops,
+//     which also holds. Otherwise the low nibble is a decay *period*, not a
+//     volume, and the envelope walks its fifteen steps one per (period + 1)
+//     quarter-frames -- 240 Hz, so four to a frame.
+//   - **Triangle** carries the linear counter. Bit 7 set halts it and the note
+//     sustains; otherwise the low seven bits are a reload counted down at the
+//     same 240 Hz, and the channel stops when it reaches zero. Reloads here run
+//     from 7 to 16, which is a chirp: under a tenth of a second.
+//
+// The result is expressed as a decay rate for the volume ramp the music driver
+// already has, since that ramp is what stands in for an envelope everywhere
+// else in this file. The span from a struck note to the release threshold is
+// 0x6F - 0x10, and dividing it by the number of frames the original would have
+// taken gives the per-frame step.
+//
+static uint16_t sfx_hold_frames(int ch, const uint8_t *regs)
+{
+	int frames;
+
+	if (ch == 2) {
+		if (regs[0] & 0x80)
+			return 0;         // counter halted: sustain
+		frames = (regs[0] & 0x7F) / 4;
+	} else {
+		if (regs[0] & 0x30)
+			return 0;         // constant volume, or a looping envelope
+		frames = (15 * ((regs[0] & 0x0F) + 1)) / 4;
+	}
+
+	return (uint16_t) (frames < 1 ? 1 : frames);
+}
+
 static void sfx_write(int ch, const uint8_t *regs)
 {
 	int period, note;
@@ -315,9 +441,19 @@ static void sfx_write(int ch, const uint8_t *regs)
 	if (chans[ch].playing)
 		LP_MidiNoteOff(ch, chans[ch].playing);
 
+#if LMSND_SFX_VOICE
+	// Hand the channel to the effects preset. Only on the way in; the music
+	// takes it back when the effect is done (see mm_sound_frame).
+	if (chan_program[ch] != LMSND_SFX_VOICE) {
+		chan_program[ch] = LMSND_SFX_VOICE;
+		LP_MidiProgram(ch, LMSND_SFX_VOICE);
+	}
+#endif
+
 	chans[ch].playing = (uint8_t) note;
 	chans[ch].volume = 0x6F;
 	chans[ch].voldelta = 0;
+	sfx_hold[ch] = sfx_hold_frames(ch, regs);
 	LP_MidiNoteOn(ch, note, 0x40);
 }
 
@@ -426,10 +562,41 @@ void mm_sound_frame(void)
 	// Effects first, and only one of the two: Player_NES::sound_play runs
 	// slot 0 or slot 1, never both, so slot 0 holds slot 1 off entirely
 	// until it ends rather than the two interleaving.
+	// Take away any effect note whose time is up, before the stream gets a
+	// chance to write more. This is where the original's envelope and linear
+	// counter end up: without it a blip is struck at full and held until its
+	// stream happens to write over it, which for the grandfather clock is
+	// forty frames later and sounds like a piano rather than a tick.
+	if (slots[0].frames_left || slots[1].frames_left) {
+		for (x = 0; x < NUM_CHANS; x++)
+			if (sfx_hold[x] && !--sfx_hold[x])
+				channel_silence(x);
+	}
+
 	if (slots[0].frames_left)
 		sfx_frame(0);
 	else if (slots[1].frames_left)
 		sfx_frame(1);
+
+	//
+	// Everything below here is Player_NES::playMusic, and this is the line
+	// it opens with. It is not a shortcut.
+	//
+	// The channel commands below chain: run_command ends by writing the
+	// next command and its delay back into the channel, and the chain only
+	// stops where next_cmd says 0xFF. So a channel left mid-chain when the
+	// music stops keeps attacking and releasing on its own, for as long as
+	// the game runs, with nothing left to ever take it away -- and an attack
+	// is a note-on. That is a drone that outlives the tune that started it.
+	//
+	// Which is exactly what a console reported: stop the peril music, switch
+	// kid, and a tone hangs there forever. It seemed to be a fault in the
+	// effects, because an effect interrupts it -- an effect claims the
+	// channels and the loop below stops running commands while it does --
+	// and then the chain picks up again when the effect ends.
+	//
+	if (!s->frames_left)
+		return;
 
 	// An effect leaves the music's channels stopped mid-phrase, because
 	// while it ran the loop below was zeroing their envelopes instead of
@@ -437,6 +604,12 @@ void mm_sound_frame(void)
 	// when it was interrupted; re-issuing it is what makes the music resume
 	// rather than wait for its next event, which can be seconds away.
 	if (was_sfx_playing && !sfx_playing) {
+#if LMSND_SFX_VOICE
+		// Give the channels back to the music's presets before it
+		// reissues its held notes, so the first note after an effect is
+		// not still wearing the effect's voice.
+		apply_programs(slots[MUSIC_SLOT].id);
+#endif
 		for (x = 1; x >= 0; x--) {
 			if (chans[x].cmdlock) {
 				chans[x].command = chans[x].cmdlock;
@@ -555,10 +728,39 @@ static void sfx_claim_channels(int chan)
 //
 void mm_sound_start(int nr)
 {
-	const uint8_t *res = LP_ResSound(nr);
+	const uint8_t *res;
 	struct mm_sound_slot *s;
 	const uint8_t *p;
 	int chan, type;
+
+#ifdef LMSND_TEST_SONG
+	//
+	// Audition build: every piece of music the game asks for is replaced by
+	// one chosen song, so a voice can be judged on the tune that actually
+	// uses the channel in question.
+	//
+	// This exists because the intro cannot settle the triangle. It spends
+	// 13 of its 360 notes on channel 2, and swapping that preset moves the
+	// spectrum by nothing at all -- while across the whole game channel 2
+	// carries more notes than either pulse channel. Song 71 is the other
+	// end of that scale at 38% channel 2, and it is also one of the few
+	// songs there is a recording of the NES playing.
+	//
+	// Substituting here rather than suppressing the game's own calls keeps
+	// the driver, the priorities and the effects exactly as they ship; the
+	// only thing that changes is which stream the music slot is pointed at.
+	//
+	//   make clean && make SNDDEFS=-DLMSND_TEST_SONG=71 NESROM=...
+	//
+	{
+		const uint8_t *probe = LP_ResSound(nr);
+
+		if (probe && probe[3] == 100)
+			nr = LMSND_TEST_SONG;
+	}
+#endif
+
+	res = LP_ResSound(nr);
 
 	if (!sound_started || !res) {
 		mm_debug("sound %d: %s", nr,
@@ -616,6 +818,10 @@ void mm_sound_start(int nr)
 		s->offset = 0;
 		for (chan = 0; chan < NUM_CHANS; chan++)
 			chans[chan].cmdlock = 0;
+		// Between songs is the one safe moment to change preset: the
+		// channels have just been released and nothing is sounding for
+		// the change to cut off.
+		apply_programs(nr);
 		mm_debug("music %d started: %d notes", nr, n);
 		return;
 	}
@@ -665,4 +871,32 @@ void mm_sound_stop_id(int nr)
 		slots[i].id = -1;
 		sfx_claim_channels(i);
 	}
+}
+
+//
+// Whether a resource is still loaded in a slot, from
+// Player_NES::getSoundStatus().
+//
+// Deliberately the slot's id and nothing else -- not frames_left, not whether
+// any note is sounding this instant. A stream between phrases still holds its
+// slot and still counts as running, which is what the scripts that wait on one
+// are asking about.
+//
+// The empty marker is not consistent underneath: a slot cleared by
+// mm_sound_stop_id holds -1, while mm_sound_stop memsets the whole table to
+// zero. Neither is a resource number, so refusing anything below 1 covers both
+// without having to pick one.
+//
+int mm_sound_is_running(int nr)
+{
+	int i;
+
+	if (nr <= 0)
+		return 0;
+
+	for (i = 0; i < NUM_SLOTS; i++)
+		if (slots[i].id == nr)
+			return 1;
+
+	return 0;
 }

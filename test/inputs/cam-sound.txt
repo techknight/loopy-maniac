@@ -1,0 +1,109 @@
+# A sticker print with the music playing.
+#
+# loopy-cam.txt proves the camera; this proves what the camera does to the
+# sound, which is the one thing about it a console session was still being
+# asked to check.
+#
+# The camera is a modal pause: mm_step_frame returns the moment
+# mm_loopycam_active() is true, so no script runs, no timer ages and
+# mm_sound_frame never ticks for as long as the player composes the shot. The
+# synth is at the far end of a serial wire and does not pause with it, so a
+# note left sounding would hold for the whole session -- unbounded, plus the
+# seconds the BIOS spends printing. mm_loopycam_enter releases them and
+# mm_loopycam_exit strikes them again.
+#
+# What to look for in a note log from this route (--midilog):
+#
+#   - a note-off for every sounding channel on the frame the viewfinder opens;
+#   - nothing at all while it is up, `# NNNN print begin`/`print end` included;
+#   - a note-on for those same notes on the frame B puts it away.
+#
+# The route is loopy-cam.txt's opening as far as the print, with the music
+# started before USE. It stops there: what happens after the camera is put
+# away is loopy-cam.txt's business.
+
+log waiting for the attract sequence
+wait room 45
+wait frames 60
+
+log choosing Jeff
+move 192,148
+wait frames 4
+click
+wait frames 40
+
+log choosing Michael
+move 224,148
+wait frames 4
+click
+wait frames 40
+
+log pressing START
+move 225,105
+wait frames 4
+click
+
+log waiting out the intro cutscene
+wait room 44
+wait iface
+wait still 3
+expect room 44
+
+# Nobody owns the cam until Jeff is the ego. Dave is the ego now.
+expect owner 700 0
+
+log switching to Jeff
+verb 7
+wait frames 30
+verb 21
+wait var 0 == 7
+wait iface
+wait frames 8
+
+expect owner 700 7
+expect name 700 LOOPY CAM
+hash camsnd-seeded
+
+log READ, Jeff's answer
+verb 12
+wait frames 4
+item 700
+wait frames 8
+click
+wait frames 220
+hash camsnd-read-jeff
+
+# The music has to be playing before the viewfinder opens, because
+# that is the moment the driver stops: mm_step_frame returns as soon
+# as the camera is up, so scripts, actors, timers and mm_sound_frame
+# all stand still until B puts it away. 58 is the title music, started
+# here the way a script would.
+sound 58
+wait frames 40
+
+log USE opens the viewfinder
+verb 11
+wait frames 4
+item 700
+wait frames 8
+click
+wait frames 12
+cam expect active 1
+
+log zoom out to the smallest frame and back up one
+cam zoom out
+cam zoom out
+cam zoom in
+move 128,96
+wait frames 2
+
+log the shutter
+cam print
+wait frames 6
+cam expect prints 1
+
+log B resumes the world
+cam exit
+cam expect active 0
+wait frames 8
+hash camsnd-print

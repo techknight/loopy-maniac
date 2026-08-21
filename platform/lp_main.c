@@ -118,11 +118,9 @@ void mm_halt(void)
 // a "60 fps" emulator measurement that was really running ~27.
 // Overridable with -D (make LOGICDEFS='-DMM_LOGIC_FPS=...').
 //
-// NOTE for the audio revival: mm_sound_frame() ticks once per interpreter
-// step, and the NES sound driver expects the 60 Hz NMI cadence -- at 15
-// steps a second the music would run at quarter speed. Audio is compiled
-// out today (LP_AUDIO_DISABLED); when it returns it needs its own tick
-// source (the 100 Hz ISR, or a jiffy feed like o2_delay's).
+// The sound driver does not run on this clock: the NES driver expects the
+// 60 Hz NMI cadence, so mm_sound_frame() is ticked four times per
+// interpreter step in src/vm/script.c -- 15 * 4 = 60.
 //
 #ifndef MM_LOGIC_FPS
 #define MM_LOGIC_FPS 15

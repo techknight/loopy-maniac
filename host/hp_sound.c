@@ -9,11 +9,14 @@
 //
 // Host MIDI sink: log note events instead of playing them.
 //
-// The uPD937's instrument list is undocumented and its output cannot be
-// captured from here anyway, so what is worth verifying on the desktop is the
-// *driver* -- which notes, on which channels, at which frames. That is
-// checkable by eye against the game, and comparable against a note list dumped
-// from ScummVM's driver state if it ever comes to that.
+// The uPD937's instrument list is undocumented, so what is worth verifying on
+// the desktop is the *driver* -- which notes, on which channels, at which
+// frames. That is checkable by eye against the game, and comparable against a
+// note list dumped from ScummVM's driver state if it ever comes to that.
+//
+// How it sounds is a separate question with its own answers elsewhere:
+// scripts/capture-audio.ps1 records the synth out of LoopyMSE, and
+// scripts/capture-nes.ps1 records the original to compare it against.
 //
 
 #include <stdio.h>
@@ -42,6 +45,22 @@ void mm_host_midi_log_close(void)
 void mm_host_midi_frame(void)
 {
 	midi_frame++;
+}
+
+//
+// Note something that is not a note in the log, on the frame it happened.
+//
+// The log is a stream of note events with nothing else in it, which is what
+// makes it easy to check; but some of the questions asked of it are about what
+// the driver does *around* another event -- the sticker print above all, which
+// blocks the console for seconds and has to leave nothing sounding. A comment
+// line is invisible to check_midi.py (it skips anything starting with '#') and
+// puts the frame of that event where a reader can see it.
+//
+void mm_host_midi_mark(const char *what)
+{
+	if (midi_log)
+		fprintf(midi_log, "# %lu %s\n", midi_frame, what);
 }
 
 void LP_SoundInit(void) {}

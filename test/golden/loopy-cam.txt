@@ -1,7 +1,7 @@
-cam-seeded 0B792E3B
-cam-read-jeff 5573C4D3
-cam-print 3F6C91CD
-cam-given-michael 9BAAC8CD
-cam-read-michael 1CAA1537
-cam-read-dave AF3631FC
-cam-final ACAAC086
+cam-seeded EC02E812
+cam-read-jeff A8C12CD4
+cam-print A8B4310A
+cam-given-michael 2E5536FA
+cam-read-michael E4E5AF61
+cam-read-dave 0F55C670
+cam-final 80AEC0CA

@@ -40,10 +40,15 @@ int LP_PrintSticker(const uint8_t *slots)
 		return atoi(s);
 
 	counter++;
+	// The console spends seconds inside this call with the interpreter
+	// stopped; here it returns at once. Marking both ends anyway is what
+	// lets a note log show whether anything was left sounding across it.
+	mm_host_midi_mark("print begin");
 	snprintf(path, sizeof path, "build/print-%03d.png", counter);
 	if (!mm_host_write_png(path, slots, LP_PRINT_W, LP_PRINT_H,
 	                       LP_PRINT_W))
 		return 1;
 	fprintf(stderr, "[print] sticker %d -> %s\n", counter, path);
+	mm_host_midi_mark("print end");
 	return 0;
 }
