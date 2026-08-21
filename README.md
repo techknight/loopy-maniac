@@ -1130,8 +1130,10 @@ One caveat is worth carrying. The intro is pulse music -- 274 of its 360 notes
 are on channels 0 and 1 -- so it settles the pulse voice well and says nothing
 about the triangle, where swapping the preset moved the spectrum by 0.0000.
 Across the whole replay suite channel 2 carries more notes than either pulse
-channel, so the triangle is the voice most worth listening to on a console; it
-was chosen on harmonic shape alone.
+channel, so the triangle is the voice most worth listening to on a console --
+and a console duly settled it, choosing preset 51 over 106 while reporting that
+neither is close to a NES triangle. That is the honest ceiling here: the synth
+is a sample player and has no filtered-down triangle wave to offer.
 
 `dump_rooms.py` is the reference implementation of the graphics path -- a direct
 transcription of `decodeNESGfx` and `drawStripNES`. Getting the format right

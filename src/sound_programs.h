@@ -79,19 +79,26 @@
 //
 // against the original's 374 Hz.
 //
-// 106 wins the fuller measure and 51 the narrower one, and that disagreement is
-// worth leaving on the record rather than tidying away: 51 is much the more
-// triangle-shaped of the two on its own (63% of its harmonic energy is odd
-// against 106's 49%, where a NES triangle is nearly all odd) and its centre of
-// energy lands almost exactly on the original's. 106 is here because matching
-// the whole spectrum of the actual music is the closer question to "does the
-// game sound right", but 51 is the first thing to try if it does not, and this
-// is the voice most worth an opinion from a console.
+// 106 wins the fuller measure and 51 the narrower one, and the console was
+// asked to break the tie. Its verdict, 2026-08-20, comparing two builds that
+// differed in nothing else: neither preset is close to a NES triangle, and of
+// the two, 51. That is the number below. The measurement that agrees with it is
+// the narrower one -- 51 is much the more triangle-shaped preset on its own
+// (63% of its harmonic energy is odd against 106's 49%, where a NES triangle is
+// nearly all odd) and its centre of energy lands almost exactly on the
+// original's -- and the disagreement is left on the record rather than tidied
+// away, because it is the reason there was a question at all.
+//
+// "Neither is close" is worth taking at face value and not re-litigating with
+// another A/B. This synth is a Casio sample player and none of its 110 presets
+// is a filtered-down triangle wave; the whole spread of candidates was 0.068 to
+// 0.162 on the same measure. Getting closer than 51 means a preset chosen for
+// some property nobody has measured yet, not another two builds an hour apart.
 //
 // What both replace is 38, which is neither dark nor odd-dominant: 9% of its
 // harmonic energy is odd.
 #ifndef LMSND_TRI_VOICE
-#define LMSND_TRI_VOICE 106
+#define LMSND_TRI_VOICE 51
 #endif
 #ifndef LMSND_NOISE_VOICE
 //

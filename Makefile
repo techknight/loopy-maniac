@@ -143,7 +143,7 @@ endif
 # it is the right tool for sweeping a value from a script without touching the
 # tree, e.g.
 #
-#   make clean && make SNDDEFS='-DLMSND_TRI_VOICE=51'
+#   make clean && make SNDDEFS='-DLMSND_TRI_VOICE=106'
 SNDDEFS ?=
 CFLAGS  += $(SNDDEFS)
 

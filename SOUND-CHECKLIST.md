@@ -13,23 +13,29 @@ reverse engineering with acknowledged guesswork, its timbres are known to differ
 from real hardware, and it runs the SH-1 about 7.5% slow, so it cannot settle
 tempo either. Hence this list.
 
-It is ordered so each step gates the ones after it. If step 1 fails, nothing
-below it means anything.
+It was ordered so each step gates the ones after it. As of the third console
+session, **2026-08-20, one step is still open: number 6, the LOOPY CAM print.**
+Everything above it has been heard on hardware and settled; those steps are kept
+below as a record of what was asked and what came back, because a regression in
+one of them would otherwise be hard to recognise for what it is.
 
-## The ROMs
-
-In `G:\LoopyManiac\hw-sound\`, each with a byteswapped twin beside it:
-
-| file | what it is |
+| step | verdict |
 |---|---|
-| `01-game.bin` | what ships: pulse 76, triangle 106, drum kit 39, effects on program 10 |
-| `02-game-tri51.bin` | the same but triangle 51, for the A/B in step 4 |
+| 1. does it play, does it drone | passed twice, and the peril-music drone is gone |
+| 2. tempo | 66.5 s, exactly what the song data says |
+| 3. drums | fine in the opening song |
+| 4. triangle, 106 or 51 | **51** -- and neither is close to a NES triangle |
+| 4b. effects | program 10 |
+| 5. balance | fine |
+| 6. LOOPY CAM print | **not tested yet** |
 
-Both are ordinary game builds; only the triangle preset differs. If step 4 needs
-a closer listen than the game gives it, ask for an audition build --
-`LMSND_TEST_SONG=71` replaces every piece of music with song 71, which spends
-38% of its notes on the triangle where the intro spends 3%, so the voice under
-test is audible seconds after boot.
+## The ROM for step 6
+
+`02-game-tri51.bin` in `G:\LoopyManiac\hw-sound\`, with its byteswapped twin
+beside it, **is** the shipping build: now that the triangle has moved to 51, a
+fresh `make` off the current tree is byte-identical to it (md5 `05a68328...`).
+So the cart from the last session is the right one and nothing needs reflashing.
+`01-game.bin` is the superseded triangle-106 build.
 
 ## 1. Does it play, and does anything drone?
 
@@ -41,11 +47,12 @@ note-off is honoured on hardware, which the whole bandwidth budget rests on.
 There *was* a drone, but not this one and not on this channel: a tone that hung
 forever after the peril theme stopped and the player switched kid. That was the
 music driver running with no music -- its channel commands chain, so a channel
-left mid-chain kept attacking by itself -- and it is fixed. Worth listening for
-once more, in the same place: stop the peril music, switch kid, and it should be
-silent.
+left mid-chain kept attacking by itself. **The fix was re-tested on the console
+on 2026-08-20, in the same place -- peril music, then switch kid -- and the drone
+is gone.** So this whole step is now closed, and what follows is how to re-open it
+if a change ever makes something hang again.
 
-Boot `01-game.bin` and let the attract sequence run.
+Boot the ROM and let the attract sequence run.
 
 **Listen for one thing above all: notes that never stop.** The driver sends a
 note-off as a note-on with velocity zero, because that keeps MIDI running status
@@ -80,9 +87,13 @@ is aiming for. So do not be alarmed by that figure; this measurement replaces it
   that closes the last thing the desktop could not check.
 - **Anything else:** the number itself is the useful thing to report.
 
-## 3. The drums, which have never been heard
+## 3. The drums -- heard, and fine
 
-This is the step most likely to turn something up, because until now the
+**Console verdict, 2026-08-20: the drums are fine in the opening song.** Program
+39 with the sixteen-zone map is what ships. The rest of this section is why, and
+what to reach for first if a later listen disagrees.
+
+This was the step most likely to turn something up, because until then the
 percussion channel was pointed at a preset that does not exist.
 
 The synth has 110 presets, 0 to 109. The noise channel shipped on **118**, and
@@ -106,9 +117,17 @@ will ever hear comes from the last two entries of `NOISE_KIT` in
 `tools/extract_nes.py` -- currently kit notes 81 and 71, the two darkest slots.
 Those are the two to move first.
 
-## 4. The triangle: 106 or 51?
+## 4. The triangle: 51, and neither is close
 
-The one place the measurements disagreed, and the only question here that is
+**Console verdict, 2026-08-20: neither preset is close to a NES triangle, and of
+the two, 51.** `LMSND_TRI_VOICE` is now 51. Take "neither is close" at face
+value rather than running the A/B again -- the synth is a Casio sample player and
+none of its 110 presets is a filtered-down triangle wave, so beating 51 means
+finding a preset by some property nobody has measured yet, not another pair of
+builds an hour apart.
+
+The rest of this section is the reasoning that produced the two candidates. It
+was the one place the measurements disagreed, and the only question here that was
 genuinely a matter of taste.
 
 Across the whole replay suite the triangle channel carries more notes than
@@ -119,14 +138,14 @@ of energy almost exactly (380 Hz against the original's 374) and is much the
 more triangle-shaped preset on its own -- 63% of its harmonic energy is odd
 where 106 has 49%, and a NES triangle is nearly all odd.
 
-Boot `01-game.bin` and `02-game-tri51.bin` and compare the same stretch. The
-triangle carries the bassline, so anywhere with music will do.
+The A/B was `01-game.bin` against `02-game-tri51.bin`, which differ in nothing
+else; the triangle carries the bassline, so anywhere with music does.
 
 **What a NES triangle sounds like:** soft, dark, hollow, sustained -- a flute or
 a bass rather than a lead. It carries the bassline and the counter-melody.
 
-**Report which one is closer.** If it is 51, change `LMSND_TRI_VOICE` in
-`src/sound_programs.h`; the header already names it as the alternative.
+51 came back closer, and `src/sound_programs.h` now carries it along with the
+measurements that agree and disagree with the ear.
 
 ## 4b. Effects -- settled, with one rough edge left
 
@@ -150,9 +169,11 @@ pitch the APU period gives it. If a particular effect still sounds like a piano
 note, that is where it comes from, and transposing effect notes up into the
 click zones is the fix to try.
 
-## 5. Balance
+## 5. Balance -- fine
 
-With `01-game.bin`, are the drums too loud or too quiet against the melody?
+**Console verdict, 2026-08-20: the balance is fine as it stands**, drums against
+melody, so `LMSND_VOL_MELODY` 100 and `LMSND_VOL_DRUMS` 60 are what ship. Below
+is what the levers are, for the day something needs nudging.
 
 There are two volume sliders and each has three settings, about four decibels
 end to end, and channel 0 has no slider at all. So this is a nudge, not a mixer:
@@ -160,9 +181,10 @@ end to end, and channel 0 has no slider at all. So this is a nudge, not a mixer:
 and 60. If the balance is badly wrong, the lever that actually moves it is which
 preset plays, not these.
 
-## 6. The LOOPY CAM print
+## 6. The LOOPY CAM print -- THE ONE STEP STILL OPEN
 
-Start some music, then print a sticker.
+Start some music, then print a sticker. Every other step on this list has now
+been heard on hardware; this is the last one, and it costs a sticker.
 
 `bios_print8bpp` does not return for several seconds and the interpreter does not
 run while it works, so nothing would ever decide that a sounding note should
