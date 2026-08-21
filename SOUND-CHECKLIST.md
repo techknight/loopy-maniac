@@ -234,11 +234,11 @@ the same notes stay on from before the camera opened until after it closed. The
 `sound <n>` replay step and the `# <frame> print begin/end` markers in the note
 log exist for this test.
 
-What is still unproven by ear, and would be worth half a minute if a console is
-out anyway: that the release actually lands during the print rather than sitting
-in the transmit queue. The reasoning is that the ITU1 tick keeps running through
-a print (hardware test 2: the cursor glided all the way through one) and that
-tick is what feeds the transmitter a byte every 2 ms, so eight bytes take 16 ms.
+Moving the bracket out to the mode also retires the one timing worry the print
+version had. The release is queued when the viewfinder opens, not when the BIOS
+is called, so its eight bytes drain over the next 16 ms of ordinary running --
+one per 2 ms ITU1 tick -- and the print, which comes later and by then has
+nothing to silence, no longer has to be the thing that carries them out.
 
 **Expect:** music stops as the viewfinder opens, silence through composing and
 the print, music back when B puts the camera away.
