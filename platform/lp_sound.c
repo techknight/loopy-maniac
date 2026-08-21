@@ -58,23 +58,28 @@
 // note-on is a note that never sounds; a dropped note-off is a note that never
 // stops.
 //
-// Twelve rather than a rounder number because the size was measured, by
-// replaying all 31 note logs through a model of this queue. Across the whole
-// suite -- 143,434 note events -- the counts are:
+// Twelve rather than a rounder number because the size is measured, not
+// chosen: `python3 tools/queue_model.py build/midi` replays every note log
+// through this queue and sweeps the reserve. Against the current suite -- 32
+// logs, 141,693 note events:
 //
-//     reserve  0: 0 note-ons lost, 3 note-offs lost
-//     reserve  9: 62 note-ons lost, 3 note-offs lost
-//     reserve 10: 65 note-ons lost, 0 note-offs lost
-//     reserve 12: 65 note-ons lost, 0 note-offs lost
-//     reserve 13: 96 note-ons lost, 0 note-offs lost
-//     reserve 16: 129 note-ons lost, 0 note-offs lost
+//     reserve  0:  35 note-ons lost,  35 note-offs lost
+//     reserve  8:  96 note-ons lost,   3 note-offs lost
+//     reserve 10: 128 note-ons lost,   0 note-offs lost
+//     reserve 12: 160 note-ons lost,   0 note-offs lost
+//     reserve 16: 249 note-ons lost,   0 note-offs lost
 //
-// Ten is the smallest that never loses a note-off; twelve costs nothing over
-// ten and leaves some margin for music these logs do not contain. Above that
-// the price climbs for no benefit. Sixty-five lost note-ons across thirty-one
-// playthroughs is about two a game, which is why the tick stays at 2 ms:
-// doubling the wire would buy back a note every half hour, and the clock it
-// runs on was hard to get right.
+// Ten is the smallest that never loses a note-off; twelve costs a few note-ons
+// over ten and leaves margin for music these logs do not contain. Above that
+// the price climbs for no benefit. A hundred and sixty lost note-ons across
+// thirty-two playthroughs is about five a game, and each is a gap rather than
+// a drone, which is why the tick stays at 2 ms: doubling the wire would buy
+// back a note every twenty minutes, and the clock it runs on was hard to get
+// right.
+//
+// Re-run that tool after anything that makes the driver emit more. The busiest
+// second currently asks for 529 bytes against the 500 the wire carries, so the
+// margin here is real but thin.
 #define MIDI_ON_RESERVE 12
 
 static uint8_t queue[MIDI_QUEUE_SIZE];

@@ -915,7 +915,9 @@ python3 tools/import_room.py build/mmres.bin --art-dir art     # validate + prev
 make -f Makefile.host                     # desktop build of the same src/
 ./scripts/check-gfx.sh                    # renderer vs the Python reference
 ./scripts/check-art.sh                    # art pipeline round-trips all 54 rooms
-./scripts/check-midi.sh [name]            # note events: every one stopped
+./scripts/check-midi.sh [name]            # note events stopped, and every sound audible
+python3 tools/sound_census.py             # what each sound resource would play
+python3 tools/queue_model.py build/midi   # what the 500 byte/s wire drops
 ./scripts/regress.sh [n]                  # VM vs ScummVM, opcode by opcode
 ./scripts/replay.sh [name]                # scripted playthroughs vs golden state
 ./mmhost build/mmres.bin --objects        # names, walk points and verb tables
@@ -1055,6 +1057,11 @@ what an effect firing over a sustained music note produces if the bookkeeping
 is wrong. Deleting one line of `sfx_write` makes it fail on eight replays.
 
 Its blind spot is the note that is never sent, and that is not a hypothetical.
+`tools/sound_census.py` is the answer to it and now runs alongside, from the
+other end: it walks every sound resource in the archive through the same rules
+`sfx_write` applies and fails if any of them would produce no note at all. No
+replay, no emulator, no console -- an effect stream is static data. Restoring
+the bug below makes it fail on eight resources by name.
 `sfx_write` used to read the low nibble of an effect's first APU register as a
 volume, when on the pulse and noise channels that is only what it means if the
 constant-volume bit is set -- otherwise it is the envelope's period, and zero
@@ -1141,11 +1148,13 @@ And two approximations that are known, measured and accepted:
 - The synth ignores velocity and has no volume controller, so the NES driver's
   envelopes become *articulation*: a note is struck when the envelope rises and
   released when it decays past a threshold. Dynamics are coarser than the NES's.
-- The music asks for up to 581 bytes a second against a 500 byte/s wire, so
-  under density the transmit queue drops note-ons -- never note-offs, which is
-  what stops a drop becoming a drone. With `MIDI_ON_RESERVE` at 12, replaying
-  every note log through a model of the queue loses about two notes a
-  playthrough and no note-offs at all.
+- The game asks for up to 529 bytes in its busiest second against a 500 byte/s
+  wire, so under density the transmit queue drops note-ons -- never note-offs,
+  which is what stops a drop becoming a drone. `tools/queue_model.py` is that
+  measurement, and it is where `MIDI_ON_RESERVE` comes from: ten is the
+  smallest reserve that never loses a note-off, twelve is what ships, and the
+  price is about five lost note-ons a playthrough. Re-run it after anything
+  that makes the driver emit more notes.
 
 ### Choosing the voices
 
