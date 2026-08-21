@@ -16,8 +16,9 @@ logic in ScummVM is only ~3,600 lines and the v1/v2 virtual machine another
 
 Fidelity to the NES original is the default; every place the port deliberately
 behaves differently is recorded in [NES-CHANGES.md](NES-CHANGES.md). The sound
-is as far as a desktop can take it, and the questions only a console can answer
-are listed in [SOUND-CHECKLIST.md](SOUND-CHECKLIST.md).
+went as far as a desktop could take it and then to a console;
+[SOUND-CHECKLIST.md](SOUND-CHECKLIST.md) is the record of what was asked there
+and what came back.
 
 Two things make the target unusually well suited to this game:
 
