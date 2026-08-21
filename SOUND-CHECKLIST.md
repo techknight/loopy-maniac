@@ -13,10 +13,9 @@ reverse engineering with acknowledged guesswork, its timbres are known to differ
 from hardware, and it runs the SH-1 about 7.5% slow, so it could not settle
 tempo either. Hence this list.
 
-**Every question on it has been heard on a real console**, across four sessions
-in August 2026, so this file is the record of what was asked and what came back
-rather than a list of things to do. One thing has been found since it closed and
-is not yet heard: **the effect gate**, at the bottom.
+**It is closed. Every question on it has been heard on a real console**, across
+five sessions in August 2026, and this file is the record of what was asked and
+what came back rather than a list of things to do.
 
 ## The verdicts
 
@@ -30,6 +29,7 @@ is not yet heard: **the effect gate**, at the bottom.
 | 5 | Balance | Fine as it stands: `LMSND_VOL_MELODY` 100, `LMSND_VOL_DRUMS` 60 |
 | 6 | A sticker print with music playing | Music stops as the viewfinder opens, silence through the print, music back afterwards -- after the desktop found the bug this step was going to |
 | 8 | The effect zones | Fine |
+| 9 | The effect gate -- doors, switches, a third of every effect the game fires, all silent until someone asked why | "opening doors sounds great now", and the grandfather clock "nice and subtle" |
 
 The voices those verdicts fixed are in `src/sound_programs.h`: **pulse 76,
 triangle 51, noise 39, effects 10**, with the measurements that chose each of
@@ -131,12 +131,14 @@ recording of the NES playing the same music. `./mmhost build/mmres.bin
 --playmusic <n> --midilog <file>` plays a single sound resource straight into
 the driver, which is how every effect's note range was catalogued.
 
-## Found after the list closed: the effect gate
+## 9. The effect gate
 
-**Not yet heard on a console.** It is what a `make` off the current tree
-produces.
+**Confirmed on the console, 2026-08-20**: doors sound right, and the grandfather
+clock -- which had been one of the few effects that did play -- reads as subtle
+rather than lost among the ones that had been missing.
 
-Doors were silent, and so was a good deal else. An effect hands the driver four
+This one was not on the list. It came from the question "why doesn't opening a
+door produce any sound effect?", and the answer was not "it never did". An effect hands the driver four
 raw APU registers, and register 0 of a pulse or noise channel means one of two
 things depending on **bit 4, constant volume**: with it set the low nibble is a
 literal volume, and zero there is silence; with it clear the same nibble is the
@@ -166,6 +168,7 @@ and the replay suite from 131,856 note events to 141,693.
 correctly as a decay period the whole time, which is what made the
 inconsistency findable from the code once the question was asked.
 
-**Listen for:** doors, drawers, switches and levers -- roughly a third of every
-effect the game fires. They should be short clicks and thumps, not silence, and
-not something that rings.
+Worth keeping for the pattern: nothing in the suite could have caught this.
+`check_midi.py` validates the notes that are sent, and a note never sent breaks
+no rule; the replays passed, the wire matched, the goldens held. What found it
+was somebody noticing that a door was quiet.
