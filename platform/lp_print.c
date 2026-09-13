@@ -10,6 +10,9 @@
 //
 // The sticker printer, through the boot BIOS.
 //
+// Adapted from LoopyDOOM's platform/loopy_print.c (ThroatyMumbo,
+// GPL-2.0-or-later, https://github.com/ThroatyMumbo/LoopyDOOM). See NOTICE.md.
+//
 // Everything below is the sequence LoopyDOOM proved on hardware
 // (platform/loopy_print.c there, itself modelled on floopy-print): the BIOS
 // owns the head, the motor and the sensors; the cartridge's whole job is to

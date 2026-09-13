@@ -3,7 +3,7 @@
 // Taken from the loopy-homebrew-template by Kasami, used under the zlib
 // licence -- see LICENSE-loopy-template.txt and NOTICE.md.
 //
-// ALTERED from the original for loopy-sopwith: the VDP object is declared
+// ALTERED from the original: the VDP object is declared
 // volatile. See the note above its declaration at the end of this file.
 
 #pragma once

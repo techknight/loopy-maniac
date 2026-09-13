@@ -44,14 +44,17 @@ reverse-engineered the ROM layout these tables encode.
 
 ## Platform layer
 
-The Casio Loopy backend — boot code, linker script, DMA blitter, timer, MIDI
-transmitter, SRAM save format, ROM checksum fixer — is carried over from
-[loopy-sopwith](https://github.com/techknight/loopy-sopwith), and through it
-from [Kasami's loopy-homebrew-template](https://github.com/kasamikona/loopy-homebrew-template)
-(zlib licensed). [Loopy-Tools](https://github.com/kasamikona/Loopy-Tools)
+The Casio Loopy backend's boot code, linker script and hardware headers come
+from [Kasami's loopy-homebrew-template](https://github.com/kasamikona/loopy-homebrew-template),
+which is zlib licensed. Its notice is in `LICENSE-loopy-template.txt`, and
+altered files are marked as such. [Loopy-Tools](https://github.com/kasamikona/Loopy-Tools)
 documents the cartridge header, controller matrix and music track format.
-[LoopyDOOM](https://github.com/ThroatyMumbo/LoopyDOOM) was a second reference
-for the SH-1 toolchain configuration and the DMA present path.
+
+[LoopyDOOM](https://github.com/ThroatyMumbo/LoopyDOOM) by ThroatyMumbo is
+licensed under the GNU General Public License, version 2 or later. The
+sticker-printing sequence in `platform/lp_print.c` is adapted from its
+`platform/loopy_print.c`. LoopyDOOM was also a reference for the SH-1
+toolchain configuration and the DMA present path.
 
 ## Testing
 
