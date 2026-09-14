@@ -1193,7 +1193,9 @@ measurement rather than by ear:
   no bright hits available at all.
 
 `tools/audition_scan.py` records every preset from an audition sweep and
-measures its harmonic shape; `tools/compare_audio.py` renders a passage and
+measures its harmonic shape -- the sweep is loopy-soundlib's audition ROM
+(`tools/audition` there; it plays every preset in turn, and its drum-kit
+sweep on B), captured through `scripts/capture-audio.ps1`; `tools/compare_audio.py` renders a passage and
 compares its tonal balance against a recording of the NES playing the same
 music. Together they took the intro's spectral distance from **0.0945 to
 0.0130**, and its centre of energy from 217 Hz to 333 Hz against the original's

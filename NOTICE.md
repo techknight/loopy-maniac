@@ -1,8 +1,9 @@
-# Notices and attribution
+# Notices
 
-LoopyManiac is a native SCUMM v1 interpreter for the Casio Loopy that plays the
-NES version of *Maniac Mansion*. It is licensed under the GNU General Public
-License, version 2 or later — see `COPYING.md`.
+LoopyManiac is licensed under the GNU General Public License, version 2 or
+later. The full text is in `COPYING.md`.
+
+It is the author's own work, except for the third-party parts below.
 
 ## Game data
 
@@ -22,44 +23,62 @@ both excluded from version control.
 *Maniac Mansion* is © Lucasfilm Games / LucasArts. This project is unaffiliated
 with and unendorsed by any rights holder.
 
-## Derived work
+## ScummVM (GPL-2.0-or-later)
 
-The interpreter is derived from **ScummVM** and **ScummVM Tools**, both GPL, and
-that is why this project is GPL:
-
-- [ScummVM](https://github.com/scummvm/scummvm) — the NES-specific engine code
-  (`GdiNES` in `engines/scumm/gfx.cpp`, `NESCostumeRenderer` in `costume.cpp`,
-  `CharsetRendererNES` in `charset.cpp`, `ScummNESFile` in `file_nes.cpp`, the
-  NES palette tables in `palette.cpp`, the music driver in
-  `players/player_nes.cpp`) and the SCUMM v1/v2 virtual machine
-  (`script.cpp`, `script_v2.cpp`) are the reference this port was written
-  against.
-- [ScummVM Tools](https://github.com/scummvm/scummvm-tools) —
-  `engines/scumm/extract_mm_nes.cpp` is the source of the ROM offset tables and
-  the per-resource unpacking rules. `tools/nesrom_tables.py` is generated from
-  it by `tools/gen_tables.py`.
+The interpreter is derived from [ScummVM](https://github.com/scummvm/scummvm),
+and that is why this project is GPL. Its NES-specific engine code (`GdiNES` in
+`engines/scumm/gfx.cpp`, `NESCostumeRenderer` in `costume.cpp`,
+`CharsetRendererNES` in `charset.cpp`, `ScummNESFile` in `file_nes.cpp`, the
+NES palette tables in `palette.cpp`, the music driver in
+`players/player_nes.cpp`) and the SCUMM v1/v2 virtual machine (`script.cpp`,
+`script_v2.cpp`) are the reference this port was written against.
 
 ScummVM's NES support was originally contributed by **Quietust**, who also
-reverse-engineered the ROM layout these tables encode.
+reverse-engineered the ROM layout the tables below encode.
 
-## Platform layer
+## ScummVM Tools (GPL-2.0-or-later)
 
-The Casio Loopy backend's boot code, linker script and hardware headers come
-from [Kasami's loopy-homebrew-template](https://github.com/kasamikona/loopy-homebrew-template),
-which is zlib licensed. Its notice is in `LICENSE-loopy-template.txt`, and
-altered files are marked as such. [Loopy-Tools](https://github.com/kasamikona/Loopy-Tools)
-documents the cartridge header, controller matrix and music track format.
+[ScummVM Tools](https://github.com/scummvm/scummvm-tools)'
+`engines/scumm/extract_mm_nes.cpp` is the source of the ROM offset tables and
+the per-resource unpacking rules. `tools/nesrom_tables.py` is generated from it
+by `tools/gen_tables.py`.
 
-[LoopyDOOM](https://github.com/ThroatyMumbo/LoopyDOOM) by ThroatyMumbo is
-licensed under the GNU General Public License, version 2 or later. The
-sticker-printing sequence in `platform/lp_print.c` is adapted from its
-`platform/loopy_print.c`. LoopyDOOM was also a reference for the SH-1
-toolchain configuration and the DMA present path.
+## Kasami's loopy-homebrew-template (zlib)
 
-## Testing
+[loopy-homebrew-template](https://github.com/kasamikona/loopy-homebrew-template)
+supplies the cartridge program's base:
+- the SH-1 boot code in `boot/`;
+- the Loopy hardware and BIOS headers in `include/`;
+- the linker scripts and `platform/serial.c`;
+- the SCI1 register setup in `platform/lp_sound.c`.
 
-[LoopyMSE](https://github.com/PSI-Rockin/LoopyMSE) is the emulator used for
-development. It is not distributed here and requires console BIOS dumps that
-are not ours to supply. `emu/loopymse-mouse.patch` adds XN-110 mouse emulation,
-which stock LoopyMSE does not implement; it applies to upstream `b32ce2c`, and
-its header carries the apply-and-build steps.
+Altered files are marked as such. The zlib notice is in
+`LICENSE-loopy-template.txt`. Kasami's
+[Loopy-Tools](https://github.com/kasamikona/Loopy-Tools) documents the
+cartridge header, controller matrix and music track format.
+
+## LoopyDOOM (GPL-2.0-or-later)
+
+The sticker printing sequence in `platform/lp_print.c` is adapted from
+[LoopyDOOM](https://github.com/ThroatyMumbo/LoopyDOOM)'s
+`platform/loopy_print.c` by ThroatyMumbo.
+
+## References
+
+LoopyDOOM was also used as a reference for the SH-1 toolchain configuration
+and the DMA present path.
+
+[LoopyMSE](https://github.com/PSI-Rockin/LoopyMSE) (GPL-3) is the emulator
+used for development, and was used only as a reference for how the hardware
+behaves; no code was copied from it. It is not distributed here and
+requires console BIOS dumps that are not ours to supply. Development runs on a
+fork that adds XN-110 mouse emulation and the `--autodrive` flag; the fork is
+not part of this repository, and the README's "Playing it in the emulator"
+section says what it provides.
+
+The author's own loopy-soundlib was used as a reference for the synth's
+behaviour: its hardware notes and the preset table read out of the sound ROM
+are what `platform/lp_sound.c`'s note-off, `tools/extract_nes.py`'s octave
+folding and `src/sound_programs.h`'s zone steering cite, and its audition ROM
+made the recordings `tools/audition_scan.py` measures. No code from it is
+included.

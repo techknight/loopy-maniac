@@ -25,7 +25,8 @@
 //     stuck note is far worse than a missing one
 //
 // The SCI1 setup and the tick-paced transmitter are carried over from
-// loopy-sopwith, which validated them on real hardware.
+// loopy-sopwith, which validated them on real hardware. The register setup
+// itself follows Kasami's loopy-homebrew-template (zlib; see NOTICE.md).
 //
 
 #include "loopy.h"
