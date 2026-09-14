@@ -68,7 +68,7 @@ The sticker printing sequence in `platform/lp_print.c` is adapted from
 LoopyDOOM was also used as a reference for the SH-1 toolchain configuration
 and the DMA present path.
 
-[LoopyMSE](https://github.com/PSI-Rockin/LoopyMSE) (GPL-3) is the emulator
+[LoopyMSE](https://github.com/LoopyMSE/LoopyMSE) (GPL-3) is the emulator
 used for development, and was used only as a reference for how the hardware
 behaves; no code was copied from it. It is not distributed here and
 requires console BIOS dumps that are not ours to supply. Development runs on a
