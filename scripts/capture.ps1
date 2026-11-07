@@ -7,6 +7,9 @@ param(
     # LoopyMSE 0.5.3.
     [string]$EmuDir = "G:\LoopyManiac\LoopyMSE-mouse",
     [int]$WaitSeconds = 8,
+    # Settling time after launch, before -WaitSeconds. 0 starts shooting as
+    # soon as the window exists, for what shows right after power-on.
+    [int]$StartupSeconds = 3,
     [string]$Out = "shot.png",
     [string]$Keys = "",
     # Take a burst of frames instead of one, so motion is visible. Files are
@@ -80,8 +83,10 @@ if ($Attach) {
         -RedirectStandardOutput cap_out.txt -RedirectStandardError cap_err.txt `
         -PassThru -NoNewWindow
 
-    Start-Sleep -Seconds 3
-    try { $p.WaitForInputIdle(3000) | Out-Null } catch {}
+    Start-Sleep -Seconds $StartupSeconds
+    if ($StartupSeconds -gt 0) {
+        try { $p.WaitForInputIdle(3000) | Out-Null } catch {}
+    }
 
     # Give the ROM time to boot and draw.
     Start-Sleep -Seconds $WaitSeconds
@@ -93,37 +98,31 @@ if ($Attach) {
     }
 }
 
-$p.Refresh()
-$h = $p.MainWindowHandle
+# The window can take a moment to exist after launch.
+$h = [IntPtr]::Zero
+for ($try = 0; $try -lt 100 -and $h -eq [IntPtr]::Zero; $try++) {
+    $p.Refresh()
+    $h = $p.MainWindowHandle
+    if ($h -eq [IntPtr]::Zero) { Start-Sleep -Milliseconds 50 }
+}
 if ($h -eq [IntPtr]::Zero) {
     Write-Output "NO WINDOW HANDLE"
     $p.Kill(); exit 1
 }
 
-# Bring the emulator to the front and keep it there.
-#
-# CopyFromScreen reads real pixels, so anything overlapping the window ends up
-# in the shot -- and SetForegroundWindow alone is unreliable when the calling
-# process does not own the foreground. Belt and braces: restore, raise, pin
-# topmost, then verify we actually got it before capturing.
-$SWP_NOMOVE = 0x0002; $SWP_NOSIZE = 0x0001; $SWP_SHOWWINDOW = 0x0040
-$HWND_TOPMOST = [IntPtr](-1)
-$SW_RESTORE = 9
-
-[Win32Cap]::ShowWindow($h, $SW_RESTORE) | Out-Null
-[Win32Cap]::SetWindowPos($h, $HWND_TOPMOST, 0, 0, 0, 0,
-    ($SWP_NOMOVE -bor $SWP_NOSIZE -bor $SWP_SHOWWINDOW)) | Out-Null
-
-for ($try = 0; $try -lt 10; $try++) {
-    [Win32Cap]::BringWindowToTop($h) | Out-Null
+# The window is never raised, focused or pinned for a shot: PrintWindow has it
+# draw itself whatever is in front of it, and whoever is at the computer keeps
+# working. Keys are the one exception. keybd_event goes to whatever has focus,
+# so -Keys has to take it, and refuses to type if it cannot.
+if ($Keys -ne "" -and -not $Attach) {
+    Write-Output "-Keys takes keyboard focus for the emulator window while it types"
     [Win32Cap]::SetForegroundWindow($h) | Out-Null
     Start-Sleep -Milliseconds 250
-    if ([Win32Cap]::GetForegroundWindow() -eq $h) { break }
+    if ([Win32Cap]::GetForegroundWindow() -ne $h) {
+        Write-Output "emulator window did not get focus; not sending keys to another window"
+        $p.Kill(); exit 1
+    }
 }
-if ([Win32Cap]::GetForegroundWindow() -ne $h) {
-    Write-Output "WARNING: emulator window did not come to the foreground; the capture may show another window"
-}
-Start-Sleep -Milliseconds 700
 
 # Optionally drive the game before capturing.
 #
@@ -178,8 +177,8 @@ Write-Output "window ${w}x${ht} at $($r.Left),$($r.Top)"
 $base = [System.IO.Path]::GetFileNameWithoutExtension($Out)
 $ext = [System.IO.Path]::GetExtension($Out)
 
-# Count distinct colours in a coarse sample; a capture that grabbed an
-# occluding window or an empty buffer shows up as either wrong or near-uniform.
+# Count distinct colours in a coarse sample. The title bar is in every shot, so
+# even a black game frame shows more than two; fewer is an empty buffer.
 function Get-Variety($bitmap) {
     $seen = @{}
     for ($y = 0; $y -lt $bitmap.Height; $y += 8) {
@@ -190,9 +189,9 @@ function Get-Variety($bitmap) {
     return $seen.Count
 }
 
-# PW_RENDERFULLCONTENT: ask the window to render itself into our DC. Unlike
-# CopyFromScreen this ignores z-order, which matters because this environment
-# will not always grant foreground to a process it did not launch interactively.
+# PW_RENDERFULLCONTENT: ask the window to render itself into our DC, whatever is
+# in front of it. There is deliberately no fallback to a screen grab: that
+# photographs whatever is on top, and has put private windows into screenshots.
 $PW_RENDERFULLCONTENT = 2
 
 for ($s = 1; $s -le $Shots; $s++) {
@@ -204,9 +203,12 @@ for ($s = 1; $s -le $Shots; $s++) {
     $g.ReleaseHdc($hdc)
 
     # PrintWindow returns true but yields a blank surface for some
-    # hardware-accelerated renderers, so fall back on a flat result.
+    # hardware-accelerated renderers. Stop and say so.
     if (-not $printed -or (Get-Variety $bmp) -le 2) {
-        $g.CopyFromScreen($r.Left, $r.Top, 0, 0, $bmp.Size)
+        $g.Dispose(); $bmp.Dispose()
+        Write-Output "PrintWindow came back blank on shot $s; stopping rather than grabbing the screen"
+        if (-not ($KeepRunning -or $Attach)) { $p.Kill() }
+        exit 1
     }
 
     $name = if ($Shots -eq 1) { $Out } else { "${base}_${s}${ext}" }
