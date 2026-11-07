@@ -137,6 +137,15 @@ section. The pieces with no NES counterpart at all:
   seconds of music it previously skipped in a frame, and script 114 waits out
   its jingle before the select screen answers.
 
+## The Sticker Shock screen
+
+- **A screen before the game.** The port's own: before "Twenty years ago
+  today...", the screen fades in to the Sticker Shock event's mark, its name
+  and its address (loopystickershock.com), with the build's version at the
+  lower right, holds two seconds and fades out. The version is the newest
+  `vX.Y` tag in the repository's history (`tools/mm_version.py`), or v0.0
+  before the first. (`platform/lp_splash.c`; `make SPLASH=0` leaves it out.)
+
 ## Omissions, and things deliberately deferred
 
 - **The room-entry wipe is implemented and switched off.** On the NES every

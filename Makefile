@@ -161,6 +161,13 @@ CFLAGS   += $(MOUSEDEFS)
 LOGICDEFS ?=
 CFLAGS   += $(LOGICDEFS)
 
+# The Sticker Shock splash before the game, on by default; see
+# platform/lp_splash.c. Like the flags above, SPLASH=0 needs a `make clean`.
+SPLASH ?= 1
+ifeq ($(SPLASH),0)
+CFLAGS += -DLP_NO_SPLASH
+endif
+
 # The NES room-entry screen wipe, off by default. See MM_ROOM_REVEAL_STEP in
 # src/gfx.h: it is transcribed from the original's redraw loop, stall included,
 # so enabling it stops the interpreter for a quarter-second on every room
@@ -263,6 +270,19 @@ $(MMRES): tools/extract_nes.py tools/nesrom_tables.py tools/nes_palette.py \
 	@mkdir -p $(BUILD)
 	$(EXTRACT) "$(NESROM)" --archive $@ --art-dir art --script-dir gamescripts
 
+# The version the splash shows: the newest v* tag in the git history. The tool
+# rewrites the header only when the text changes, so running it on every build
+# recompiles the splash alone, and only after a new tag.
+VERSION_H := $(BUILD)/mm_version.h
+
+.PHONY: version
+version:
+	@mkdir -p $(BUILD)
+	@$(PYTHON) tools/mm_version.py $(VERSION_H)
+
+$(OBJDIR)/platform/lp_splash.o: CFLAGS += -I$(BUILD)
+$(OBJDIR)/platform/lp_splash.o: | version
+
 $(ELF): $(OBJS)
 	$(CC) $(LDFLAGS) $^ $(LIBS) -o $@
 
@@ -318,6 +338,9 @@ $(PROBEROM): $(PROBEELF)
 
 $(PROBESWP): $(PROBEROM)
 	dd if=$< of=$@ conv=swab status=none
+
+$(PROBEOBJ)/platform/lp_splash.o: CFLAGS += -I$(BUILD)
+$(PROBEOBJ)/platform/lp_splash.o: | version
 
 $(PROBEOBJ)/%.o: %.s
 	@mkdir -p $(dir $@)

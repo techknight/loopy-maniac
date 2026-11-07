@@ -24,6 +24,7 @@
 #include "lp_profile.h"
 #include "lp_res.h"
 #include "lp_sound.h"
+#include "lp_splash.h"
 #include "lp_video.h"
 #include "gfx.h"
 #include "loopycam.h"
@@ -501,6 +502,13 @@ int main(void)
 	// the interpreter rate, scripted delays, the fps report -- rides on
 	// this.
 	LP_ClockCalibrate();
+
+	// The Sticker Shock splash, before anything of the game's and before
+	// input starts sampling, so a press during it cannot reach the game.
+	// `make SPLASH=0` leaves it out.
+#ifndef LP_NO_SPLASH
+	LP_Splash();
+#endif
 
 	LP_TRACE(BOOT_INPUT);
 	LP_InputInit();

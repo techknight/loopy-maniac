@@ -126,6 +126,18 @@ void LP_SetNESPalette(const uint8_t *bg16, const uint8_t *spr16)
 	}
 }
 
+void LP_StagePalette(int slot, uint16_t rgb555)
+{
+	pal_shadow[slot] = rgb555;
+	pal_dirty = 1;
+}
+
+void LP_StageBackdrop(uint16_t rgb555)
+{
+	backdrop_shadow = rgb555;
+	pal_dirty = 1;
+}
+
 // The printer's palette: every slot a framebuffer byte can hold, resolved to
 // RGB555 the way the screen resolves it. pal_shadow covers only the staged
 // 32 screen slots and the absolute mirror lives only in VDP registers, so

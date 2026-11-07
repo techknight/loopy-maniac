@@ -63,6 +63,16 @@ The sticker printing sequence in `platform/lp_print.c` is adapted from
 [LoopyDOOM](https://github.com/ThroatyMumbo/LoopyDOOM)'s
 `platform/loopy_print.c` by ThroatyMumbo.
 
+## Sticker Shock splash (mark: the author's own; fonts: CC0 1.0)
+
+The splash before the game (`platform/lp_splash.c`, `platform/lp_splash_art.h`)
+uses:
+- the mark of the author's Sticker Shock event
+  ([loopystickershock.com](https://loopystickershock.com));
+- [Home Video](https://ggbot.itch.io/home-video-font) and
+  [Public Pixel](https://ggbot.itch.io/public-pixel-font) by GGBotNet, CC0 1.0,
+  pre-rendered from loopy-photo-cart's tables by `tools/lp_splash_gen.py`.
+
 ## References
 
 LoopyDOOM was also used as a reference for the SH-1 toolchain configuration
