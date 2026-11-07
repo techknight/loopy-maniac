@@ -1540,9 +1540,10 @@ suspect turned out to be innocent:
   (2026-08-17). The same check can be re-instrumented in the fork if the
   question ever reopens.
 
-**Worth verifying on hardware first, after the M7 completion pass** -- three
-of that pass's changes alter what the cartridge does, not just what the
-tests prove, and none of them has been on a real Loopy yet:
+**Worth verifying on hardware, after the M7 completion pass** -- the first
+two entries change what the cartridge does, not just what the tests prove,
+and have no recorded console sign-off yet. The others are settled or are
+standing advice, and stay for what they record:
 
 - **Object images now render.** The renderer presents the composed
   nametable, the room load sweeps intrinsic-state objects into the draw
@@ -1584,8 +1585,8 @@ tests prove, and none of them has been on a real Loopy yet:
   inputs (the pad image is noise while a mouse is on the port, and the
   old presence debounce kept latching it -- all input is now blanked
   until the presence bit has been stable for the full window). Both
-  fixes await a re-test on hardware. The probe session, for re-running
-  on a future mouse question:
+  fixes held on hardware in the next two play-tests. The probe session,
+  for re-running on a future mouse question:
 
   1. `make mouseprobe`, flash `mouseprobe.bin` under its own filename (so
      the cart keeps a separate save), plug in the mouse.

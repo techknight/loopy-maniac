@@ -545,7 +545,7 @@ by deciding one. Geluf's FAQ in `nes/walkthrough-faq.txt` gives a walkthrough
 per kid, each reaching one of the game's endings, and the two here are the
 Meteor Police (Bernard) and the meteor fired into space in the boot of a car
 (Michael). Wendy's ending -- the meteor becomes a published author -- and
-Syd/Razor's route to the car are not yet driven; see the note at the bottom.
+Syd/Razor's route to the car came later, as `win-wendy.txt` and `win-syd.txt`.
 
 Four things came out of doing it this way, and they are the reason to keep
 doing it:

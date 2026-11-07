@@ -41,9 +41,9 @@ struct mm_state mm;
 // Scripts below this number are global; at or above it they are local to the
 // current room and located through mm.local_script_offset.
 //
-// TODO: verify against the trace diff. ScummVM derives this from the index
-// file rather than hardcoding it, and being wrong here would show up
-// immediately as a divergence on the first local-script call.
+// ScummVM hardcodes the same 200 for this engine, in the
+// ScummEngine_v4::readMAXS that ScummEngine_v2 inherits. Being wrong here
+// would show up immediately as a divergence on the first local-script call.
 #define MM_NUM_GLOBAL_SCRIPTS 200
 
 #define MM_NO_SCRIPT 0xFF
