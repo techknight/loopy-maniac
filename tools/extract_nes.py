@@ -421,27 +421,6 @@ SCRIPT_PATCHES = {
         0x2C,
         "Meteor Police camera wait, unreachable on a 256px view",
     )],
-    # The end credits are a flat print/delay chain with no room to grow, so
-    # the port credit is inserted by trampoline: David Warhol's print -- the
-    # credit right after David Stifel's -- becomes "start script 198 and
-    # wait for it", and script 198 (gamescripts/198.txt) shows the new
-    # credit and then Warhol's, relocated verbatim. The o2_dummy padding
-    # fills the vacated bytes; every delay around the splice is the ROM's
-    # own, so the roll keeps its cadence.
-    63: [(
-        # 14 FF: print 255, " hardware and technical  {1} support by
-        # David Warhol", NUL -- 47 bytes.
-        bytes.fromhex(
-            "14ff2068617264776172e5616ee4746563686e696361ec2081"
-            "737570706f72f462f944617669e4576172686f6c00"),
-        0,
-        bytes([0x42, 0xC6,               # startScript 198
-               0x80,                     # breakHere            <- loop
-               0x68, 0x01, 0xC6,         # isScriptRunning VAR[1] = 198
-               0x28, 0x01, 0xF8, 0xFF])  # equalZero VAR[1] -> loop
-        + bytes([0xEE]) * 36,            # o2_dummy padding
-        "the port credit, spliced in after the NES version's",
-    )],
 }
 
 
