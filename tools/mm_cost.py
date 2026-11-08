@@ -10,13 +10,14 @@
 """mm_cost.py: what composing a frame costs on the console, by where the
 draw code lives.
 
-LoopyMSE charges nothing for a data access, so it cannot say whether the
-MM_HOT routines (src/mm.h, section .ramtext) are faster in work RAM than in
-the cartridge. LoopyAttorney's tools/lp_cost.py can: it interprets SH-1 code
-out of an ELF and charges every fetch and access what a console was measured
-to charge, tracking work RAM's open row. This runs mm_draw_screen in it from
-RAM dumps of real frames (platform/lp_main.c, LP_COST_DUMP), once per
-placement of the code, in two passes:
+LoopyMSE charges nothing for a data access, so it cannot say whether code is
+faster in work RAM (MM_HOT, src/mm.h), on-chip (MM_ONCHIP) or left in the
+cartridge. LoopyAttorney's tools/lp_cost.py can: it interprets SH-1 code out
+of an ELF and charges every fetch and access what a console was measured to
+charge, tracking work RAM's open row. This runs mm_draw_screen in it from
+RAM dumps of real frames (platform/lp_main.c, LP_COST_DUMP): as built, and
+with each routine in PLACED moved somewhere else (back to the cartridge, or
+out of it), in two passes:
 
     as dumped       the frame as the game drew it; nearly always the room
                     comes from its cache and no strip is drawn
@@ -30,18 +31,32 @@ Code "moved to work RAM" is charged as sitting in .ramtext's rows.
     tools/mm_cost.py LoopyManiac.elf serial-log [--lp-cost DIR]
 
 The log is LoopyMSE's --verbose output (or just its "[Serial] port0 tx"
-lines). The ELF must be the build that made the dump.
+lines). The ELF must be the build that made the dump. To make one:
+
+    make clean
+    make AUTOPILOT=test/inputs/win-jeff.txt \\
+         LOGICDEFS='-DLP_COST_DUMP=600 -DLP_COST_EVERY=600 -DLP_COST_DUMPS=12'
+
+run it through scripts/capture.ps1 for about eleven minutes (the verbose
+log slows LoopyMSE down a great deal), keep the log's serial lines, and
+`make clean` before building the cartridge again. About four minutes here.
+
+Measured 2026-11-07 over 12 frames: the placement before b4069da averaged
+27.5 ms a frame and 64.7 with the room redrawn; after it, 19.1 and 45.5.
 """
 
 import argparse
 import os
 import sys
 
-HOT = ('mm_draw_room', 'mm_draw_actor', 'mm_gfx_draw_strip',
-       'mm_gfx_draw_strip_mask')
+# The routines whose placement is in question: MM_HOT and MM_ONCHIP
+# (src/mm.h), and libgcc's variable shift.
+PLACED = ('mm_draw_room', 'mm_draw_actor', 'mm_gfx_draw_strip',
+          'mm_gfx_draw_strip_mask', 'mm_draw_verbs', 'mm_draw_char',
+          '__ashrsi3')
 
-# On-chip RAM is 1008 bytes and LP_CopyRam takes 112, so a placement there
-# must stay under 896.
+# On-chip RAM is 1008 bytes and LP_CopyRam takes 112, so a trial placement
+# there, in a build with nothing else on-chip, must stay under 896.
 ONCHIP_ROOM = 896
 
 
@@ -90,11 +105,11 @@ def make_cpu_class(lp):
         def access_cost(self, kind, a, size, write):
             # The routine's own literal pool moves with it.
             units = 2 if size == 4 else 1
-            if kind == 'dram' and self.inside(self.as_rom, a):
+            if kind in ('dram', 'onchip') and self.inside(self.as_rom, a):
                 return units * lp.COST['rom']
             if kind in ('dram', 'rom') and self.inside(self.as_onchip, a):
                 return lp.COST['onchip']
-            if kind == 'rom' and self.inside(self.as_work, a):
+            if kind in ('rom', 'onchip') and self.inside(self.as_work, a):
                 hit = self.row == self.WORK_ROW
                 self.row = self.WORK_ROW
                 return (lp.COST['dram_hit'] if hit else lp.COST['dram_miss']) \
@@ -148,29 +163,32 @@ def main():
     def size(names):
         return sum(span(n)[1] - span(n)[0] for n in names)
 
-    for name in HOT:
-        a, _ = elf.sym(name)
-        if (a >> 24) & 0xF != 0x9:
-            raise SystemExit(f'{name} is at {a:08X}, not in work RAM: '
-                             'is this an MM_HOT build?')
+    def home(name):
+        a = elf.sym(name)[0]
+        return {0xE: 'rom', 0x9: 'work', 0xF: 'on-chip'}.get((a >> 24) & 0xF, '?')
 
-    # (label, to ROM, to on-chip, to work RAM)
+    print('as built: ' + ', '.join(f'{n} {home(n)}' for n in PLACED))
+
+    # (label, to ROM, to on-chip, to work RAM). Each moves code from where
+    # this build put it; a move to where it already is changes nothing.
     placements = [('as built', [], [], [])]
-    placements.append(('MM_HOT all in ROM', HOT, [], []))
-    for n in HOT:
-        placements.append((f'{n} in ROM', [n], [], []))
-    for names in (('mm_gfx_draw_strip', 'mm_gfx_draw_strip_mask'),
-                  ('mm_draw_actor',), ('__ashrsi3',), ('mm_draw_char',),
-                  ('__ashrsi3', 'mm_draw_char')):
-        if size(names) <= ONCHIP_ROOM:
-            placements.append((' + '.join(names) + ' on-chip', [], list(names), []))
-    placements.append(('mm_draw_verbs + mm_draw_char in work RAM', [], [],
-                       ['mm_draw_verbs', 'mm_draw_char']))
-    placements.append(('__ashrsi3 in work RAM', [], [], ['__ashrsi3']))
-    best_onchip = ['mm_gfx_draw_strip', 'mm_gfx_draw_strip_mask', '__ashrsi3']
-    if size(best_onchip) <= ONCHIP_ROOM:
-        placements.append(('strips + __ashrsi3 on-chip, verbs + char in work',
-                           [], best_onchip, ['mm_draw_verbs', 'mm_draw_char']))
+    placements.append(('all of them in ROM', PLACED, [], []))
+    for n in PLACED:
+        if home(n) != 'rom':
+            placements.append((f'{n} in ROM', [n], [], []))
+    for n in PLACED:
+        if home(n) == 'rom':
+            placements.append((f'{n} in work RAM', [], [], [n]))
+    if all(home(n) != 'on-chip' for n in PLACED):
+        for names in (('mm_gfx_draw_strip', 'mm_gfx_draw_strip_mask'),
+                      ('mm_draw_actor',), ('__ashrsi3',), ('mm_draw_char',)):
+            if size(names) <= ONCHIP_ROOM:
+                placements.append((' + '.join(names) + ' on-chip', [],
+                                   list(names), []))
+        best_onchip = ['mm_gfx_draw_strip', 'mm_gfx_draw_strip_mask', '__ashrsi3']
+        if size(best_onchip) <= ONCHIP_ROOM:
+            placements.append(('strips + __ashrsi3 on-chip, verbs + char in work',
+                               [], best_onchip, ['mm_draw_verbs', 'mm_draw_char']))
 
     fb = elf.sym('framebuffer')[0]
     draw = elf.sym('mm_draw_screen')[0]
