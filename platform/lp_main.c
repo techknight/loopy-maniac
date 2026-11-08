@@ -65,6 +65,60 @@ extern const int mm_autopilot_num_steps;
 extern const char mm_autopilot_name[];
 #endif
 
+#ifdef LP_COST_DUMP
+//
+// make LOGICDEFS='-DLP_COST_DUMP=<step> -DLP_COST_EVERY=<steps> -DLP_COST_DUMPS=<n>':
+// just before the screen is composed, on the first rendered frame at or past
+// interpreter step <step> and every <steps> after it, n times in all, work
+// RAM up to the end of .bss and the CPU's on-chip RAM go out over the serial
+// port as they are. tools/mm_cost.py reads them out of a LoopyMSE --verbose
+// log and runs mm_draw_screen from each one in LoopyAttorney's model of the
+// console (tools/lp_cost.py there), which charges what LoopyMSE does not:
+// every fetch and data access by where it is. The format is that tool's:
+// "COSTDUMP <hex address> <bytes>" and the bytes, then "COSTEND". The game
+// stands still while it sends; the clock forfeits the lost time, and the
+// autopilot runs in step-space, so a route is unaffected.
+//
+#include "serial.h"
+
+#ifndef LP_COST_EVERY
+#define LP_COST_EVERY 1000
+#endif
+#ifndef LP_COST_DUMPS
+#define LP_COST_DUMPS 1
+#endif
+
+extern uint8_t __bss_link_end[] __asm("__bss_link_end");
+
+static void CostBlock(const volatile uint8_t *p, unsigned n)
+{
+	char line[40];
+
+	snprintf(line, sizeof line, "COSTDUMP %lx %u\n", (unsigned long) p, n);
+	LP_DebugPrint(line);
+	while (n--)
+		serial_write((char) *p++);
+}
+
+static void CostDumpMaybe(unsigned long steps)
+{
+	static unsigned sent;
+	static unsigned long next = LP_COST_DUMP;
+
+	if (sent >= LP_COST_DUMPS || steps < next)
+		return;
+	// 500 kbaud, the SCI's fastest at 16 MHz: half a megabyte at the
+	// boot rate would stand the game still for minutes.
+	serial_begin_tx(500000);
+	CostBlock((const volatile uint8_t *) 0x09000000u,
+	          (unsigned) ((uintptr_t) __bss_link_end - 0x09000000u));
+	CostBlock((const volatile uint8_t *) 0x0F000000u, 1u << 10);
+	LP_DebugPrint("COSTEND\n");
+	sent++;
+	next = steps + LP_COST_EVERY;
+}
+#endif
+
 // Boot checkpoints, readable even if the console hangs before serial is up.
 #define BOOT_ENTER   1
 #define BOOT_CLOCK   2
@@ -700,6 +754,9 @@ int main(void)
 			LP_SetNESPalette(mm_gfx_background_palette(),
 			                 mm_sprite_palette());
 
+#ifdef LP_COST_DUMP
+			CostDumpMaybe(logic_steps);
+#endif
 			LP_PROF_ENTER(LP_PHASE_DRAW);
 			mm_draw_screen(LP_Framebuffer(), MM_SCREEN_W);
 
