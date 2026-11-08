@@ -9,6 +9,8 @@ MEMORY {
     /* Cartridge side */
     ROM (rwx) : ORIGIN = 0x0E000000, LENGTH = 4M
     SRAM (rwx) : ORIGIN = 0x02000000, LENGTH = SRAMSIZE
+    /* The SH7021's 1 KB of on-chip RAM; the BIOS keeps the last 16 bytes */
+    ONCHIP (rwx) : ORIGIN = 0x0F000000, LENGTH = 0x3F0
 }
 
 SECTIONS {
@@ -116,8 +118,26 @@ SECTIONS {
   __bss_link_start = ADDR(.bss);
   __bss_link_end = ADDR(.bss) + SIZEOF(.bss);
   
-  /* Go back and pad ROM now that we know where .data ends. */
-  . = LOADADDR(.data) + SIZEOF(.data);
+  /*
+  Code fetched from the CPU's on-chip RAM leaves the bus to its data, and
+  work RAM's open row with it: a loop that reads one row of work RAM and
+  writes another runs there without paying a row change on every fetch
+  (platform/lp_onchip.s). Copied up at boot like .data; its load address
+  follows .data's in the cartridge.
+  */
+  .onchip : SUBALIGN(4) {
+    KEEP(*(.onchip))
+    *(.onchip.*)
+
+    . = ALIGN(4);
+  } >ONCHIP AT> ROM
+
+  __onchip_link_start = ADDR(.onchip);
+  __onchip_link_end = ADDR(.onchip) + SIZEOF(.onchip);
+  __onchip_load_start = LOADADDR(.onchip);
+
+  /* Go back and pad ROM now that we know where .onchip ends. */
+  . = LOADADDR(.onchip) + SIZEOF(.onchip);
   .rompad : {
     /* Always at least one byte of padding, LD won't output empty section */
     BYTE(0xFF);

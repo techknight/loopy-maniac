@@ -1689,6 +1689,22 @@ Things that cost time here, recorded so they cost you less:
   stores with two 32-bit stores, and moving four functions into `.ramtext`,
   took it to the 60 fps vsync ceiling -- and the dirty-rectangle machinery the
   plan called for turned out not to be needed at all.
+- **Work RAM pays for every row change, and the emulator charges nothing for
+  it.** LoopyAttorney measured the console (BENCH=mem, 2026-10-26): code in
+  work RAM that touches work RAM runs at 6.65 cycles an instruction, against
+  5.18 from the cartridge and 1.90 from the CPU's on-chip RAM. Two of its
+  findings are used here. The cached room and z-plane are restored every
+  frame by `LP_CopyRam` (`platform/lp_onchip.s`), which runs on-chip and
+  moves twelve halfwords per row change: about 5.6 ms against 16.0 ms through
+  `memcpy`, by its `tools/lp_cost.py`. And bitmap VRAM's fast memory mode
+  (`0x0C05E000` bit 0, set in `LP_VideoScan` after every `bios_vdpMode`) takes
+  the DMA blit from about 8.8 ms to about 6.9. Neither was measured on this
+  game on a console yet; together they should take about 12 ms off the ~53 ms
+  frame. The interpreter is capped at 15 steps a second, which rendering
+  already beat, so this is headroom on busy screens, not faster play.
+  `MM_HOT` (`.ramtext`) puts the drawing loops in work RAM, which by the
+  same numbers may be slower than leaving them in the cartridge; that has
+  not been costed.
 - **The BIOS accepts both controller scan bits at once, but the mouse does
   not work in that mode.** `bios_vdpMode(CONTROL_MODE_GAMEPAD |
   CONTROL_MODE_MOUSE, VIDEO_HEIGHT_240P)` yields `MODE: 001A` and the

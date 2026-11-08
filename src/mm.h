@@ -393,6 +393,21 @@ extern struct mm_state mm;
 #define MM_HOT
 #endif
 
+//
+// A large copy from work RAM to work RAM, for the room restore that runs
+// every frame. On the console it goes through LP_CopyRam
+// (platform/lp_onchip.s), which runs from the CPU's on-chip RAM and moves
+// twelve halfwords per row change; memcpy from the cartridge pays a row
+// change on nearly every access. n and both addresses must be even and the
+// two must not overlap. Plain memcpy on the host.
+//
+#ifdef CASIO_LOOPY
+void LP_CopyRam(uint8_t *d, const uint8_t *s, unsigned n);
+#define MM_COPY_RAM(d, s, n) LP_CopyRam((d), (s), (n))
+#else
+#define MM_COPY_RAM(d, s, n) memcpy((d), (s), (n))
+#endif
+
 #define MM_LE16(p) ((uint16_t) ((p)[0] | ((p)[1] << 8)))
 #define MM_LE32(p) ((uint32_t) ((p)[0] | ((p)[1] << 8) | \
                                 ((uint32_t) (p)[2] << 16) | \

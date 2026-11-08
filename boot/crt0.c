@@ -10,6 +10,10 @@ extern uint32_t __data_link_start __asm("__data_link_start");
 extern uint32_t __data_link_end __asm("__data_link_end");
 extern uint32_t __data_load_start __asm("__data_load_start");
 
+extern uint32_t __onchip_link_start __asm("__onchip_link_start");
+extern uint32_t __onchip_link_end __asm("__onchip_link_end");
+extern uint32_t __onchip_load_start __asm("__onchip_load_start");
+
 typedef void(init_t)(void);
 
 void crt_init(void)
@@ -27,6 +31,13 @@ void crt_init(void)
 	start = &__data_link_start;
 	end = &__data_link_end;
 	load = &__data_load_start;
+	while (start < end) {
+		*start++ = *load++;
+	};
+
+	start = &__onchip_link_start;
+	end = &__onchip_link_end;
+	load = &__onchip_load_start;
 	while (start < end) {
 		*start++ = *load++;
 	};

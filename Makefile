@@ -77,7 +77,7 @@ MMRES = $(BUILD)/mmres.bin
 
 LDSCRIPT = ./tools/loopy.ld
 
-SRCS_S = $(wildcard boot/*.s) tools/mmres.S
+SRCS_S = $(wildcard boot/*.s) $(wildcard platform/*.s) tools/mmres.S
 SRCS_C = $(wildcard boot/*.c) $(wildcard platform/*.c) \
          $(wildcard src/*.c) $(wildcard src/vm/*.c)
 
@@ -316,7 +316,7 @@ PROBESWP = ./mouseprobe-byteswapped.bin
 PROBEELF = ./mouseprobe.elf
 PROBEOBJ = ./obj-probe
 
-PROBE_SRCS_S = $(wildcard boot/*.s)
+PROBE_SRCS_S = $(wildcard boot/*.s) $(wildcard platform/*.s)
 PROBE_SRCS_C = $(wildcard boot/*.c) \
                $(filter-out platform/lp_main.c platform/lp_res_cart.c,\
                             $(wildcard platform/*.c))

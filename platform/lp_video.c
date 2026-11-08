@@ -39,7 +39,8 @@
 #define VRAM_PAGE_STRIDE 0x10000
 #define PAGE_SCROLLY(p)  ((p) ? 256 : 0)
 
-static uint8_t framebuffer[MM_SCREEN_W * MM_SCREEN_H];
+// Aligned for MM_COPY_RAM (src/mm.h), which restores the room into it.
+static uint8_t framebuffer[MM_SCREEN_W * MM_SCREEN_H] __attribute__((aligned(4)));
 static int back_page;
 static uint32_t frame_count;
 

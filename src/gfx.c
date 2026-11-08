@@ -275,7 +275,7 @@ int mm_camera_x(void)
 // foreground. What survives is "an opaque pixel of a tile that occludes",
 // which is precisely what an actor has to test before writing.
 //
-static uint8_t zmask[MM_ROOM_H * MM_NUM_STRIPS];
+static uint8_t zmask[MM_ROOM_H * MM_NUM_STRIPS] __attribute__((aligned(4)));
 
 const uint8_t *mm_zmask(void)
 {
@@ -402,8 +402,9 @@ static void apply_darkness(uint8_t *framebuffer, int pitch)
 // the state a cache must never capture.
 //
 #ifndef MM_ROOM_WIPE
-static uint8_t room_cache[MM_ROOM_H * MM_SCREEN_W];
-static uint8_t zmask_cache[MM_ROOM_H * MM_NUM_STRIPS];
+// Aligned for MM_COPY_RAM, which moves halfwords.
+static uint8_t room_cache[MM_ROOM_H * MM_SCREEN_W] __attribute__((aligned(4)));
+static uint8_t zmask_cache[MM_ROOM_H * MM_NUM_STRIPS] __attribute__((aligned(4)));
 static int16_t room_cache_strip = -1;
 static uint8_t room_cache_gen;
 #endif
@@ -433,8 +434,8 @@ MM_HOT void mm_draw_room(uint8_t *framebuffer, int pitch)
 	if (first_strip == room_cache_strip &&
 	    mm.room_image_gen == room_cache_gen) {
 		if (pitch == MM_SCREEN_W) {
-			memcpy(framebuffer + MM_ROOM_TOP * pitch, room_cache,
-			       sizeof room_cache);
+			MM_COPY_RAM(framebuffer + MM_ROOM_TOP * pitch,
+			            room_cache, sizeof room_cache);
 		} else {
 			int y;
 
@@ -443,7 +444,7 @@ MM_HOT void mm_draw_room(uint8_t *framebuffer, int pitch)
 				       room_cache + y * MM_SCREEN_W,
 				       MM_SCREEN_W);
 		}
-		memcpy(zmask, zmask_cache, sizeof zmask);
+		MM_COPY_RAM(zmask, zmask_cache, sizeof zmask);
 
 		if (!mm_is_light_on())
 			apply_darkness(framebuffer, pitch);
@@ -484,8 +485,8 @@ MM_HOT void mm_draw_room(uint8_t *framebuffer, int pitch)
 #ifndef MM_ROOM_WIPE
 	// Keep what was just composed, before darkness touches it.
 	if (pitch == MM_SCREEN_W) {
-		memcpy(room_cache, framebuffer + MM_ROOM_TOP * pitch,
-		       sizeof room_cache);
+		MM_COPY_RAM(room_cache, framebuffer + MM_ROOM_TOP * pitch,
+		            sizeof room_cache);
 	} else {
 		int y;
 
@@ -494,7 +495,7 @@ MM_HOT void mm_draw_room(uint8_t *framebuffer, int pitch)
 			       framebuffer + (MM_ROOM_TOP + y) * pitch,
 			       MM_SCREEN_W);
 	}
-	memcpy(zmask_cache, zmask, sizeof zmask);
+	MM_COPY_RAM(zmask_cache, zmask, sizeof zmask);
 	room_cache_strip = (int16_t) first_strip;
 	room_cache_gen = mm.room_image_gen;
 #endif
