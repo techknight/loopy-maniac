@@ -128,6 +128,17 @@ section. The pieces with no NES counterpart at all:
   endings, and the set pieces. Ordinary rooms are quieter than the NES, which
   is the point.
 
+- **The crickets are gone.** Outdoors at night the NES chirps: script 57
+  plays sound 38 every two or three seconds for as long as a kid is in the
+  front yard (room 1) or on the path (room 44), and the intro plays sound 56,
+  the same six chirps byte for byte, under "Twenty years ago today...". Each
+  chirp is two pulse tones near 3.2 kHz, three frames apart, and none of the
+  synthesiser's voices plays them softly enough to keep.
+
+  The driver refuses the two sounds (`sound_left_out` in `src/sound.c`). The
+  scripts are left alone: they still run and still record the sound number,
+  so nothing the game can see changes and no replay moved.
+
 - **`o5_isSoundRunning` answers truthfully.** It used to be hardcoded to 0
   because answering honestly moves VM state and therefore every golden. It now
   reports whether the resource is loaded in a slot, exactly as

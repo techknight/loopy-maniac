@@ -61,7 +61,7 @@ anything, so a later failure means what you did rather than what you inherited:
 make -f Makefile.host && ./scripts/check-gfx.sh   # 54/54 rooms identical
 ./mmhost build/mmres.bin --frames 9000 --sram build/sram.bin --savetest
 ./scripts/replay.sh                              # 32 replays, 768 checkpoints
-./scripts/check-midi.sh                          # 165,839 note events, all paired
+./scripts/check-midi.sh                          # 139,740 note events, all paired
 ./scripts/regress.sh 40000                        # ~6 min: ScummVM runs live
 ```
 
@@ -1142,19 +1142,19 @@ generator's short-mode bit, is deliberately left alone: at the periods this game
 uses it is not brighter but *tonal* at the same brightness, and the kit slots
 have never been measured for that.
 
-Three things sound wrong to somebody who does not know the original, and are
+Two things sound wrong to somebody who does not know the original, and are
 faithful:
 
-- **The grandfather clock is silent while music is playing.** Sound 38 is a
-  "slot 4" sound, and both this driver and ScummVM's return early from
-  `startSound` when the music slot is busy, so whether you hear it depends on
-  what else is going on -- absent for one kid, present for the next.
-- **Some ambience sustains on purpose.** The outdoor effect's triangle writes
-  set the linear counter's halt bit, which on the original means the note is
-  never taken away. It is meant to be a continuous two-tone warble, not blips.
+- **Some effects sustain on purpose.** Eight of them, the meltdown siren and
+  the record players among them, write the triangle with its linear counter's
+  halt bit set, which on the original means the note is never taken away.
+  They are meant to hold, not to blip.
 - **Ordinary rooms are quiet.** That is how Maniac Mansion has always sounded.
   The CD player that used to loop a character theme over everything is removed
   on purpose (see NES-CHANGES.md), and roughly 700,000 note events went with it.
+  So are the crickets outdoors, which were not a grandfather clock, whatever
+  earlier notes here said: sound 38 is script 57's chirp in the front yard and
+  on the path, and the intro's sound 56 is the same data.
 
 And two approximations that are known, measured and accepted:
 
@@ -1453,8 +1453,9 @@ one reproducible off-hardware once it was known what to look for:
   music driver and its effect priorities either way, because scripts read
   that state back, which is why the desktop harness kept hearing every note
   throughout the silent period. The count has since come *down*, to 143,434
-  (165,839 today: a drone fix removed twelve thousand, then an effect gate and
-  a length counter that had been ignored added thirty-four),
+  (139,740 today: a drone fix removed twelve thousand, then an effect gate and
+  a length counter that had been ignored added thirty-four, and leaving the
+  crickets out took twenty-six),
   and that is the CD player leaving: what those extra hundred thousand notes
   mostly were is a character theme looping under every replay from the
   mansion gate onwards.

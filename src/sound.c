@@ -872,6 +872,21 @@ static void sfx_claim_channels(int chan)
 }
 
 //
+// Sounds the port leaves out (NES-CHANGES.md): the crickets. Sound 38 is what
+// script 57 repeats every two or three seconds for as long as a kid stands in
+// the front yard (room 1) or on the path (room 44), and sound 56 is the same
+// six chirps, byte for byte, under "Twenty years ago today...". Each chirp is
+// two pulse tones near 3.2 kHz, three frames apart, and no voice the synth has
+// plays them softly enough to keep. Refused here rather than cut from the
+// scripts: those still run and still record the number, so nothing the game
+// can see changes.
+//
+static int sound_left_out(int nr)
+{
+	return nr == 38 || nr == 56;
+}
+
+//
 // Start a sound resource, from Player_NES::startSound.
 //
 // The first two bytes say which slot it wants and how loudly it insists. Slots
@@ -913,6 +928,9 @@ void mm_sound_start(int nr)
 			nr = LMSND_TEST_SONG;
 	}
 #endif
+
+	if (sound_left_out(nr))
+		return;
 
 	res = LP_ResSound(nr);
 
