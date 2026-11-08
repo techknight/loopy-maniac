@@ -144,10 +144,7 @@ void LP_InputRescan(void)
 {
 	uint32_t sr;
 
-	bios_vdpMode(mouse_present
-	                     ? CONTROL_MODE_MOUSE
-	                     : CONTROL_MODE_GAMEPAD | CONTROL_MODE_MOUSE,
-	             VIDEO_HEIGHT_240P);
+	LP_VideoScan(mouse_present);
 
 	sr = IrqBlock();
 	mouse_accum_x = 0;

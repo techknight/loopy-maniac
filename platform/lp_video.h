@@ -25,6 +25,12 @@
 
 void LP_VideoInit(void);
 
+// Arm the BIOS's controller scan: the mouse alone, or pad and mouse together
+// (the only mode that can detect either). Every bios_vdpMode() call goes
+// through here, because it can reset the bitmap's fast memory mode, which
+// this sets again.
+void LP_VideoScan(int mouse_only);
+
 // The frame under construction. MM_SCREEN_W * MM_SCREEN_H bytes, one slot per
 // pixel, and it persists between frames so only changed regions need redrawing.
 uint8_t *LP_Framebuffer(void);

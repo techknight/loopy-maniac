@@ -177,10 +177,7 @@ static void PollInput(void)
 	// or the cursor stays frozen. One port, so no pad is lost by this.
 	if (!!LP_MousePresent() != scan_mouse_only) {
 		scan_mouse_only = !!LP_MousePresent();
-		bios_vdpMode(scan_mouse_only
-		                     ? CONTROL_MODE_MOUSE
-		                     : CONTROL_MODE_GAMEPAD | CONTROL_MODE_MOUSE,
-		             VIDEO_HEIGHT_240P);
+		LP_VideoScan(scan_mouse_only);
 	}
 
 	// The camera band shows pad or mouse instructions to match; told every

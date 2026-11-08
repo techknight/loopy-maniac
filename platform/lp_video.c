@@ -542,6 +542,23 @@ void LP_VideoInit(void)
 	// counters never accumulate while the pad scan bit is also set, so
 	// PollInput demotes to CONTROL_MODE_MOUSE alone as soon as a mouse
 	// reports present, and re-arms this mode when it goes away.
-	bios_vdpMode(CONTROL_MODE_GAMEPAD | CONTROL_MODE_MOUSE,
+	LP_VideoScan(0);
+}
+
+// Bitmap VRAM's memory control (0x0C05E000; the Megadoc's BM_MEM_CTRL, bit
+// 0 FBM): the VDP holds the CPU's wait one cycle shorter on every bitmap
+// access. Measured on a console by LoopyAttorney (BENCH=mem, 2026-10-26): a
+// DMA from work RAM into the bitmap takes 4.5 cycles a word normally and 3.5
+// with it, which takes the blit from about 8.8 ms to about 6.9; data written
+// and read in either mode came back right. The BIOS's own fast DMA list type
+// sets it too. bios_vdpMode() may rewrite it, so it is set after each one,
+// which is why every scan change goes through here.
+#define BM_MEM_FAST 1u
+
+void LP_VideoScan(int mouse_only)
+{
+	bios_vdpMode(mouse_only ? CONTROL_MODE_MOUSE
+	                        : CONTROL_MODE_GAMEPAD | CONTROL_MODE_MOUSE,
 	             VIDEO_HEIGHT_240P);
+	VDP.UNK_5E000 = BM_MEM_FAST;
 }
