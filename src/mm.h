@@ -394,6 +394,22 @@ extern struct mm_state mm;
 #endif
 
 //
+// Hotter still: a function in the CPU's 1 KB of on-chip RAM, copied up at
+// boot (tools/loopy.ld, .onchip). Its fetches leave the bus to its data, so
+// a loop that reads and writes work RAM stops paying a row change on every
+// fetch. Room for very little: the strip drawers, LP_CopyRam and libgcc's
+// variable shift fill it. tools/mm_cost.py prices a move before it is made;
+// over 12 dumped frames, the strip drawers here and mm_draw_verbs and
+// mm_draw_char in work RAM took the mean frame from 27.5 to 19.1 ms, and a
+// room redraw from 64.7 to 45.4.
+//
+#ifdef CASIO_LOOPY
+#define MM_ONCHIP __attribute__((section(".onchip.text"), noinline))
+#else
+#define MM_ONCHIP
+#endif
+
+//
 // A large copy from work RAM to work RAM, for the room restore that runs
 // every frame. On the console it goes through LP_CopyRam
 // (platform/lp_onchip.s), which runs from the CPU's on-chip RAM and moves

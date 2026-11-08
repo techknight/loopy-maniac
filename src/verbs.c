@@ -741,7 +741,9 @@ static uint32_t ui_hash(const uint8_t *framebuffer)
 	return h;
 }
 
-void mm_draw_verbs(uint8_t *framebuffer, int pitch)
+// In work RAM: ui_hash runs every frame, band redrawn or not, and from the
+// cartridge it cost about 5 ms of each one (tools/mm_cost.py).
+MM_HOT void mm_draw_verbs(uint8_t *framebuffer, int pitch)
 {
 	static uint32_t last_hash;
 	uint32_t h = ui_hash(framebuffer);

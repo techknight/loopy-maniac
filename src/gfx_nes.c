@@ -398,7 +398,7 @@ static void init_expand(void)
 // that is, which pixels of this strip are non-transparent. The actor renderer
 // in M3 uses it for z-ordering.
 //
-MM_HOT void mm_gfx_draw_strip(uint8_t *dst, int pitch, int strip, int top, int height,
+MM_ONCHIP void mm_gfx_draw_strip(uint8_t *dst, int pitch, int strip, int top, int height,
                        uint8_t *mask_out, int mask_pitch, int object_mode)
 {
 	// Always the *composed* tables -- the pristine copy plus every object
@@ -466,7 +466,7 @@ MM_HOT void mm_gfx_draw_strip(uint8_t *dst, int pitch, int strip, int top, int h
 // differently from room graphics, which looks like an inconsistency and is
 // simply how the data is laid out.
 //
-MM_HOT void mm_gfx_draw_strip_mask(uint8_t *dst, int pitch, int strip, int top,
+MM_ONCHIP void mm_gfx_draw_strip_mask(uint8_t *dst, int pitch, int strip, int top,
                             int height, int object_mode)
 {
 	// The composed mask for the same reason as the composed nametable

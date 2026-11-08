@@ -55,8 +55,11 @@ static const uint8_t *translation_table(void)
 // Characters below 32 are control codes and never reach here; the caller
 // filters them out while walking the message.
 //
-int mm_draw_char(uint8_t *framebuffer, int pitch, int x, int y, int chr,
-                 int highlight)
+// In work RAM, with mm_draw_verbs: the verb band's text is most of what it
+// draws (tools/mm_cost.py).
+//
+MM_HOT int mm_draw_char(uint8_t *framebuffer, int pitch, int x, int y, int chr,
+                        int highlight)
 {
 	const uint8_t *table = translation_table();
 	const uint8_t *glyph;

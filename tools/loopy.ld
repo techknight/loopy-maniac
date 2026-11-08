@@ -38,8 +38,9 @@ SECTIONS {
   .text ALIGN(4) : SUBALIGN(4)
   {
     *(.text.startup)
-    *(.text)
-    *(.text.*)
+    /* libgcc's variable right shift goes on-chip instead (.onchip below) */
+    *(EXCLUDE_FILE(*libgcc.a:_ashiftrt_n.o) .text)
+    *(EXCLUDE_FILE(*libgcc.a:_ashiftrt_n.o) .text.*)
 
     /*
     This and the following `. = ALIGN(4)` expressions are intended to
@@ -128,6 +129,11 @@ SECTIONS {
   .onchip : SUBALIGN(4) {
     KEEP(*(.onchip))
     *(.onchip.*)
+    /*
+    libgcc's variable right shift: the draw code calls it per pixel run,
+    about 3 ms of a frame from the cartridge (tools/mm_cost.py).
+    */
+    *libgcc.a:_ashiftrt_n.o(.text .text.*)
 
     . = ALIGN(4);
   } >ONCHIP AT> ROM
