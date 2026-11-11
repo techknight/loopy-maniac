@@ -83,8 +83,8 @@ used for development, and was used only as a reference for how the hardware
 behaves; no code was copied from it. It is not distributed here and
 requires console BIOS dumps that are not ours to supply. Development runs on a
 fork that adds XN-110 mouse emulation and the `--autodrive` flag; the fork is
-not part of this repository, and the README's "Playing it in the emulator"
-section says what it provides.
+not part of this repository, and the "Playing it in the emulator" section of
+`docs/notes.md` says what it provides.
 
 The author's own loopy-soundlib was used as a reference for the synth's
 behaviour: its hardware notes and the preset table read out of the sound ROM

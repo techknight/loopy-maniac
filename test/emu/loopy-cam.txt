@@ -5,7 +5,8 @@
 # the emulator always reports the standard XS-11 cassette.
 #
 # Build: make clean && make AUTOPILOT=test/emu/loopy-cam.txt NESROM=...
-# (clean is mandatory when toggling AUTOPILOT; see the README.)
+# (clean is mandatory when toggling AUTOPILOT: make compares timestamps,
+# not flags; see the README.)
 
 log waiting for the attract sequence
 wait room 45

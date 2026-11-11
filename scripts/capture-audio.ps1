@@ -1,7 +1,7 @@
 # Record what the cartridge actually sounds like, out of LoopyMSE.
 #
 # The premise this replaces is written down in two places in this repo -- "the
-# uPD937's output is not capturable from a desktop" (README.md, host/hp_sound.c)
+# uPD937's output is not capturable from a desktop" (docs/notes.md, host/hp_sound.c)
 # -- and it is no longer true. The SDL2 that ships beside LoopyMSE has the disk
 # audio driver compiled in, so pointing two environment variables at a file
 # makes SDL write the mixer's output to it instead of to a sound card:
@@ -19,7 +19,7 @@
 # BIOS paths. The disk driver paces itself by sleeping for each buffer, so a
 # capture runs at roughly wall-clock speed -- which is also why the emulator's
 # tempo is not evidence about the console's (see scripts/capture-nes.ps1 and
-# the sound notes in README.md).
+# the sound notes in docs/notes.md).
 param(
     [string]$Rom = "LoopyManiac.bin",
     [string]$EmuDir = "G:\LoopyManiac\LoopyMSE-mouse",

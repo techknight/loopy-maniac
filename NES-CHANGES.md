@@ -33,7 +33,7 @@ If a difference is not listed here, it is a bug.
 
 The NES had a d-pad and two buttons driving a cursor; the Loopy has a
 six-button pad and the XN-110 mouse, so the whole scheme is an addition rather
-than a transcription — the full tables are in the README's **Controls**
+than a transcription — the full tables are in the README's **Playing**
 section. The pieces with no NES counterpart at all:
 
 - Cursor speed policy: a tap moves exactly 1 px, a hold ramps 25 → 75 px/s,
