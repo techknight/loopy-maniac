@@ -43,17 +43,19 @@ differs from the NES.
 
 ## What you need
 
-- Your own dump of **Maniac Mansion (USA)** for the NES, as a **headerless
-  256 KB PRG image**: an iNES `.nes` file has a 16-byte header that must be
-  stripped first. The build checks the image and reads nothing else:
+- Your own dump of **Maniac Mansion (USA)** for the NES. The build checks
+  the game's 256 KB PRG and reads nothing else:
 
-  | Check | Value |
+  | PRG | Value |
   |---|---|
   | MD5 | `3905799e081b80a61d4460b7b733c206` |
   | CRC32 | `0D9F5BD1` |
 
-  The build looks for `../nes/Maniac Mansion (USA).unh` (beside this
-  repository); `NESROM=` points it anywhere else.
+  An ordinary `.nes` file will do (the build drops its iNES header), and
+  so will a headerless PRG, or either inside a `.zip`; the name does not
+  matter. Put it in `../nes` (beside this repository), or point `NESROM=`
+  at the file or the directory that holds it. If it is not there, or is
+  another region or a bad dump, the build says what it found instead.
 - Linux or WSL2 with GNU make, python3, git and dd, and a native C compiler
   (`cc`) for the host harness, which builds with the address and
   undefined-behaviour sanitisers. On Windows, clone and build from a WSL2
@@ -86,13 +88,15 @@ exception: it only says where the ROM image is. Plain `make` builds the same
 ROMs without the release step; run `make clean` after changing a switch
 there, because make compares timestamps, not flags.
 
-These must pass before a commit, and all of them run on the desktop:
-
-    make -f Makefile.host && ./scripts/check-gfx.sh    # all 54 rooms against the reference
-    ./mmhost build/mmres.bin --frames 9000 --sram build/sram.bin --savetest
-    ./scripts/replay.sh                                # 32 playthroughs against their goldens
-    ./scripts/check-midi.sh                            # every note started is stopped
-    ./scripts/regress.sh 40000                         # the VM against ScummVM, ~6 minutes
+`scripts/check.sh` runs everything that must pass before a commit, all on
+the desktop and in under a minute: the renderer against the reference over
+all 54 rooms, the art round trip, the save tests, all 32 playthroughs
+against their goldens, every note paired, and the guard that keeps the
+game's bytes out of the repository. `scripts/check.sh --regress` adds the
+interpreter against ScummVM, opcode by opcode, which takes about six
+minutes and needs the instrumented ScummVM described in
+[docs/notes.md](docs/notes.md). `scripts/setup-hooks.sh` installs that
+guard as a pre-commit hook.
 
 ## Playing
 
@@ -156,7 +160,7 @@ the game.
     gamescripts/  SCUMM scripts the NES never shipped (Jeff's scene)
     emu/          the ScummVM instrumentation behind regress.sh
     test/         replays and their goldens (hashes only), emulator routes
-    scripts/      checks, regression, emulator and audio capture
+    scripts/      build, checks, regression, hooks, emulator and audio capture
     docs/         development notes
 
 ## Licence

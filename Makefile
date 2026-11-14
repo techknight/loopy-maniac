@@ -13,10 +13,11 @@
 # kept free of any hardware dependency so host/ can build the same sources
 # natively for debugging (see Makefile.host).
 #
-# The game data is NOT distributed with this project. Point NESROM at your own
-# headerless 256 KB PRG dump of Maniac Mansion (USA):
+# The game data is NOT distributed with this project. Put your own dump of
+# Maniac Mansion (USA) in ../nes -- any name: a .nes file, a headerless PRG,
+# or either in a .zip -- or point NESROM at the file or its directory:
 #
-#   make NESROM="../nes/Maniac Mansion (USA).unh"
+#   make NESROM="/path/to/Maniac Mansion (USA).nes"
 
 # Cart battery-backed save RAM: config block + one save slot.
 SRAMSIZE  = 8K
@@ -25,8 +26,9 @@ SRAMSIZE  = 8K
 STACKSIZE = 32K
 ROMSIZE   = 4M
 
-# Your own dump of the game. Verified by MD5 and CRC32 at extraction time.
-NESROM ?= ../nes/Maniac Mansion (USA).unh
+# Your own dump of the game, or the directory that holds it. Found and
+# verified by MD5 and CRC32 at extraction time (tools/mm_rom.py).
+NESROM ?= ../nes
 
 # SuperH cross-compiler, from the Wonderful Toolchain.
 #
@@ -236,8 +238,9 @@ rom: $(ROM) $(ROMSWP)
 
 assets: $(MMRES)
 
-# Extract the game data. Fails loudly with a usage message if the ROM is
-# missing, the wrong size, iNES-headered, or the wrong region.
+# Extract the game data. Fails loudly, saying what it found instead, if the
+# ROM is missing, packed in an archive it cannot open, or not a clean dump of
+# the USA game.
 #
 # Art overrides in art/ -- a layered roomNN.psd, or PNGs (see art/README.md
 # and tools/import_room.py) -- are spliced in automatically.
@@ -263,14 +266,8 @@ $(ART_LIST): FORCE
 
 $(MMRES): tools/extract_nes.py tools/nesrom_tables.py tools/nes_palette.py \
           tools/import_room.py tools/export_room.py tools/dump_rooms.py \
-          tools/psd.py tools/asm_script.py $(ART_LIST) $(ART_FILES) \
-          $(SCRIPT_FILES)
-	@if [ ! -f "$(NESROM)" ]; then \
-		echo "ERROR: game ROM not found: $(NESROM)"; \
-		echo "Supply your own headerless 256 KB PRG dump of Maniac Mansion (USA):"; \
-		echo "  make NESROM=/path/to/rom.unh"; \
-		exit 1; \
-	fi
+          tools/psd.py tools/asm_script.py tools/mm_rom.py $(ART_LIST) \
+          $(ART_FILES) $(SCRIPT_FILES)
 	@mkdir -p $(BUILD)
 	$(EXTRACT) "$(NESROM)" --archive $@ --art-dir art --script-dir gamescripts
 

@@ -7,15 +7,17 @@
 # Software Foundation, either version 2 of the License, or (at your option)
 # any later version. This program is distributed WITHOUT ANY WARRANTY.
 #
-# Extract Maniac Mansion (NES, USA) resources from a headerless PRG image.
+# Extract Maniac Mansion (NES, USA) resources from the game's PRG: a .nes
+# file, a headerless PRG, either in a .zip, or a directory holding one
+# (tools/mm_rom.py finds and checks it).
 #
 # This is a Python port of the extraction half of ScummVM Tools'
 # engines/scumm/extract_mm_nes.cpp (GPL v2+), restricted to the USA romset.
 # The offset tables live in tools/nesrom_tables.py, machine-generated from the
 # original C by tools/gen_tables.py.
 #
-#   python3 tools/extract_nes.py "nes/Maniac Mansion (USA).unh" --lfl build/lfl
-#   python3 tools/extract_nes.py "nes/Maniac Mansion (USA).unh" --dump build/dmp
+#   python3 tools/extract_nes.py ../nes --lfl build/lfl
+#   python3 tools/extract_nes.py "../nes/Maniac Mansion (USA).nes" --dump build/dmp
 #
 # Note on validation: ScummVM cannot consume these LFL files. Its NES path
 # (scumm.cpp, the `_game.platform == kPlatformNES` branch) unconditionally
@@ -38,6 +40,7 @@ import zlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from nesrom_tables import LFL_LAYOUT, RESOURCES, ROM_CRC32, ROM_MD5, ROM_SIZE
+import mm_rom
 
 
 class ExtractError(Exception):
@@ -948,27 +951,11 @@ def xor_bytes(data, key):
 
 
 def check_rom(path):
-    with open(path, "rb") as f:
-        rom = f.read()
-
-    if rom[:4] == b"NES\x1a":
-        raise SystemExit(
-            "This is an iNES-headered ROM image, which is not supported.\n"
-            "Strip the 16-byte header and supply the PRG section only."
-        )
-    if len(rom) != ROM_SIZE:
-        raise SystemExit(
-            "Expected a %d-byte headerless PRG, got %d bytes." % (ROM_SIZE, len(rom))
-        )
-
-    md5 = hashlib.md5(rom).hexdigest()
-    crc = zlib.crc32(rom) & 0xFFFFFFFF
-    if md5 != ROM_MD5 or crc != ROM_CRC32:
-        raise SystemExit(
-            "Unsupported ROM.\n"
-            "  expected md5 %s crc32 0x%08X  (Maniac Mansion, USA)\n"
-            "  got      md5 %s crc32 0x%08X" % (ROM_MD5, ROM_CRC32, md5, crc)
-        )
+    """The game's 256 KB PRG, from a .nes file, a headerless PRG, either in
+    a .zip, or a directory holding one (tools/mm_rom.py, which refuses
+    anything else and says what it found)."""
+    label, rom = mm_rom.load(path)
+    print("ROM: %s" % label)
     return rom
 
 
@@ -997,7 +984,8 @@ def main():
     ap = argparse.ArgumentParser(
         description="Extract Maniac Mansion (NES, USA) resources from a PRG image."
     )
-    ap.add_argument("rom", help="headerless 256 KB PRG image (.unh/.prg)")
+    ap.add_argument("rom", help="the game: a .nes file, a headerless PRG, "
+                                "either in a .zip, or a directory holding one")
     ap.add_argument(
         "--archive", metavar="FILE", help="write the cartridge resource archive"
     )
@@ -1026,7 +1014,7 @@ def main():
     args = ap.parse_args()
 
     rom = check_rom(args.rom)
-    print("ROM verified: Maniac Mansion (USA), %d bytes, crc32 0x%08X"
+    print("ROM verified: Maniac Mansion (USA), %d-byte PRG, crc32 0x%08X"
           % (len(rom), ROM_CRC32))
 
     total, empty, _ = check_all(rom, args.verbose)

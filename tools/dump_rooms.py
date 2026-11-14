@@ -15,7 +15,7 @@
 # wrong tile is visible instead of merely wrong -- is far cheaper than getting
 # it wrong on an SH-1 behind a DMA blit.
 #
-#   python3 tools/dump_rooms.py "nes/Maniac Mansion (USA).unh" build/rooms
+#   python3 tools/dump_rooms.py ../nes build/rooms     # the ROM, or its directory
 #   python3 tools/dump_rooms.py --archive build/mmres.bin build/rooms
 #
 # The two modes render from different stores of the same data: the ROM mode
@@ -612,7 +612,7 @@ def main():
         args.remove("--archive")
     if len(args) != 2:
         raise SystemExit(
-            "usage: dump_rooms.py [--archive] <rom.unh | mmres.bin> <outdir>")
+            "usage: dump_rooms.py [--archive] <rom or its directory | mmres.bin> <outdir>")
 
     source = open_source(args[0], archive_mode)
     outdir = args[1]

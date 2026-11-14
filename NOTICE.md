@@ -8,17 +8,18 @@ It is the author's own work, except for the third-party parts below.
 ## Game data
 
 **No game data is distributed with this project.** Building requires your own
-dump of *Maniac Mansion (USA)* for the NES, supplied at build time:
+dump of *Maniac Mansion (USA)* for the NES, supplied at build time: put it in
+`../nes` beside the repository, or
 
 ```
-make NESROM=/path/to/rom.unh
+scripts/build.sh NESROM=/path/to/rom.nes
 ```
 
-It must be a **headerless 256 KB PRG image** — an iNES-headered `.nes` file has
-a 16-byte header that must be stripped first. The build verifies both the MD5
-(`3905799e081b80a61d4460b7b733c206`) and the CRC32 (`0x0D9F5BD1`) and refuses
-anything else. The extracted archive (`build/mmres.bin`) and the source ROM are
-both excluded from version control.
+A `.nes` file, a headerless PRG, or either inside a `.zip` will do. The build
+verifies the 256 KB PRG's MD5 (`3905799e081b80a61d4460b7b733c206`) and CRC32
+(`0x0D9F5BD1`) and refuses anything else. The extracted archive
+(`build/mmres.bin`) and the source ROM are both excluded from version control,
+and `scripts/hooks/pre-commit` refuses them.
 
 *Maniac Mansion* is © Lucasfilm Games / LucasArts. This project is unaffiliated
 with and unendorsed by any rights holder.

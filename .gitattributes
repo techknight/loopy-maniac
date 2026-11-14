@@ -1,3 +1,11 @@
+# Everything is LF, whatever core.autocrlf says: the scripts run under WSL,
+# where a CRLF checkout of a shell script fails, and the build is byte-exact.
+* text=auto eol=lf
+*.png binary
+*.psd binary
 # Patch files must keep their original line endings byte-for-byte, or they
 # stop applying to the LF sources they were diffed against.
 *.patch -text
+# GitHub's zip downloads have no history; git archive writes the version
+# tag into this file for them (tools/mm_version.py).
+tools/mm_version_archive.txt export-subst

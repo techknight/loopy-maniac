@@ -34,10 +34,6 @@ static inline void IrqRestore(uint32_t sr)
 	__asm__ __volatile__("ldc %0,sr" : : "r"(sr));
 }
 
-// Called by whichever backend code actually waited on vblank, so that the
-// timer's field counter keeps advancing. See lp_timer.c.
-void Timer_CountFrame(void);
-
 // Write a string to the debug serial port (no-op on real hardware with
 // nothing attached). Used by the printf shims in lp_sys.c.
 void LP_DebugPrint(const char *s);

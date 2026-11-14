@@ -54,8 +54,7 @@ back your own edited art rather than the original. To get a genuinely clean
 copy, extract an archive with no overrides applied and export from that:
 
 ```sh
-python3 tools/extract_nes.py "../nes/Maniac Mansion (USA).unh" \
-        --archive /tmp/pristine.bin
+python3 tools/extract_nes.py ../nes --archive /tmp/pristine.bin
 python3 tools/export_room.py /tmp/pristine.bin 50 --psd --out /tmp/clean
 ```
 

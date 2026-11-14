@@ -1,0 +1,63 @@
+#!/bin/bash
+# LoopyManiac
+# Copyright (C) 2026 Derek Quenneville
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Refuse to commit anything taken from the game's ROM. Installed by
+# scripts/setup-hooks.sh; `--all` scans the whole tree instead of the index
+# (scripts/check.sh runs it that way).
+#
+# What it catches:
+#   - ROM images in any form (.nes, .unh, .prg, .zip, ...), saves, BIOS
+#     dumps, the cartridge builds and their ELFs
+#   - anything under build/ or nes/: the extracted archive, rendered rooms,
+#     resource dumps, MIDI logs, the user's ROM and FAQ
+#   - extracted resources and recordings: .lfl, .dmp, .mid, .wav, .raw
+#   - screenshots and other images, but for the hand-edited room art in
+#     art/ (the user's restyled pause screen, committed by choice)
+#   - any file over 64 KB that is not on the allowlist below: nothing
+#     hand-written here is that big but the notes and the replay routes,
+#     and extracted data usually is
+#
+set -e
+cd "$(git rev-parse --show-toplevel)"
+
+if [ "$1" = "--all" ]; then
+    files=$(git ls-files)
+else
+    files=$(git diff --cached --name-only --diff-filter=ACMR)
+fi
+[ -z "$files" ] && exit 0
+
+# Files allowed to exceed 64 KB: the development notes, the replay routes
+# and their README (plain text written for this port), and the edited
+# pause screen.
+big_ok() {
+    case "$1" in
+        docs/notes.md|test/inputs/README.md|test/inputs/*.txt|art/*.psd) return 0;;
+    esac
+    return 1
+}
+
+bad=0
+while IFS= read -r f; do
+    [ -f "$f" ] || continue
+    case "$f" in
+        art/*.psd|art/*.png)
+            ;;                  # hand-edited room art, by choice
+        build/*|nes/*|obj/*|obj-probe/*|release/*)
+            echo "refused: $f (build output or the user's game files)"; bad=1;;
+        *.nes|*.NES|*.unh|*.prg|*.zip|*.7z|*.sav|*.bin|*.elf|*.lfl|*.LFL|*.dmp|*.mid|*.wav|*.raw|*.f32)
+            echo "refused: $f (a ROM, a save, a build or data taken from the game)"; bad=1;;
+        *.png|*.jpg|*.jpeg|*.gif|*.bmp|*.psd)
+            echo "refused: $f (screenshots and images are not committed)"; bad=1;;
+    esac
+    if [ "$(wc -c < "$f")" -gt 65536 ] && ! big_ok "$f"; then
+        echo "refused: $f (over 64 KB and not on the allowlist)"; bad=1
+    fi
+done <<< "$files"
+
+if [ $bad -ne 0 ]; then
+    echo "pre-commit: refusing. The repository never carries bytes from the game." >&2
+    exit 1
+fi
