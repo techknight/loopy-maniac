@@ -883,7 +883,8 @@ disabled because script 95 does `setCameraAt 16` and then waits for VAR[2] to
 threshold cannot be both raised and left alone.
 
 Two images are produced. `LoopyManiac.bin` is native big-endian — what LoopyMSE
-and the Floopy Drive want. `LoopyManiac-byteswapped.bin` is for MAME and some
+and the Floopy Drive want. `LoopyManiac-little-endian.bin` (until November 2026
+`LoopyManiac-byteswapped.bin`) is for MAME and some
 flashers.
 
 Useful build flags (`make clean` after changing any of them — make compares

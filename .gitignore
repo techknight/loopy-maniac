@@ -4,6 +4,8 @@
 
 # Build output
 /obj/
+/obj-probe/
+/release/
 /mmhost
 *.elf
 *.bin

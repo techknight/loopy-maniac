@@ -1,8 +1,12 @@
 # LoopyManiac - Maniac Mansion (NES) for the Casio Loopy
 #
 # Produces:
-#   LoopyManiac.bin             - native big-endian (LoopyMSE, Floopy Drive)
-#   LoopyManiac-byteswapped.bin - byteswapped (MAME, some flashers)
+#   LoopyManiac.bin               - native big-endian (LoopyMSE, Floopy Drive)
+#   LoopyManiac-little-endian.bin - little-endian 16-bit words (MAME)
+#   obj/LoopyManiac.elf           - the same with its debug info
+#
+# scripts/build.sh with no arguments also files the two ROMs under release/
+# by their No-Intro names.
 #
 # Layout follows loopy-sopwith: boot/ is the SH-1 startup and vector table,
 # platform/ is the Casio Loopy backend, src/ is the SCUMM interpreter and is
@@ -67,9 +71,9 @@ EXTRACT = $(PYTHON) ./tools/extract_nes.py
 OBJDIR = ./obj
 BUILD  = ./build
 ROM    = ./LoopyManiac.bin
-ROMSWP = ./LoopyManiac-byteswapped.bin
-# Kept alongside the ROMs; carries the DWARF info for debugging.
-ELF    = ./LoopyManiac.elf
+ROMSWP = ./LoopyManiac-little-endian.bin
+# Carries the DWARF info for debugging; kept in obj/, out of players' way.
+ELF    = $(OBJDIR)/LoopyManiac.elf
 
 # The baked resource archive. tools/mmres.S .incbin's this, so it must exist
 # before that file can be assembled.
@@ -284,13 +288,14 @@ $(OBJDIR)/platform/lp_splash.o: CFLAGS += -I$(BUILD)
 $(OBJDIR)/platform/lp_splash.o: | version
 
 $(ELF): $(OBJS)
+	@mkdir -p $(dir $@)
 	$(CC) $(LDFLAGS) $^ $(LIBS) -o $@
 
 $(ROM): $(ELF)
 	$(OBJ) -O binary $< $@
 	$(FIXROM) $@
 
-# Byteswapped variant for tooling that expects 16-bit word-swapped images.
+# Little-endian variant for MAME, which wants each 16-bit word's bytes swapped.
 $(ROMSWP): $(ROM)
 	dd if=$< of=$@ conv=swab status=none
 
@@ -312,9 +317,9 @@ $(ROMSWP): $(ROM)
 # it back.
 # ---------------------------------------------------------------------------
 PROBEROM = ./mouseprobe.bin
-PROBESWP = ./mouseprobe-byteswapped.bin
-PROBEELF = ./mouseprobe.elf
+PROBESWP = ./mouseprobe-little-endian.bin
 PROBEOBJ = ./obj-probe
+PROBEELF = $(PROBEOBJ)/mouseprobe.elf
 
 PROBE_SRCS_S = $(wildcard boot/*.s) $(wildcard platform/*.s)
 PROBE_SRCS_C = $(wildcard boot/*.c) \
@@ -330,6 +335,7 @@ PROBE_CFLAGS = $(CFLAGS) -DLP_MOUSE_PROBE
 mouseprobe: $(PROBEROM) $(PROBESWP)
 
 $(PROBEELF): $(PROBE_OBJS)
+	@mkdir -p $(dir $@)
 	$(CC) $(LDFLAGS) $^ $(LIBS) -o $@
 
 $(PROBEROM): $(PROBEELF)

@@ -28,7 +28,7 @@ A placement is modelled, not relinked: the code stays where it is and its
 fetches and literal-pool reads are charged as the other memory would be.
 Code "moved to work RAM" is charged as sitting in .ramtext's rows.
 
-    tools/mm_cost.py LoopyManiac.elf serial-log [--lp-cost DIR]
+    tools/mm_cost.py obj/LoopyManiac.elf serial-log [--lp-cost DIR]
 
 The log is LoopyMSE's --verbose output (or just its "[Serial] port0 tx"
 lines). The ELF must be the build that made the dump. To make one:

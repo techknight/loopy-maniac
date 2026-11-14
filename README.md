@@ -65,17 +65,26 @@ differs from the NES.
 
 ## Building
 
-    make
+    scripts/build.sh
 
 produces
 
 - `LoopyManiac.bin`: native byte order, for LoopyMSE and the Floopy Drive
-- `LoopyManiac-byteswapped.bin`: for MAME and some flashers
-- `LoopyManiac.elf`: the same with symbols, for debugging
+- `LoopyManiac-little-endian.bin`: for MAME
+- `obj/LoopyManiac.elf`: the same with its debug info
 
-Switches go on the command line (`make PROFILE=1`, `make SPLASH=0`); the
-list is in [docs/notes.md](docs/notes.md), "Building". Run `make clean`
-after changing one: make compares timestamps, not flags.
+and files the same ROM under `release/`, named by the
+[No-Intro](https://no-intro.org/) convention with the version from the
+newest `v*` tag: `Maniac Mansion (USA) (v1.0) (Aftermarket) (Unl).bin`,
+with the little-endian copy of the same name in
+`release/LittleEndian-for-MAME/`. A release build starts from clean.
+
+Arguments go on to make (`scripts/build.sh PROFILE=1`, `SPLASH=0`; the
+list is in [docs/notes.md](docs/notes.md), "Building"), and a build given
+any of them is a test build that leaves `release/` alone. `NESROM=` is the
+exception: it only says where the ROM image is. Plain `make` builds the same
+ROMs without the release step; run `make clean` after changing a switch
+there, because make compares timestamps, not flags.
 
 These must pass before a commit, and all of them run on the desktop:
 
@@ -87,7 +96,7 @@ These must pass before a commit, and all of them run on the desktop:
 
 ## Playing
 
-Write `LoopyManiac.bin` to a Floopy Drive, or open it in LoopyMSE (LoopyMSE
+Write the ROM in `release/` to a Floopy Drive, or open it in LoopyMSE (LoopyMSE
 and the Loopy BIOS images it needs are not part of this repository). The
 game saves to the cartridge's battery RAM: the game's own save screen, and
 a separate quicksave slot. The ROM's header declares 8 KB, which holds both.
