@@ -8,7 +8,7 @@
 // FITNESS FOR A PARTICULAR PURPOSE.
 //
 //
-// System glue for the Casio Loopy build of Sopwith.
+// System glue for LoopyManiac (carried over from loopy-sopwith).
 //
 // Provides the handful of hosted-C-library facilities the game expects but
 // that a freestanding ROM does not get for free:
@@ -232,7 +232,7 @@ void ErrorExit(char *s, ...)
 	vsnprintf(buf, sizeof(buf), s, args);
 	va_end(args);
 
-	LP_DebugPrint("sopwith: fatal: ");
+	LP_DebugPrint("LoopyManiac: fatal: ");
 	LP_DebugPrint(buf);
 	LP_DebugPrint("\r\n");
 	Halt();

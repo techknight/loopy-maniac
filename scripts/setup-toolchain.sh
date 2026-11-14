@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Install the SuperH (SH-1) cross-compiler needed to build Loopy Sopwith.
+# Install the SuperH (SH-1) cross-compiler needed to build LoopyManiac.
 #
 # Uses the Wonderful Toolchain. By default everything goes into
 # ~/wonderful, which needs no root; set WONDERFUL_TOOLCHAIN to install
@@ -52,8 +52,8 @@ echo "Installed:"
 "$CC" --version | head -1
 echo
 echo "Now build with:"
-if [ "$WF" = "/opt/wonderful" ]; then
-    echo "  make"
+if [ "$WF" = "/opt/wonderful" ] || [ "$WF" = "$HOME/wonderful" ]; then
+    echo "  scripts/build.sh"
 else
-    echo "  make WONDERFUL_TOOLCHAIN=$WF"
+    echo "  WONDERFUL_TOOLCHAIN=$WF scripts/build.sh"
 fi

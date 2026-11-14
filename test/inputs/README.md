@@ -460,7 +460,7 @@ it covers that nothing else does is:
 - **The camera settling.** Script 14, which raises the garage door, waits for
   two consecutive frames of the same VAR[2] before it animates. That is what
   turned up the camera oscillating forever in any room narrower than the
-  screen; see the README's engine notes.
+  screen; see the engine notes in `docs/notes.md`.
 - **The telephone twice.** Opening the safe takes longer than one call leaves,
   so Bernard rings her again while Razor carries the envelope down. It works
   because script 34 watches the *dialler* rather than the ego, so Bernard can

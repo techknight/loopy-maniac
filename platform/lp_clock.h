@@ -8,7 +8,7 @@
 // FITNESS FOR A PARTICULAR PURPOSE.
 //
 //
-// Free-running millisecond clock for the Casio Loopy build of Sopwith.
+// Free-running millisecond clock for LoopyManiac (carried over from loopy-sopwith).
 //
 
 #ifndef __LP_CLOCK_H__

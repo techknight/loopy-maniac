@@ -8,7 +8,7 @@
 // FITNESS FOR A PARTICULAR PURPOSE.
 //
 //
-// Battery-backed save RAM access for the Casio Loopy build of Sopwith.
+// Battery-backed save RAM access for LoopyManiac (carried over from loopy-sopwith).
 //
 
 #ifndef __LP_SAVE_H__

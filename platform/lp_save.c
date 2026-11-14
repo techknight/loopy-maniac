@@ -8,7 +8,7 @@
 // FITNESS FOR A PARTICULAR PURPOSE.
 //
 //
-// Battery-backed save RAM access for the Casio Loopy build of Sopwith.
+// Battery-backed save RAM access for LoopyManiac (carried over from loopy-sopwith).
 //
 // The cartridge's SRAM stands in for the config file and high score file that
 // the desktop build keeps on disk. Saved blocks are tagged with a magic value
