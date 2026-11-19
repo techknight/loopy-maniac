@@ -50,6 +50,11 @@ section. The pieces with no NES counterpart at all:
 - **Quicksave and quickload**, on L+Left / L+Right. The quicksave lives in a
   second SRAM slot at `0x1000` that the game's own save screen knows nothing
   about; the two slots are independent.
+- **The pause screen lists the controls.** Room 50's warning to hold the
+  NES's reset button while switching off, which means nothing on a Loopy,
+  is replaced by six lines on the pad and mouse controls. It is the room's
+  background art, redrawn in `art/room50.psd` and spliced in at build time;
+  the menu, its buttons and the scripts behind them are the game's own.
 - **An engine status line** in the blank row between the verb grid and the
   inventory — a row the layout has and the game never writes. It carries
   engine messages (quicksave/quickload confirmations) for about three
