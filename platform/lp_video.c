@@ -473,7 +473,9 @@ void LP_VideoInit(void)
 {
 	int i;
 
-	memset(framebuffer, MM_NES_BLACK, sizeof framebuffer);
+	// The absolute black slot. Rows the game never draws keep this, and a
+	// bare MM_NES_BLACK would be slot 0x1D, one of the sprite colours.
+	memset(framebuffer, MM_SLOT_NES_BASE + MM_NES_BLACK, sizeof framebuffer);
 
 	// Blank the display while reprogramming it.
 	VDP.SCREENPRIO = 0;

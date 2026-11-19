@@ -150,9 +150,13 @@ void LP_Splash(void)
 		Level(level);
 		LP_Present();
 	} while (t < 2u * FADE_MS + HOLD_MS);
-	// Blank, on both pages, while the entries are still black.
+	// Blank, on both pages, while the entries are still black -- and with
+	// the absolute black slot, not 0. The game never draws the rows above
+	// its text line (or below its verbs), so they keep what is left here
+	// for good, and a 0 pixel shows BACKDROP_A, which the game sets to
+	// each room's colour 0: a stripe of room colour across the top.
 	Level(0);
-	memset(fb, 0, MM_SCREEN_W * MM_SCREEN_H);
+	memset(fb, MM_SLOT_NES_BASE + MM_NES_BLACK, MM_SCREEN_W * MM_SCREEN_H);
 	LP_Present();
 	LP_Present();
 }
