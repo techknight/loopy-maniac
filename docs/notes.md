@@ -1212,7 +1212,9 @@ noise envelope, the triangle's linear counter -- and strikes a note when the
 channel is heard after a pitch write and was silent, moved note, or got louder.
 Across the suite that is 162,644 note events, from 139,740. A scratch model of
 both players over every song is what found it; nothing in the suite could,
-since a note never struck breaks no rule `check_midi.py` knows.
+since a note never struck breaks no rule `check_midi.py` knows. Heard on a
+console the same day, with the effect audit below it, and approved: "that
+sounds great".
 
 ### Choosing the voices
 
@@ -1587,9 +1589,12 @@ suspect turned out to be innocent:
   question ever reopens.
 
 **Worth verifying on hardware, after the M7 completion pass** -- the first
-two entries change what the cartridge does, not just what the tests prove,
-and have no recorded console sign-off yet. The others are settled or are
-standing advice, and stay for what they record:
+two entries change what the cartridge does, not just what the tests prove.
+Both were signed off on a console on 2026-11-22, in the same session that
+approved the speed-ups, the splash, the no-cassette message, Jeff's sticker
+route, a cold-head print, the controls after a print, and the new music
+player (e9f19c6). The others are settled or are standing advice, and stay
+for what they record:
 
 - **Object images now render.** The renderer presents the composed
   nametable, the room load sweeps intrinsic-state objects into the draw
@@ -1601,11 +1606,13 @@ standing advice, and stay for what they record:
   deep check is a save in room 1, a mat pull, and a restore -- the mat
   should visibly lie flat again. Watch frame time too (`PROFILE=1`): the
   sweep is per room change and the decodes are small, but "measure before
-  trusting" is this project's own rule.
+  trusting" is this project's own rule. **Confirmed on a console
+  (2026-11-22).**
 - **Start posts key 16 now** rather than running script 163 directly. The
   save screen should refuse to open during the intro and out on the mansion
   path (the verb grid is not up, VAR[21] is not 1), open normally indoors,
   and answer with "The Meteor has control..." during the endgame.
+  **Confirmed on a console (2026-11-22).**
 - **The two byte patches and everything else are unchanged**, so a full
   `regress.sh` against ScummVM still ends at the documented RNG ceiling --
   run it after any hardware-motivated change, not to confirm the hardware,
