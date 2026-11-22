@@ -49,38 +49,32 @@
 // The comment above promises note-ons are dropped first, and for a while that
 // was only an aspiration: both emitters tested the same threshold, so once the
 // queue filled it dropped whichever event happened to arrive, note-offs
-// included. That matters because the queue really does fill -- the busiest
-// second of the replay suite asks for 581 bytes against a 500-byte budget, and
-// the whole queue is 63 bytes, so a dense passage drains the headroom in well
-// under a second.
+// included.
 //
 // Reserving the tail makes the promise real: note-ons stop queueing while
 // twelve bytes remain, held back for the events that cannot be lost. A dropped
 // note-on is a note that never sounds; a dropped note-off is a note that never
 // stops.
 //
-// Twelve rather than a rounder number because the size is measured, not
-// chosen: `python3 tools/queue_model.py build/midi` replays every note log
-// through this queue and sweeps the reserve. Against the current suite -- 32
-// logs, 141,693 note events:
+// Where the queue can fill is a burst, not a busy second. The interpreter runs
+// four sound frames back to back in each step, and after a slow frame the
+// main loop runs up to MM_LOGIC_CATCHUP_MAX steps at once, so a step's notes
+// -- or two or three steps' -- arrive together: up to 36, 56 and 68 bytes in
+// the replay suite, against a 63-byte queue. Played with every two or three
+// steps landing at once, the suite (32 logs, 162,644 note events, after the
+// 2026-11-22 music player) loses 2 note-ons at a reserve of 12 and no
+// note-offs. Over time the wire is far from full: the busiest second asks for
+// about 156 bytes of the 500.
 //
-//     reserve  0:  35 note-ons lost,  35 note-offs lost
-//     reserve  8:  96 note-ons lost,   3 note-offs lost
-//     reserve 10: 128 note-ons lost,   0 note-offs lost
-//     reserve 12: 160 note-ons lost,   0 note-offs lost
-//     reserve 16: 249 note-ons lost,   0 note-offs lost
+// That last figure was once "581 bytes against 500", and the reserve was swept
+// against it. `tools/queue_model.py` read each log stamp as a 60 Hz frame when
+// the replay logs are stamped once per interpreter step, a fifteenth of a
+// second, and so squeezed every playthrough into a quarter of its time; the
+// note-ons it reported lost were its own. Twelve stays: the bursts above are
+// real, and twelve is what keeps a note-off from ever being refused in them.
 //
-// Ten is the smallest that never loses a note-off; twelve costs a few note-ons
-// over ten and leaves margin for music these logs do not contain. Above that
-// the price climbs for no benefit. A hundred and sixty lost note-ons across
-// thirty-two playthroughs is about five a game, and each is a gap rather than
-// a drone, which is why the tick stays at 2 ms: doubling the wire would buy
-// back a note every twenty minutes, and the clock it runs on was hard to get
-// right.
-//
-// Re-run that tool after anything that makes the driver emit more. The busiest
-// second currently asks for 529 bytes against the 500 the wire carries, so the
-// margin here is real but thin.
+// Re-run `python3 tools/queue_model.py build/midi` after anything that makes
+// the driver emit more.
 #define MIDI_ON_RESERVE 12
 
 static uint8_t queue[MIDI_QUEUE_SIZE];
@@ -179,7 +173,7 @@ void LP_SoundInit(void)
 //
 // One note per channel is the whole truth here, not a simplification: these
 // four channels are the NES's, the driver plays one note on each (see
-// channel_attack in src/sound.c), and an effect that takes a channel takes it
+// music_channel_frame in src/sound.c), and an effect that takes a channel takes it
 // whole.
 //
 void LP_SoundEnable(int on)

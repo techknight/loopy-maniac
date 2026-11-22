@@ -1164,15 +1164,55 @@ faithful:
 And two approximations that are known, measured and accepted:
 
 - The synth ignores velocity and has no volume controller, so the NES driver's
-  envelopes become *articulation*: a note is struck when the envelope rises and
-  released when it decays past a threshold. Dynamics are coarser than the NES's.
-- The game asks for up to 529 bytes in its busiest second against a 500 byte/s
-  wire, so under density the transmit queue drops note-ons -- never note-offs,
-  which is what stops a drop becoming a drone. `tools/queue_model.py` is that
-  measurement, and it is where `MIDI_ON_RESERVE` comes from: ten is the
-  smallest reserve that never loses a note-off, twelve is what ships, and the
-  price is about five lost note-ons a playthrough. Re-run it after anything
-  that makes the driver emit more notes.
+  envelopes become *articulation*: a note is struck when the original's channel
+  starts sounding, gets louder or changes pitch, and released when it falls
+  silent. Dynamics are coarser than the NES's.
+- The wire carries 500 bytes a second and the busiest second of the replay
+  suite asks for about 156. What can fill the 64-byte queue is a burst -- a
+  step's notes queued at once, or two or three steps' after a slow frame -- and
+  then the queue drops note-ons, never note-offs, which is what stops a drop
+  becoming a drone. `tools/queue_model.py` is that measurement and where
+  `MIDI_ON_RESERVE` (12) comes from; with bursts modelled, the suite loses two
+  note-ons in all. (Until 2026-11-22 the tool read each log stamp as a 60 Hz
+  frame instead of an interpreter step and reported four times the demand --
+  "529 bytes against 500" -- and lost notes that were its own.) Re-run it after
+  anything that makes the driver emit more notes.
+
+### The music player, read again (2026-11-22)
+
+A pass prompted by loopy-shamus, whose console listening found two things --
+notes a tick too long, and a repeated note fused into one held note -- asked
+whether this player had either. The tempo was already right: the intro is
+66.54 s on the NES, 66.48 s from the song data and 66.5 s on a console stopwatch,
+and the frame counting is ScummVM's line for line. The rest was not, because
+`src/sound.c` had reduced `Player_NES::playMusic`'s 28-case switch to a table of
+"attack" and "release" and lost what the switch does besides:
+
+- **The bass was an octave low.** Instrument 11, the triangle's -- 3,286 notes
+  across the songs, almost every bass note in the game -- starts with command
+  0x17, which adds twelve to the pitch. The table struck the unshifted pitch.
+  The NES recording of Dave's theme (song 71) has about four times the energy
+  at the shifted pitches as at the port's, which score below a control set half
+  a semitone off. Commands 0x06 (+24, then 0x07 drops one octave back three
+  frames later) and 0x04's chain into 0x17 shift too.
+- **Repeated notes fused.** An attack on the note already sounding was skipped,
+  and if that note was decaying, the decay went on and cut it short. The
+  original re-attacks at full volume. Half the drum hits and a fifth of the
+  second pulse channel's notes were never struck; song 75 played one of its 344
+  drum hits.
+- **Each instrument's own decay was ignored.** Instrument 0 is a pluck that is
+  gone in seven frames (0x05, voldelta -15); the drums die by themselves (0x0D
+  -22, 0x0E/0x10 -6); 0x09 fades slowly (-2). All were held until a release.
+- **Low notes were clamped onto 36**, as the effects' were before the audit
+  above: 99 triangle notes, which then merged with each other. The tables fold.
+
+The player now runs every case of the switch and keeps the three APU counters
+that decide when a channel stops sounding -- the length counter, the pulse and
+noise envelope, the triangle's linear counter -- and strikes a note when the
+channel is heard after a pitch write and was silent, moved note, or got louder.
+Across the suite that is 162,644 note events, from 139,740. A scratch model of
+both players over every song is what found it; nothing in the suite could,
+since a note never struck breaks no rule `check_midi.py` knows.
 
 ### Choosing the voices
 

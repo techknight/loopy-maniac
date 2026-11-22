@@ -27,7 +27,8 @@
 #   - anything still sounding when the log ends.
 #
 # The music driver satisfied these from the start because every path went
-# through channel_attack and channel_silence. The effect player is the first
+# through one strike and channel_silence (now music_channel_frame, which
+# releases before it strikes, even the same note again). The effect player is the first
 # thing to write notes from somewhere else, on the same four channels, while
 # the music is mid-phrase -- which is exactly the shape that produces a stuck
 # note.

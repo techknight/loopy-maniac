@@ -12,12 +12,11 @@
 #   python3 tools/queue_model.py build/midi
 #   python3 tools/queue_model.py build/midi --reserve 12   # just that setting
 #
-# Bandwidth is this port's real constraint on sound, and it is already
-# exceeded. One MIDI byte leaves the SH-1 every 2 ms -- the ITU1 tick, shared
-# with input sampling -- which is 500 bytes a second, and the busiest second of
-# the game's own music asks for rather more than that. The queue is 64 bytes,
-# so a dense passage drains it in under a second and drops are routine in real
-# play rather than a corner case.
+# One MIDI byte leaves the SH-1 every 2 ms -- the ITU1 tick, shared with input
+# sampling -- which is 500 bytes a second, and the queue is 64 bytes. Over a
+# second the game asks for well under a third of that; what can fill the
+# queue is a burst, when a step's notes, or a catch-up's two or three steps'
+# worth, are queued at once.
 #
 # What is dropped decides whether that matters. A lost note-on is a gap nobody
 # notices; a lost note-off is a voice that drones until something else happens
@@ -39,13 +38,23 @@
 #   - a program change is 2 bytes and always breaks running status;
 #   - a note-on is refused unless 3 + reserve bytes are free, a note-off and a
 #     program change unless 3 and 2 respectively;
-#   - one byte leaves per 2 ms, and the logs are stamped in 60 Hz sound frames,
-#     so a frame drains eight bytes and a third.
+#   - one byte leaves per 2 ms, and a replay's log is stamped once per
+#     interpreter step -- 15 a second on the console, each running four 60 Hz
+#     sound frames back to back -- so a stamp drains 33 bytes and a third, and
+#     a step's notes arrive together, as they do on the console.
+#
+# Until 2026-11-22 this read a stamp as one 60 Hz sound frame, which squeezed
+# every playthrough into a quarter of its time. Everything it said about
+# bandwidth was four times too pessimistic: "the busiest second asks for 529
+# bytes against 500" was four seconds' worth, and the hundred and sixty lost
+# note-ons were the model's. Read correctly, the busiest second asks for about
+# 145 bytes, and nothing is lost. (`mmhost --playmusic` logs ARE stamped per
+# sound frame; pass --stamp-ms 16.667 for those.)
 #
 # The drain rate is the one place this is an approximation: the real tick and
-# the sound frame are separate clocks, and a frame boundary does not fall on a
-# tick boundary. Carrying the fraction across frames keeps the long-run rate
-# exact, which is what the queue depth depends on.
+# the step are separate clocks, and a step boundary does not fall on a tick
+# boundary. Carrying the fraction across stamps keeps the long-run rate exact,
+# which is what the queue depth depends on.
 
 import argparse
 import os
@@ -53,7 +62,7 @@ import sys
 
 QUEUE_SIZE = 64            # MIDI_QUEUE_SIZE
 TICK_MS = 2.0              # one byte per ITU1 tick
-FRAME_MS = 1000.0 / 60.0   # the sound driver's frame, and the log's stamp
+FRAME_MS = 1000.0 / 15.0   # one log stamp: an interpreter step (MM_LOGIC_FPS)
 
 BYTES_PER_FRAME = FRAME_MS / TICK_MS
 
@@ -136,7 +145,7 @@ def run(paths, reserve):
             else:
                 cost = 2 if q.status == channel else 3
                 q.note(channel, kind == "on")
-            key = (path, frame // 60)
+            key = (path, int(frame * FRAME_MS) // 1000)
             demand_per_second[key] = demand_per_second.get(key, 0) + cost
 
     busiest = max(demand_per_second.values()) if demand_per_second else 0
@@ -149,7 +158,15 @@ def main():
                     help="note logs, or a directory of them")
     ap.add_argument("--reserve", type=int, default=None,
                     help="model one MIDI_ON_RESERVE value instead of a sweep")
+    ap.add_argument("--stamp-ms", type=float, default=None,
+                    help="what one log stamp is, in ms (default: an "
+                         "interpreter step, 66.67; --playmusic logs: 16.667)")
     args = ap.parse_args()
+
+    global FRAME_MS, BYTES_PER_FRAME
+    if args.stamp_ms:
+        FRAME_MS = args.stamp_ms
+        BYTES_PER_FRAME = FRAME_MS / TICK_MS
 
     paths = []
     for p in args.logs:

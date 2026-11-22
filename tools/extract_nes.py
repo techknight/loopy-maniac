@@ -563,9 +563,9 @@ NES_FREQ_TABLE = [
 NES_CPU_HZ = 1789773.0
 
 # The uPD937's span of genuinely-pitched notes. Outside it the synth folds by
-# octaves rather than clamping, so a note that runs off the end comes back
-# somewhere musically wrong instead of merely missing -- clamping here is not
-# optional.
+# octaves rather than clamping, and the folded note is also what picks a
+# multi-zone preset's sample -- so the tables fold here, deliberately, to the
+# note the synth will actually play.
 SYNTH_NOTE_MIN = 36
 SYNTH_NOTE_MAX = 96
 
@@ -639,6 +639,11 @@ def nes_pitch_to_midi(pulse):
     driver's pitch field is an index into freqTable, so it can index this
     instead. Pulse channels divide the CPU clock by 16, the triangle by 32,
     which puts the triangle an octave below for the same period.
+
+    Out-of-range notes are folded by octaves, as the synth would fold them and
+    as nes_period_to_midi already does for the effects. These were clamped,
+    which pinned every low note onto 36: 99 triangle notes across the songs,
+    a run of different bass notes all struck as one.
     """
     import math
 
@@ -648,10 +653,10 @@ def nes_pitch_to_midi(pulse):
     for period in NES_FREQ_TABLE:
         freq = NES_CPU_HZ / (divisor * (period + 1))
         note = int(round(69 + 12 * math.log(freq / 440.0, 2)))
-        if note < SYNTH_NOTE_MIN:
-            note = SYNTH_NOTE_MIN
-        if note > SYNTH_NOTE_MAX:
-            note = SYNTH_NOTE_MAX
+        while note < SYNTH_NOTE_MIN:
+            note += 12
+        while note > SYNTH_NOTE_MAX:
+            note -= 12
         out.append(note)
 
     return out

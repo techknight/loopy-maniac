@@ -30,10 +30,21 @@
 // What is approximate, and knowingly so: the uPD937 ignores note velocity and
 // has no volume controller, so the driver's envelope -- volume, voldelta,
 // envflags -- cannot be reproduced as amplitude. It is reproduced as
-// articulation instead. A note is struck when the driver sets a volume, and
-// released when the volume decays away. Staccato versus sustained is most of
-// what a listener hears in an envelope; the rest is not available on this
-// hardware at any price.
+// articulation instead: a note is struck when the original's channel starts
+// sounding, or sounds louder or at another pitch than it did, and released
+// when it falls silent. Staccato versus sustained is most of what a listener
+// hears in an envelope; the rest is not available on this hardware at any
+// price.
+//
+// "When it falls silent" is the APU's answer, not the driver's. The driver
+// only sets register 0 and pokes register 3; what ends a note is the chip's
+// own counters -- the length counter, the pulse and noise envelope, the
+// triangle's linear counter -- and the bass shows why that matters. Its
+// instrument holds the triangle's counters while the note sounds; the release
+// lets them go, and the note stops when the linear counter runs out about
+// three frames later, not when a volume ramp passes a threshold (the triangle
+// has no volume). So those counters are kept here (apu_*), and nothing else
+// of the APU is.
 //
 // Sound effects are the same idea one step cruder, and they are a genuinely
 // different encoding rather than another kind of tune. Where the music stream
@@ -91,29 +102,6 @@ static const uint8_t next_delay[28] = {
 	0x03, 0x00, 0x00, 0x00
 };
 
-//
-// Which commands strike a note and which begin a release.
-//
-// Derived from the switch in Player_NES::playMusic: an attack command sets a
-// non-zero volume and writes the pitch registers, a release command sets a
-// negative voldelta and lets the note fade. Encoding it as a table rather than
-// a 28-case switch loses nothing -- the amplitude details the switch varies
-// (envflags, duty) are not expressible on this synth anyway.
-//
-#define CMD_NONE    0
-#define CMD_ATTACK  1
-#define CMD_RELEASE 2
-
-static const uint8_t cmd_kind[28] = {
-	/* 00 */ CMD_RELEASE, CMD_ATTACK,  CMD_ATTACK,  CMD_ATTACK,
-	/* 04 */ CMD_ATTACK,  CMD_ATTACK,  CMD_ATTACK,  CMD_NONE,
-	/* 08 */ CMD_ATTACK,  CMD_RELEASE, CMD_NONE,    CMD_ATTACK,
-	/* 0C */ CMD_NONE,    CMD_ATTACK,  CMD_ATTACK,  CMD_RELEASE,
-	/* 10 */ CMD_ATTACK,  CMD_NONE,    CMD_NONE,    CMD_RELEASE,
-	/* 14 */ CMD_RELEASE, CMD_RELEASE, CMD_ATTACK,  CMD_ATTACK,
-	/* 18 */ CMD_NONE,    CMD_NONE,    CMD_ATTACK,  CMD_RELEASE
-};
-
 // Which preset each channel plays, and why. See sound_programs.h.
 #include "sound_programs.h"
 
@@ -135,8 +123,19 @@ struct mm_sound_chan {
 	uint8_t pitch;
 	uint8_t volume;
 	int8_t voldelta;
+	uint8_t envflags;
 	uint8_t playing;        // MIDI note currently sounding, 0 = silent
 	uint16_t sfxsrc;        // the APU register value that note came from
+
+	// The music's view of the APU channel: what register 0 last held, and
+	// the counters that decide whether the channel is making a sound.
+	uint8_t apu_reg0;
+	uint8_t apu_len;        // length counter, in half-frames
+	uint8_t apu_env;        // pulse and noise: envelope level
+	uint8_t apu_envdiv;
+	uint8_t apu_envstart;
+	uint8_t apu_lin;        // triangle: linear counter, in quarter-frames
+	uint8_t apu_linclk;
 };
 
 //
@@ -269,47 +268,39 @@ void mm_sound_init(void)
 // the same period, which the build-time table already accounts for), 3 the
 // noise channel mapped onto a drum kit.
 //
+//
+// The pitch is a freqTable index after the commands' octave shifts, so it can
+// run past the table's 64 entries: the bass instrument adds twelve and reaches
+// 66. ScummVM reads past the end of freqTable there; the table is chromatic,
+// so this looks an octave down and puts the octave back. The tables are folded
+// into the synth's 36-96 at build time, and a note pushed past 96 here is
+// folded the same way, as the synth itself would.
+//
 static int note_for(int chan, int pitch)
 {
+	int up = 0, note;
+
 	if (!pitch_pulse)
 		return 0;
 
-	pitch &= 0x3F;
-
-	switch (chan) {
-	case 0:
-	case 1:
-		return pitch_pulse[pitch];
-	case 2:
-		return pitch_tri[pitch];
-	default:
+	if (chan == 3)
 		return noise_kit[pitch & 0x0F];
+
+	while (pitch > 63) {
+		pitch -= 12;
+		up += 12;
 	}
-}
+	while (pitch < 0) {
+		pitch += 12;
+		up -= 12;
+	}
 
-static void channel_attack(int x)
-{
-	int note = note_for(x, chans[x].pitch);
-
-	if (chans[x].playing == note && chans[x].volume)
-		return;   // already sounding this note; emitting again is waste
-
-	if (chans[x].playing)
-		LP_MidiNoteOff(x, chans[x].playing);
-
-	chans[x].volume = 0x6F;
-	chans[x].voldelta = 0;
-	chans[x].playing = (uint8_t) note;
-	chans[x].sfxsrc = SFX_SRC_NONE;   // the music owns this channel now
-	LP_MidiNoteOn(x, note, 0x40);
-}
-
-static void channel_release(int x)
-{
-	// Begin a decay rather than cutting instantly. The note is silenced
-	// once the volume falls far enough; that timing is what stands in for
-	// the original's envelope.
-	chans[x].voldelta = -10;
+	note = ((chan == 2) ? pitch_tri[pitch] : pitch_pulse[pitch]) + up;
+	while (note > 96)
+		note -= 12;
+	while (note < 36)
+		note += 12;
+	return note;
 }
 
 //
@@ -363,6 +354,15 @@ static void channel_silence(int x)
 	chans[x].volume = 0;
 	chans[x].voldelta = 0;
 	sfx_hold[x] = 0;
+
+	// And the music's picture of the channel is of a silent one, or a
+	// pitch write after an effect would read the counters it left behind
+	// as a note still sounding.
+	chans[x].apu_len = 0;
+	chans[x].apu_env = 0;
+	chans[x].apu_envstart = 0;
+	chans[x].apu_lin = 0;
+	chans[x].apu_linclk = 0;
 }
 
 //
@@ -409,11 +409,8 @@ static void channel_silence(int x)
 //     same 240 Hz, and the channel stops when it reaches zero. Reloads here run
 //     from 7 to 16, which is a chirp: under a tenth of a second.
 //
-// The result is expressed as a decay rate for the volume ramp the music driver
-// already has, since that ramp is what stands in for an envelope everywhere
-// else in this file. The span from a struck note to the release threshold is
-// 0x6F - 0x10, and dividing it by the number of frames the original would have
-// taken gives the per-frame step.
+// The result is a number of frames, which sfx_hold[] counts down to the
+// release (see mm_sound_frame).
 //
 //
 // The APU's length counter table, from register 3's top five bits.
@@ -673,28 +670,241 @@ static void sfx_frame(int nr)
 //
 // Run a command and chain to whatever follows it.
 //
-static void run_command(int x)
+//
+// The three APU counters that end a music note.
+//
+// Register 3 is written by every command that sets a pitch, and it reloads the
+// length counter -- ten half-frames for the pitches this driver writes, thirty
+// for the noise channel's 0xFF -- and restarts the envelope or the triangle's
+// linear counter. Register 0 says whether they then run down: bit 5 holds the
+// pulse and noise length counter (and loops the envelope), bit 4 makes the
+// volume constant instead of the envelope's, and on the triangle bit 7 holds
+// both its counters while the low seven bits are the linear counter's reload.
+// All three are ScummVM's APU (Square, Triangle and Noise in player_nes.cpp),
+// clocked four quarter-frames and two half-frames to a frame.
+//
+static void apu_reg3(int x, uint8_t val)
 {
-	uint8_t cmd = chans[x].command;
+	chans[x].apu_len = apu_length[val >> 3];
+	if (x == 2)
+		chans[x].apu_linclk = 1;
+	else
+		chans[x].apu_envstart = 1;
+}
+
+static void apu_clock_frame(int x)
+{
+	struct mm_sound_chan *c = &chans[x];
+	uint8_t r0 = c->apu_reg0;
+	int q;
+
+	for (q = 0; q < 4; q++) {
+		if (x == 2) {
+			if (c->apu_linclk)
+				c->apu_lin = r0 & 0x7F;
+			else if (c->apu_lin)
+				c->apu_lin--;
+			if (!(r0 & 0x80))
+				c->apu_linclk = 0;
+		} else if (c->apu_envstart) {
+			c->apu_envstart = 0;
+			c->apu_env = 15;
+			c->apu_envdiv = r0 & 0x0F;
+		} else if (c->apu_envdiv) {
+			c->apu_envdiv--;
+		} else {
+			c->apu_envdiv = r0 & 0x0F;
+			if (c->apu_env)
+				c->apu_env--;
+			else if (r0 & 0x20)
+				c->apu_env = 15;
+		}
+
+		if (q & 1) {
+			int halt = (x == 2) ? (r0 & 0x80) : (r0 & 0x20);
+
+			if (c->apu_len && !halt)
+				c->apu_len--;
+		}
+	}
+}
+
+// How loud the original's channel is now, 0-15. The triangle has no volume,
+// only on or off.
+static int apu_level(int x)
+{
+	const struct mm_sound_chan *c = &chans[x];
+
+	if (!c->apu_len)
+		return 0;
+	if (x == 2)
+		return c->apu_lin ? 15 : 0;
+	return (c->apu_reg0 & 0x10) ? (c->apu_reg0 & 0x0F) : c->apu_env;
+}
+
+//
+// Run a command and chain to whatever follows it.
+//
+// Player_NES::playMusic's switch, every case of it. The APU writes become the
+// counters above, and the pitch a command writes is returned (or -1 for none)
+// so the caller can decide what the listener hears -- which is the one thing
+// the switch does not do. It used to be a table of "attack" and "release",
+// and three things fell through it: the octave shifts (0x06 adds two octaves,
+// 0x07 drops one of them back three frames later, 0x17 adds one -- the bass
+// instrument starts with 0x17, so the whole bass line sat an octave low), the
+// commands' own decays (0x05 is a pluck that is gone in seven frames, the
+// drums die by themselves), and the re-attacks, which a "same note already
+// sounding" test swallowed: half the drum hits and a fifth of the second pulse
+// channel's notes.
+//
+#define PITCH_NONE (-1000)
+
+static int run_command(int x)
+{
+	struct mm_sound_chan *c = &chans[x];
+	uint8_t cmd = c->command;
+	int pitch = PITCH_NONE;
 
 	if (cmd >= 28)
-		return;
+		return PITCH_NONE;
 
-	switch (cmd_kind[cmd]) {
-	case CMD_ATTACK:
-		channel_attack(x);
+	switch (cmd) {
+	case 0x00:
+	case 0x13:
+	case 0x1B:
+		if (cmd == 0x1B)
+			c->envflags = 0x00;
+		c->voldelta = -10;
 		break;
-	case CMD_RELEASE:
-		channel_release(x);
+
+	case 0x01: case 0x03: case 0x08: case 0x16:
+	case 0x02: case 0x04: case 0x0B: case 0x1A:
+	case 0x05: case 0x06: case 0x17:
+		if (cmd == 0x06)
+			c->pitch += 0x18;
+		if (cmd == 0x17)
+			c->pitch += 0x0C;
+		c->envflags = (cmd == 0x02) ? 0xB0
+		            : (cmd == 0x05) ? 0xF0
+		            : (cmd == 0x04 || cmd == 0x06 || cmd == 0x17) ? 0x80
+		            : (cmd == 0x0B || cmd == 0x1A) ? 0x70
+		            : 0x30;
+		c->volume = 0x6F;
+		c->voldelta = (cmd == 0x05) ? -15 : 0;
+		if (cmd != 0x05)
+			c->apu_reg0 = 0x00;
+		pitch = c->pitch;
+		apu_reg3(x, 0);
 		break;
-	default:
+
+	case 0x07:
+		pitch = c->pitch - 0x0C;
+		apu_reg3(x, 0);
+		break;
+
+	case 0x09:
+		c->voldelta = -2;
+		pitch = c->pitch;
+		apu_reg3(x, 0);
+		break;
+
+	case 0x0A:
+		pitch = c->pitch;
+		apu_reg3(x, 0);
+		break;
+
+	case 0x0C:
+	case 0x19:
+		c->envflags = 0xB0;
+		break;
+
+	case 0x18:
+		c->envflags = 0x70;
+		break;
+
+	case 0x0D:
+	case 0x0E:
+	case 0x10:
+		c->envflags = 0x30;
+		c->volume = 0x5F;
+		c->voldelta = (cmd == 0x0D) ? -22 : -6;
+		c->apu_reg0 = 0x00;
+		pitch = c->pitch & 0x0F;
+		apu_reg3(x, 0xFF);
+		break;
+
+	case 0x11:
+		pitch = c->pitch & 0x0F;
+		apu_reg3(x, 0xFF);
+		break;
+
+	case 0x12:
+		pitch = (c->pitch + 3) & 0x0F;
+		apu_reg3(x, 0xFF);
+		break;
+
+	case 0x14:
+	case 0x15:
+		c->voldelta = -12;
+		break;
+
+	default:   // 0x0F does nothing but chain
 		break;
 	}
 
 	// Chaining: 0xFF means the chain ends here.
 	if (next_cmd[cmd] != 0xFF) {
-		chans[x].command = next_cmd[cmd];
-		chans[x].framedelay = next_delay[cmd];
+		c->command = next_cmd[cmd];
+		c->framedelay = next_delay[cmd];
+	}
+	return pitch;
+}
+
+//
+// One frame of one music channel: the command if one is due, the volume ramp,
+// register 0 and the counters -- and then what that sounds like.
+//
+// A note is struck when the channel is heard after a pitch write and either
+// was silent, moved to another note, or got louder: a re-attack is a re-attack
+// even on the same note, which is the fused-notes lesson from loopy-shamus. A
+// pitch write that changes nothing audible -- the same note at the same level
+// -- strikes nothing, because on the NES it changes nothing either. And the
+// noise channel's period flipping (0x11/0x12, every two frames under some
+// drums) is one continuous hiss there, so on the drum kit only a louder hit
+// counts.
+//
+static void music_channel_frame(int x, int run)
+{
+	struct mm_sound_chan *c = &chans[x];
+	int before = apu_level(x);
+	int pitch = PITCH_NONE;
+	int v, after;
+
+	if (run && c->framedelay && !--c->framedelay)
+		pitch = run_command(x);
+
+	v = c->volume + c->voldelta;
+	c->volume = (uint8_t) (v < 0 ? 0 : v > 0x7F ? 0x7F : v);
+	c->apu_reg0 = (uint8_t) ((c->volume >> 3) | c->envflags);
+	apu_clock_frame(x);
+	after = apu_level(x);
+
+	if (pitch != PITCH_NONE && after) {
+		int note = note_for(x, pitch);
+
+		if (!c->playing || after > before ||
+		    (x != 3 && note != c->playing)) {
+			if (c->playing)
+				LP_MidiNoteOff(x, c->playing);
+			c->playing = (uint8_t) note;
+			c->sfxsrc = SFX_SRC_NONE;   // the music owns it now
+			LP_MidiNoteOn(x, note, 0x40);
+		}
+	}
+
+	if (!after && c->playing) {
+		LP_MidiNoteOff(x, c->playing);
+		c->playing = 0;
 	}
 }
 
@@ -749,8 +959,25 @@ void mm_sound_frame(void)
 	// channels and the loop below stops running commands while it does --
 	// and then the chain picks up again when the effect ends.
 	//
-	if (!s->frames_left)
+	if (!s->frames_left) {
+		// No commands and no volume ramp -- but the APU does not stop
+		// with the driver, and a note the tune left sounding still ends
+		// when its counters say so. Only the music's own notes: an
+		// effect's are sfx_hold's business.
+		if (!slots[0].frames_left && !slots[1].frames_left) {
+			for (x = 0; x < NUM_CHANS; x++) {
+				if (!chans[x].playing ||
+				    chans[x].sfxsrc != SFX_SRC_NONE)
+					continue;
+				apu_clock_frame(x);
+				if (!apu_level(x)) {
+					LP_MidiNoteOff(x, chans[x].playing);
+					chans[x].playing = 0;
+				}
+			}
+		}
 		return;
+	}
 
 	// An effect leaves the music's channels stopped mid-phrase, because
 	// while it ran the loop below was zeroing their envelopes instead of
@@ -834,20 +1061,7 @@ void mm_sound_frame(void)
 			continue;
 		}
 
-		if (chans[x].framedelay && !--chans[x].framedelay)
-			run_command(x);
-
-		// Decay. When the volume falls below the threshold the note is
-		// released -- articulation standing in for amplitude.
-		if (chans[x].voldelta < 0 && chans[x].volume) {
-			int v = chans[x].volume + chans[x].voldelta;
-
-			if (v <= 0x10) {
-				channel_silence(x);
-			} else {
-				chans[x].volume = (uint8_t) v;
-			}
-		}
+		music_channel_frame(x, 1);
 	}
 }
 
