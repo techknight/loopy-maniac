@@ -1751,13 +1751,16 @@ Things that cost time here, recorded so they cost you less:
   moves twelve halfwords per row change: about 5.6 ms against 16.0 ms through
   `memcpy`, by its `tools/lp_cost.py`. And bitmap VRAM's fast memory mode
   (`0x0C05E000` bit 0, set in `LP_VideoScan` after every `bios_vdpMode`) takes
-  the DMA blit from about 8.8 ms to about 6.9. Neither was measured on this
-  game on a console yet; together they should take about 12 ms off the ~53 ms
-  frame. The interpreter is capped at 15 steps a second, which rendering
-  already beat, so this is headroom on busy screens, not faster play.
-  `MM_HOT` (`.ramtext`) puts the drawing loops in work RAM, which by the
-  same numbers may be slower than leaving them in the cartridge; that has
-  not been costed.
+  the DMA blit from about 8.8 ms to about 6.9. Together they should take
+  about 12 ms off the ~53 ms frame. The interpreter is capped at 15 steps a
+  second, which rendering already beat, so this is headroom on busy screens,
+  not faster play. `MM_HOT` (`.ramtext`) puts the drawing loops in work RAM,
+  which by the same numbers could have been slower than the cartridge;
+  `tools/mm_cost.py` (with `tools/lp_cost.py`, copied from LoopyAttorney)
+  costed it on real frames and said otherwise, and b4069da moved the strip
+  drawers on-chip besides: 27.5 ms to 19.1 a frame by the model, 64.7 to
+  45.5 with the room redrawn. All three were approved on a console on
+  2026-11-22; no frame time was taken there.
 - **The BIOS accepts both controller scan bits at once, but the mouse does
   not work in that mode.** `bios_vdpMode(CONTROL_MODE_GAMEPAD |
   CONTROL_MODE_MOUSE, VIDEO_HEIGHT_240P)` yields `MODE: 001A` and the

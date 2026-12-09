@@ -73,7 +73,7 @@ extern const char mm_autopilot_name[];
 // RAM up to the end of .bss and the CPU's on-chip RAM go out over the serial
 // port as they are. tools/mm_cost.py reads them out of a LoopyMSE --verbose
 // log and runs mm_draw_screen from each one in LoopyAttorney's model of the
-// console (tools/lp_cost.py there), which charges what LoopyMSE does not:
+// console (tools/lp_cost.py, copied from there), which charges what LoopyMSE does not:
 // every fetch and data access by where it is. The format is that tool's:
 // "COSTDUMP <hex address> <bytes>" and the bytes, then "COSTEND". The game
 // stands still while it sends; the clock forfeits the lost time, and the
