@@ -60,13 +60,25 @@ PLACED = ('mm_draw_room', 'mm_draw_actor', 'mm_gfx_draw_strip',
 ONCHIP_ROOM = 896
 
 
+# Where a LoopyAttorney checkout's tools/ might be, relative to this repo, when
+# neither --lp-cost nor $LP_COST_DIR says: cloned side by side, or each repo
+# in a folder of its own project's name.
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LP_COST_GUESSES = (
+    os.path.join(REPO, '..', 'loopy-attorney', 'tools'),
+    os.path.join(REPO, '..', '..', 'LoopyAttorney', 'loopy-attorney', 'tools'),
+)
+
+
 def load_lp_cost(where):
-    sys.path.insert(0, where)
-    try:
-        import lp_cost
-    except ImportError:
-        raise SystemExit(f'no lp_cost.py in {where}; pass --lp-cost')
-    return lp_cost
+    tried = [where] if where else [os.path.normpath(p) for p in LP_COST_GUESSES]
+    for d in tried:
+        if os.path.isfile(os.path.join(d, 'lp_cost.py')):
+            sys.path.insert(0, d)
+            import lp_cost
+            return lp_cost
+    raise SystemExit("no lp_cost.py in %s; pass --lp-cost DIR (a LoopyAttorney "
+                     "checkout's tools/) or set LP_COST_DIR" % ' or '.join(tried))
 
 
 def make_cpu_class(lp):
@@ -144,13 +156,15 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('elf')
     ap.add_argument('log', help="LoopyMSE's --verbose log with LP_COST_DUMP dumps in it")
-    ap.add_argument('--lp-cost', default='/mnt/g/LoopyAttorney/loopy-attorney/tools',
-                    help="the directory holding LoopyAttorney's lp_cost.py")
+    ap.add_argument('--lp-cost', default=os.environ.get('LP_COST_DIR'),
+                    help="the directory holding LoopyAttorney's lp_cost.py "
+                         "(default: $LP_COST_DIR, or a LoopyAttorney "
+                         "checkout beside this repo)")
     ap.add_argument('--top', type=int, default=12,
                     help='routines to list in each pass\'s as-built breakdown')
     args = ap.parse_args()
 
-    lp = load_lp_cost(os.path.expanduser(args.lp_cost))
+    lp = load_lp_cost(os.path.expanduser(args.lp_cost) if args.lp_cost else None)
     Placed = make_cpu_class(lp)
     elf = lp.Elf(args.elf)
     every = lp.dumps(args.log)
