@@ -79,7 +79,10 @@ and files the same ROM under `release/`, named by the
 [No-Intro](https://no-intro.org/) convention with the version from the
 newest `v*` tag: `Maniac Mansion (USA) (v1.0) (Aftermarket) (Unl).bin`,
 with the little-endian copy of the same name in
-`release/LittleEndian-for-MAME/`. A release build starts from clean.
+`release/LittleEndian-for-MAME/`. A release build starts from clean, and
+ends by saying whether its ROM is byte-identical to the released one
+(`tools/mm_releases.txt`): the build checks your dump against one MD5, so
+the same source and compiler give the same bytes on any machine.
 
 Arguments go on to make (`scripts/build.sh PROFILE=1`, `SPLASH=0`; the
 list is in [docs/notes.md](docs/notes.md), "Building"), and a build given

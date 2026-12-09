@@ -69,3 +69,18 @@ rm -f "$SRC/release/$TITLE (v"*") (Aftermarket) (Unl).bin" \
 cp "$SRC/LoopyManiac.bin" "$SRC/release/$NAME"
 cp "$SRC/LoopyManiac-little-endian.bin" "$LE/$NAME"
 echo "release/$NAME (and release/LittleEndian-for-MAME/)"
+
+# Whether this is the released ROM, byte for byte (tools/mm_releases.txt).
+# The game data in it is the user's own dump, but the build checks that dump
+# against one MD5, so the same source and the same compiler give the same
+# bytes on anyone's machine.
+SUM="$(sha1sum "$SRC/LoopyManiac.bin" | cut -d' ' -f1)"
+REL="$(awk -v s="$SUM" '$2 == s { print $1; exit }' "$SRC/tools/mm_releases.txt")"
+if [ -n "$REL" ]; then
+    echo "Identical to the released $REL ROM (sha1 $SUM)."
+elif grep -q "^$VER " "$SRC/tools/mm_releases.txt"; then
+    echo "Not identical to the released $VER ROM (sha1 $SUM). That is expected"
+    echo "if the source has changed since $VER. If it has not, the likely"
+    echo "cause is another compiler: $VER was built with the Wonderful"
+    echo "Toolchain's sh-elf-gcc 13.1.0."
+fi

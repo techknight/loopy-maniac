@@ -1,0 +1,6 @@
+# The released ROMs, by the SHA-1 of the native (big-endian) image. A
+# release build (scripts/build.sh with no arguments) says when the ROM it
+# made is byte-identical to one of them. A line is added for each tag.
+# v1.0 was built with the Wonderful Toolchain's sh-elf-gcc 13.1.0.
+# version  sha1 of LoopyManiac.bin
+v1.0  16c535acf5c63618cad05d311a17fdabd77a8e16
